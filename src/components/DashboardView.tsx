@@ -8,12 +8,12 @@ import {
   CheckCircle2,
   Calendar,
   Clock,
-  ArrowRight,
   ShieldAlert,
   Wallet,
   Copy,
   Check,
 } from "lucide-react";
+import { FamilyMember } from "./LoginModal";
 
 interface Account {
   id: string;
@@ -41,6 +41,7 @@ interface Transaction {
   viite?: string;
   virtualBarcode?: string;
   account?: Account;
+  createdBy?: { id: string; name: string; avatar?: string };
 }
 
 interface ForecastPeriod {
@@ -56,6 +57,7 @@ interface ForecastPeriod {
 
 interface DashboardData {
   accounts: Account[];
+  members: FamilyMember[];
   totalBalanceEur: number;
   balanceByOwner: Record<string, number>;
   setting: {
@@ -109,8 +111,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   // Lọc các khoản sắp tới theo người được chọn
   const filteredUpcoming = currentForecast.items.filter((item) => {
     if (selectedOwner === "ALL") return true;
-    return item.payer === selectedOwner || item.beneficiary === selectedOwner;
+    const target = selectedOwner.toLowerCase();
+    return item.payer.toLowerCase() === target || item.beneficiary.toLowerCase() === target;
   });
+
+  // Tìm tên hiển thị của người được chọn
+  const currentOwnerMember = data.members.find(
+    (m) => m.username.toLowerCase() === selectedOwner.toLowerCase()
+  );
 
   return (
     <div className="space-y-6">
@@ -124,54 +132,40 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <Wallet className="w-4 h-4 text-blue-400" />
               <span>
                 {selectedOwner === "ALL"
-                  ? "Tổng số dư toàn bộ quỹ gia đình & quán"
-                  : `Tổng số dư ví ${
-                      selectedOwner === "UY"
-                        ? "Uy"
-                        : selectedOwner === "HUE"
-                        ? "Huệ"
-                        : "Quán Noah"
-                    }`}
+                  ? "Tổng số dư toàn bộ gia đình & quán"
+                  : `Tổng số dư ví ${currentOwnerMember?.name || selectedOwner}`}
               </span>
             </div>
             <div className="text-3xl sm:text-4xl font-black tracking-tight text-white mt-1">
               {formatCurrency(
                 selectedOwner === "ALL"
                   ? data.totalBalanceEur
-                  : data.balanceByOwner[selectedOwner] || 0
+                  : data.balanceByOwner[selectedOwner.toLowerCase()] || 0
               )}
             </div>
             <p className="text-xs text-zinc-400 mt-1">
-              Đã bao gồm tài khoản S-Pankki, Holvi và quy đổi tài khoản Việt Nam (tỷ giá: 1€ ={" "}
+              Đã bao gồm các tài khoản ngân hàng và quy đổi tài khoản Việt Nam (1€ ={" "}
               {data.setting.eurVndRate.toLocaleString()} ₫)
             </p>
           </div>
 
-          {/* Phân rã ví của từng người */}
-          <div className="grid grid-cols-3 gap-2 sm:gap-3 bg-white/10 backdrop-blur-md p-3 rounded-2xl border border-white/10 text-xs sm:text-sm">
-            <div className="text-center px-2 py-1">
-              <span className="text-zinc-300 block text-xs">Ví Uy</span>
-              <span className="font-bold text-blue-300">
-                {formatCurrency(data.balanceByOwner["UY"] || 0)}
-              </span>
-            </div>
-            <div className="text-center px-2 py-1 border-x border-white/10">
-              <span className="text-zinc-300 block text-xs">Ví Huệ</span>
-              <span className="font-bold text-purple-300">
-                {formatCurrency(data.balanceByOwner["HUE"] || 0)}
-              </span>
-            </div>
-            <div className="text-center px-2 py-1">
-              <span className="text-zinc-300 block text-xs">Quán Noah</span>
-              <span className="font-bold text-amber-300">
-                {formatCurrency(data.balanceByOwner["QUAN"] || 0)}
-              </span>
-            </div>
+          {/* Phân rã ví của từng thành viên gia đình (Linh hoạt cho con cái sau này) */}
+          <div className="flex flex-wrap gap-2 bg-white/10 backdrop-blur-md p-3 rounded-2xl border border-white/10 text-xs sm:text-sm">
+            {data.members.map((m) => (
+              <div key={m.id} className="px-3 py-1 text-center border-r border-white/10 last:border-r-0">
+                <span className="text-zinc-300 block text-[11px]">
+                  {m.avatar} {m.name}
+                </span>
+                <span className="font-bold text-blue-300">
+                  {formatCurrency(data.balanceByOwner[m.username.toLowerCase()] || 0)}
+                </span>
+              </div>
+            ))}
           </div>
         </div>
       </section>
 
-      {/* 2. KHỐI DỰ BÁO DÒNG TIỀN (Trọng tâm yêu cầu) */}
+      {/* 2. KHỐI DỰ BÁO DÒNG TIỀN */}
       <section className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl p-6 sm:p-7 shadow-sm space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-zinc-100 dark:border-zinc-800 pb-4">
           <div>
@@ -218,7 +212,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </h3>
               <p className="text-xs sm:text-sm text-red-600/90 dark:text-red-300">
                 Tổng các khoản chi sắp tới ({formatCurrency(currentForecast.expense)}) vượt quá số dư hiện tại cộng dự thu. 
-                <strong> Hành động khuyến nghị:</strong> Tạm hoãn các khoản chi mua sắm cá nhân, liên hệ giãn nợ hoặc ưu tiên nguồn tiền bù vào tài khoản.
+                <strong> Hành động khuyến nghị:</strong> Cả gia đình cùng thắt chặt chi tiêu, tạm hoãn các khoản chi sắm sửa chưa cấp bách.
               </p>
             </div>
           </div>
@@ -232,7 +226,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 CHÚ Ý: Số dư dự kiến xuống mức nhạy cảm ({formatCurrency(currentForecast.projectedBalance)})
               </h3>
               <p className="text-xs sm:text-sm text-amber-700 dark:text-amber-200">
-                Số dư còn lại đang tiệm cận mức an toàn tối thiểu ({formatCurrency(data.setting.warningThreshold)}). Cần kiểm soát các khoản chi đột xuất để tránh bị động.
+                Số dư còn lại đang tiệm cận mức an toàn ({formatCurrency(data.setting.warningThreshold)}). Cần kiểm soát các khoản chi đột xuất.
               </p>
             </div>
           </div>
@@ -353,17 +347,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                             {item.title}
                           </span>
                           <span className="text-[11px] px-2 py-0.5 rounded-full font-medium bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400">
-                            {item.payer === "UY"
-                              ? "Uy trả"
-                              : item.payer === "HUE"
-                              ? "Huệ trả"
-                              : item.payer === "QUAN"
-                              ? "Quán trả"
-                              : "Chung"}
+                            Bởi: {item.payer}
                           </span>
                           {item.beneficiary && (
                             <span className="text-[11px] px-2 py-0.5 rounded-full font-medium bg-blue-50 dark:bg-blue-950 text-blue-600 dark:text-blue-300">
-                              Cho: {item.beneficiary === "UY" ? "Uy" : item.beneficiary === "HUE" ? "Huệ" : item.beneficiary === "QUAN" ? "Quán" : "Gia đình"}
+                              Dành cho: {item.beneficiary}
                             </span>
                           )}
                         </div>

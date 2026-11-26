@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { X, Check, TrendingUp, TrendingDown } from "lucide-react";
+import { FamilyMember } from "./LoginModal";
 
 interface Account {
   id: string;
@@ -20,6 +21,8 @@ interface TransactionModalProps {
   onClose: () => void;
   accounts: Account[];
   categories: Category[];
+  members: FamilyMember[];
+  currentUser: FamilyMember | null;
   onSuccess: () => void;
 }
 
@@ -28,14 +31,16 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
   onClose,
   accounts,
   categories,
+  members,
+  currentUser,
   onSuccess,
 }) => {
   const [type, setType] = useState<"EXPENSE" | "INCOME">("EXPENSE");
   const [title, setTitle] = useState("");
   const [amount, setAmount] = useState("");
   const [currency, setCurrency] = useState("EUR");
-  const [payer, setPayer] = useState("UY");
-  const [beneficiary, setBeneficiary] = useState("CHUNG");
+  const [payer, setPayer] = useState(currentUser?.username || "uy");
+  const [beneficiary, setBeneficiary] = useState("chung");
   const [accountId, setAccountId] = useState(accounts[0]?.id || "");
   const [categoryId, setCategoryId] = useState("");
   const [status, setStatus] = useState<"PLANNED" | "COMPLETED">("COMPLETED");
@@ -45,6 +50,13 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
   const [iban, setIban] = useState("");
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [loading, setLoading] = useState(false);
+
+  // Khi người dùng đăng nhập thay đổi, tự động gán người chi là người đó
+  useEffect(() => {
+    if (currentUser) {
+      setPayer(currentUser.username);
+    }
+  }, [currentUser, isOpen]);
 
   if (!isOpen) return null;
 
@@ -92,8 +104,6 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
       setLoading(false);
     }
   };
-
-  const filteredCategories = categories.filter((c) => c.type === type);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fadeIn">
@@ -177,12 +187,12 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
               required
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="VD: Tiền nhà Hel, Wolt, Tiền điện, Đi chợ..."
+              placeholder="VD: Tiền nhà Hel, Wolt, Tiền điện, Đi chợ, Học phí..."
               className="w-full px-4 py-2.5 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-2xl text-sm text-zinc-900 dark:text-zinc-50 focus:ring-2 focus:ring-blue-500 outline-none"
             />
           </div>
 
-          {/* Phân chia: Ai trả/thu & Chi cho ai */}
+          {/* Phân chia: Ai trả/thu & Chi cho ai (Linh hoạt cho tất cả thành viên) */}
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
@@ -193,10 +203,12 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                 onChange={(e) => setPayer(e.target.value)}
                 className="w-full px-3 py-2 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-50 focus:ring-2 focus:ring-blue-500 outline-none"
               >
-                <option value="UY">Chồng (Uy)</option>
-                <option value="HUE">Vợ (Huệ)</option>
-                <option value="QUAN">Quán Noah</option>
-                <option value="CHUNG">Gia đình chung</option>
+                {members.map((m) => (
+                  <option key={m.id} value={m.username}>
+                    {m.avatar} {m.name}
+                  </option>
+                ))}
+                <option value="chung">🏠 Gia đình chung</option>
               </select>
             </div>
 
@@ -209,10 +221,12 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                 onChange={(e) => setBeneficiary(e.target.value)}
                 className="w-full px-3 py-2 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-50 focus:ring-2 focus:ring-blue-500 outline-none"
               >
-                <option value="CHUNG">Gia đình chung</option>
-                <option value="UY">Cá nhân Uy</option>
-                <option value="HUE">Cá nhân Huệ</option>
-                <option value="QUAN">Quán Noah</option>
+                <option value="chung">🏠 Gia đình chung</option>
+                {members.map((m) => (
+                  <option key={m.id} value={m.username}>
+                    {m.avatar} {m.name}
+                  </option>
+                ))}
               </select>
             </div>
           </div>
@@ -283,7 +297,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                     value={viite}
                     onChange={(e) => setViite(e.target.value)}
                     placeholder="VD: 1 30107 28199 41280"
-                    className="w-full px-3 py-1.5 bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-lg outline-none"
+                    className="w-full px-3 py-1.5 bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-lg outline-none font-mono"
                   />
                 </div>
                 <div>
@@ -293,7 +307,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                     value={iban}
                     onChange={(e) => setIban(e.target.value)}
                     placeholder="FI..."
-                    className="w-full px-3 py-1.5 bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-lg outline-none"
+                    className="w-full px-3 py-1.5 bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-lg outline-none font-mono"
                   />
                 </div>
               </div>
@@ -309,7 +323,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
               type="text"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="VD: Trả nợ tháng 1, kho chó mèo..."
+              placeholder="VD: Trả nợ tháng 1, đóng góp gia đình..."
               className="w-full px-4 py-2 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-sm text-zinc-900 dark:text-zinc-50 focus:ring-2 focus:ring-blue-500 outline-none"
             />
           </div>

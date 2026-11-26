@@ -8,19 +8,33 @@ export async function GET() {
       warningThreshold: 200,
     };
 
-    // 1. Lấy danh sách tài khoản
+    // 1. Lấy danh sách thành viên gia đình
+    const members = await prisma.user.findMany({
+      where: { active: true },
+      select: {
+        id: true,
+        username: true,
+        name: true,
+        role: true,
+        avatar: true,
+        color: true,
+      },
+      orderBy: { createdAt: "asc" },
+    });
+
+    // 2. Lấy danh sách tài khoản
     const accounts = await prisma.account.findMany({
       orderBy: { createdAt: "asc" },
     });
 
-    // 2. Tính tổng số dư hiện tại quy đổi sang EUR
+    // 3. Tính tổng số dư và phân rã theo từng thành viên
     let totalBalanceEur = 0;
-    const balanceByOwner: Record<string, number> = {
-      UY: 0,
-      HUE: 0,
-      QUAN: 0,
-      CHUNG: 0,
-    };
+    const balanceByOwner: Record<string, number> = {};
+
+    members.forEach((m) => {
+      balanceByOwner[m.username.toLowerCase()] = 0;
+    });
+    balanceByOwner["chung"] = 0;
 
     accounts.forEach((acc) => {
       let balanceInEur = acc.currentBalance;
@@ -28,12 +42,16 @@ export async function GET() {
         balanceInEur = acc.currentBalance / (setting.eurVndRate || 27000);
       }
       totalBalanceEur += balanceInEur;
-      if (balanceByOwner[acc.owner] !== undefined) {
-        balanceByOwner[acc.owner] += balanceInEur;
+
+      const ownerKey = acc.owner.toLowerCase();
+      if (balanceByOwner[ownerKey] !== undefined) {
+        balanceByOwner[ownerKey] += balanceInEur;
+      } else {
+        balanceByOwner[ownerKey] = balanceInEur;
       }
     });
 
-    // 3. Lấy các giao dịch tương lai (Dự kiến - PLANNED)
+    // 4. Lấy các giao dịch tương lai (Dự kiến - PLANNED)
     const now = new Date();
     const plannedTransactions = await prisma.transaction.findMany({
       where: {
@@ -43,6 +61,9 @@ export async function GET() {
       include: {
         account: true,
         category: true,
+        createdBy: {
+          select: { id: true, name: true, username: true, avatar: true },
+        },
       },
       orderBy: { expectedDate: "asc" },
     });
@@ -72,9 +93,9 @@ export async function GET() {
 
       let status = "SAFE";
       if (projectedBalance < 0) {
-        status = "DEFICIT"; // Âm quỹ
+        status = "DEFICIT";
       } else if (projectedBalance <= setting.warningThreshold) {
-        status = "WARNING"; // Cảnh báo thắt chặt
+        status = "WARNING";
       }
 
       return {
@@ -93,12 +114,15 @@ export async function GET() {
     const forecast15Days = calculateForecast(15);
     const forecast30Days = calculateForecast(30);
 
-    // 4. Lấy 10 giao dịch gần đây nhất (đã hoàn thành hoặc dự kiến)
+    // 5. Lấy 10 giao dịch gần đây nhất
     const recentTransactions = await prisma.transaction.findMany({
       take: 10,
       include: {
         account: true,
         category: true,
+        createdBy: {
+          select: { id: true, name: true, username: true, avatar: true },
+        },
       },
       orderBy: [{ createdAt: "desc" }],
     });
@@ -107,6 +131,7 @@ export async function GET() {
       success: true,
       data: {
         setting,
+        members,
         accounts,
         totalBalanceEur,
         balanceByOwner,

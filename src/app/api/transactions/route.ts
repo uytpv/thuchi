@@ -4,14 +4,17 @@ import { prisma } from "@/lib/prisma";
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
-    const owner = searchParams.get("owner"); // UY, HUE, QUAN, ALL
+    const owner = searchParams.get("owner"); // username hoặc ALL
     const type = searchParams.get("type"); // INCOME, EXPENSE, ALL
     const status = searchParams.get("status"); // PLANNED, COMPLETED, ALL
 
     const where: Record<string, unknown> = {};
 
     if (owner && owner !== "ALL") {
+      const lowerOwner = owner.toLowerCase();
       where.OR = [
+        { payer: lowerOwner },
+        { beneficiary: lowerOwner },
         { payer: owner },
         { beneficiary: owner },
       ];
@@ -31,6 +34,9 @@ export async function GET(req: NextRequest) {
         account: true,
         category: true,
         recurringRule: true,
+        createdBy: {
+          select: { id: true, name: true, username: true, avatar: true },
+        },
       },
       orderBy: [
         { expectedDate: "desc" },
@@ -52,13 +58,15 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
+    const cookieUser = req.cookies.get("thuchi_user")?.value;
+
     const {
       title,
       type,
       amount,
       currency = "EUR",
-      payer = "UY",
-      beneficiary = "CHUNG",
+      payer,
+      beneficiary = "chung",
       expectedDate,
       actualDate,
       status = "PLANNED",
@@ -77,6 +85,15 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // Xác định người tạo
+    let createdById: string | undefined = undefined;
+    const finalPayer = (payer || cookieUser || "uy").toLowerCase();
+
+    if (cookieUser) {
+      const user = await prisma.user.findUnique({ where: { username: cookieUser } });
+      if (user) createdById = user.id;
+    }
+
     const parsedAmount = parseFloat(amount);
     const setting = (await prisma.setting.findFirst()) || { eurVndRate: 27000 };
     const amountInEur =
@@ -90,13 +107,14 @@ export async function POST(req: NextRequest) {
         amount: parsedAmount,
         currency,
         amountInEur,
-        payer,
-        beneficiary,
+        payer: finalPayer,
+        beneficiary: (beneficiary || "chung").toLowerCase(),
         expectedDate: expectedDate ? new Date(expectedDate) : new Date(),
         actualDate: actualDate ? new Date(actualDate) : (status === "COMPLETED" ? new Date() : null),
         status,
         accountId: accountId || null,
         categoryId: categoryId || null,
+        createdById: createdById || null,
         notes: notes || null,
         iban: iban || null,
         viite: viite || null,
@@ -105,6 +123,9 @@ export async function POST(req: NextRequest) {
       include: {
         account: true,
         category: true,
+        createdBy: {
+          select: { id: true, name: true, username: true, avatar: true },
+        },
       },
     });
 

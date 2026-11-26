@@ -16,14 +16,29 @@ async function main() {
     },
   });
 
-  // 2. Tạo các tài khoản thực tế
+  // 2. Tạo các thành viên gia đình ban đầu (Uy, Huệ, Quán Noah)
+  const usersData = [
+    { username: "uy", name: "Anh Uy", role: "PARENT", pin: "1234", avatar: "👨", color: "blue" },
+    { username: "hue", name: "Chị Huệ", role: "PARENT", pin: "1234", avatar: "👩", color: "purple" },
+    { username: "quan", name: "Quán Noah", role: "BUSINESS", pin: "1234", avatar: "🏪", color: "amber" },
+  ];
+
+  for (const u of usersData) {
+    await prisma.user.upsert({
+      where: { username: u.username },
+      update: { name: u.name, role: u.role, avatar: u.avatar, color: u.color },
+      create: u,
+    });
+  }
+
+  // 3. Tạo các tài khoản thực tế
   const accountsData = [
-    { name: "S-panki - Uy", owner: "UY", currency: "EUR", initialBalance: 1236.30, currentBalance: -504.07, icon: "bank", color: "blue" },
-    { name: "S-panki - Huệ", owner: "HUE", currency: "EUR", initialBalance: 774.00, currentBalance: 774.00, icon: "bank", color: "purple" },
-    { name: "Holvi - Noah", owner: "QUAN", currency: "EUR", initialBalance: 573.65, currentBalance: 323.10, icon: "building", color: "amber" },
-    { name: "ABC - Uy 12688937", owner: "UY", currency: "VND", initialBalance: 4265422, currentBalance: 265422, icon: "credit-card", color: "emerald", accountNumber: "12688937" },
-    { name: "ABC - Uy 12808547", owner: "UY", currency: "VND", initialBalance: 503224, currentBalance: 503224, icon: "credit-card", color: "emerald", accountNumber: "12808547" },
-    { name: "Tiền mặt", owner: "CHUNG", currency: "EUR", initialBalance: 0, currentBalance: 0, icon: "wallet", color: "gray" },
+    { name: "S-panki - Uy", owner: "uy", currency: "EUR", initialBalance: 1236.30, currentBalance: -504.07, icon: "bank", color: "blue" },
+    { name: "S-panki - Huệ", owner: "hue", currency: "EUR", initialBalance: 774.00, currentBalance: 774.00, icon: "bank", color: "purple" },
+    { name: "Holvi - Noah", owner: "quan", currency: "EUR", initialBalance: 573.65, currentBalance: 323.10, icon: "building", color: "amber" },
+    { name: "ABC - Uy 12688937", owner: "uy", currency: "VND", initialBalance: 4265422, currentBalance: 265422, icon: "credit-card", color: "emerald", accountNumber: "12688937" },
+    { name: "ABC - Uy 12808547", owner: "uy", currency: "VND", initialBalance: 503224, currentBalance: 503224, icon: "credit-card", color: "emerald", accountNumber: "12808547" },
+    { name: "Tiền mặt", owner: "chung", currency: "EUR", initialBalance: 0, currentBalance: 0, icon: "wallet", color: "gray" },
   ];
 
   const accountsMap: Record<string, string> = {};
@@ -33,11 +48,15 @@ async function main() {
       const created = await prisma.account.create({ data: acc });
       accountsMap[acc.name] = created.id;
     } else {
+      await prisma.account.update({
+        where: { id: existing.id },
+        data: { owner: acc.owner },
+      });
       accountsMap[acc.name] = existing.id;
     }
   }
 
-  // 3. Tạo các danh mục thu / chi
+  // 4. Tạo các danh mục thu / chi
   const categoriesData = [
     { name: "Lương & Thù lao", type: "INCOME", icon: "briefcase", color: "green" },
     { name: "Doanh thu Wolt", type: "INCOME", icon: "truck", color: "cyan" },
@@ -61,15 +80,15 @@ async function main() {
     }
   }
 
-  // 4. Tạo các quy tắc định kỳ (Recurring rules)
+  // 5. Cập nhật các quy tắc định kỳ
   const recurringRules = [
     {
       title: "Tiền mặt bằng quán",
       type: "EXPENSE",
       amount: 1275.0,
       currency: "EUR",
-      payer: "QUAN",
-      beneficiary: "QUAN",
+      payer: "quan",
+      beneficiary: "quan",
       frequency: "MONTHLY",
       dueDay: 5,
       accountId: accountsMap["Holvi - Noah"],
@@ -81,8 +100,8 @@ async function main() {
       type: "EXPENSE",
       amount: 1029.0,
       currency: "EUR",
-      payer: "UY",
-      beneficiary: "CHUNG",
+      payer: "uy",
+      beneficiary: "chung",
       frequency: "MONTHLY",
       dueDay: 20,
       accountId: accountsMap["S-panki - Uy"],
@@ -94,8 +113,8 @@ async function main() {
       type: "EXPENSE",
       amount: 38.62,
       currency: "EUR",
-      payer: "UY",
-      beneficiary: "CHUNG",
+      payer: "uy",
+      beneficiary: "chung",
       frequency: "MONTHLY",
       dueDay: 24,
       accountId: accountsMap["S-panki - Uy"],
@@ -107,8 +126,8 @@ async function main() {
       type: "EXPENSE",
       amount: 39.0,
       currency: "EUR",
-      payer: "QUAN",
-      beneficiary: "QUAN",
+      payer: "quan",
+      beneficiary: "quan",
       frequency: "MONTHLY",
       dueDay: 21,
       accountId: accountsMap["Holvi - Noah"],
@@ -120,8 +139,8 @@ async function main() {
       type: "EXPENSE",
       amount: 175.07,
       currency: "EUR",
-      payer: "UY",
-      beneficiary: "CHUNG",
+      payer: "uy",
+      beneficiary: "chung",
       frequency: "MONTHLY",
       dueDay: 16,
       accountId: accountsMap["S-panki - Uy"],
@@ -137,8 +156,8 @@ async function main() {
       type: "INCOME",
       amount: 1942.5,
       currency: "EUR",
-      payer: "UY",
-      beneficiary: "UY",
+      payer: "uy",
+      beneficiary: "uy",
       frequency: "MONTHLY",
       dueDay: 26,
       accountId: accountsMap["S-panki - Uy"],
@@ -150,8 +169,8 @@ async function main() {
       type: "INCOME",
       amount: 650.0,
       currency: "EUR",
-      payer: "UY",
-      beneficiary: "CHUNG",
+      payer: "uy",
+      beneficiary: "chung",
       frequency: "MONTHLY",
       dueDay: 10,
       accountId: accountsMap["S-panki - Uy"],
@@ -167,165 +186,7 @@ async function main() {
     }
   }
 
-  // 5. Nạp một số giao dịch mẫu từ Google Sheet (thực thu/chi & dự thu/chi)
-  const now = new Date();
-  const makeDate = (daysOffset: number) => {
-    const d = new Date(now);
-    d.setDate(d.getDate() + daysOffset);
-    return d;
-  };
-
-  const transactionsData = [
-    // Đã hoàn thành gần đây
-    {
-      title: "Wolt (Kỳ trước)",
-      type: "INCOME",
-      amount: 757.32,
-      currency: "EUR",
-      amountInEur: 757.32,
-      payer: "UY",
-      beneficiary: "CHUNG",
-      actualDate: makeDate(-5),
-      expectedDate: makeDate(-5),
-      status: "COMPLETED",
-      accountId: accountsMap["S-panki - Uy"],
-      categoryId: categoriesMap["Doanh thu Wolt"],
-      notes: "16/3 đến 31/3",
-    },
-    {
-      title: "Tiền điện nhà Hel",
-      type: "EXPENSE",
-      amount: 38.62,
-      currency: "EUR",
-      amountInEur: 38.62,
-      payer: "UY",
-      beneficiary: "CHUNG",
-      actualDate: makeDate(-2),
-      expectedDate: makeDate(-2),
-      status: "COMPLETED",
-      accountId: accountsMap["S-panki - Uy"],
-      categoryId: categoriesMap["Tiền điện & Tiện ích"],
-      notes: "Hóa đơn điện tháng trước",
-    },
-    {
-      title: "Zettle thanh toán tuần quán",
-      type: "INCOME",
-      amount: 318.73,
-      currency: "EUR",
-      amountInEur: 318.73,
-      payer: "QUAN",
-      beneficiary: "QUAN",
-      actualDate: makeDate(-3),
-      expectedDate: makeDate(-3),
-      status: "COMPLETED",
-      accountId: accountsMap["Holvi - Noah"],
-      categoryId: categoriesMap["Doanh thu Quán (Zettle)"],
-      notes: "Doanh thu tuần qua thẻ",
-    },
-
-    // Các khoản DỰ THU / DỰ CHI trong 7 ngày tới
-    {
-      title: "Tiền mặt bằng quán",
-      type: "EXPENSE",
-      amount: 1275.0,
-      currency: "EUR",
-      amountInEur: 1275.0,
-      payer: "QUAN",
-      beneficiary: "QUAN",
-      expectedDate: makeDate(3), // 3 ngày nữa tới hạn!
-      status: "PLANNED",
-      accountId: accountsMap["Holvi - Noah"],
-      categoryId: categoriesMap["Tiền nhà & Mặt bằng"],
-      notes: "Tiền thuê mặt bằng quán kèm trả góp",
-    },
-    {
-      title: "Zettle kỳ tới",
-      type: "INCOME",
-      amount: 350.0,
-      currency: "EUR",
-      amountInEur: 350.0,
-      payer: "QUAN",
-      beneficiary: "QUAN",
-      expectedDate: makeDate(5),
-      status: "PLANNED",
-      accountId: accountsMap["Holvi - Noah"],
-      categoryId: categoriesMap["Doanh thu Quán (Zettle)"],
-      notes: "Dự thu Zettle tuần này",
-    },
-
-    // Các khoản trong 15 ngày tới
-    {
-      title: "Bảo hiểm xe IF",
-      type: "EXPENSE",
-      amount: 175.07,
-      currency: "EUR",
-      amountInEur: 175.07,
-      payer: "UY",
-      beneficiary: "CHUNG",
-      expectedDate: makeDate(10), // 10 ngày nữa tới hạn
-      status: "PLANNED",
-      accountId: accountsMap["S-panki - Uy"],
-      categoryId: categoriesMap["Bảo hiểm & Phương tiện"],
-      iban: "FI12 2057 3800 0056 31",
-      payeeName: "If Vakuutus",
-      viite: "1 30107 28199 41280",
-      virtualBarcode: "412205738000056310001750700000001301072819941280250410",
-      notes: "Kỳ thanh toán bảo hiểm xe",
-    },
-    {
-      title: "Wolt (Kỳ giữa tháng)",
-      type: "INCOME",
-      amount: 600.0,
-      currency: "EUR",
-      amountInEur: 600.0,
-      payer: "UY",
-      beneficiary: "CHUNG",
-      expectedDate: makeDate(12),
-      status: "PLANNED",
-      accountId: accountsMap["S-panki - Uy"],
-      categoryId: categoriesMap["Doanh thu Wolt"],
-      notes: "Dự thu Wolt",
-    },
-
-    // Các khoản trong 30 ngày tới
-    {
-      title: "Tiền nhà Hel",
-      type: "EXPENSE",
-      amount: 1029.0,
-      currency: "EUR",
-      amountInEur: 1029.0,
-      payer: "UY",
-      beneficiary: "CHUNG",
-      expectedDate: makeDate(20),
-      status: "PLANNED",
-      accountId: accountsMap["S-panki - Uy"],
-      categoryId: categoriesMap["Tiền nhà & Mặt bằng"],
-      notes: "Tiền thuê nhà tháng tới",
-    },
-    {
-      title: "Lương Keila tháng",
-      type: "INCOME",
-      amount: 1942.5,
-      currency: "EUR",
-      amountInEur: 1942.5,
-      payer: "UY",
-      beneficiary: "UY",
-      expectedDate: makeDate(24),
-      status: "PLANNED",
-      accountId: accountsMap["S-panki - Uy"],
-      categoryId: categoriesMap["Lương & Thù lao"],
-      notes: "Lương nhận tháng",
-    },
-  ];
-
-  for (const t of transactionsData) {
-    const existing = await prisma.transaction.findFirst({ where: { title: t.title, expectedDate: t.expectedDate } });
-    if (!existing) {
-      await prisma.transaction.create({ data: t });
-    }
-  }
-
-  console.log("✅ Seed dữ liệu thành công!");
+  console.log("✅ Seed dữ liệu và thành viên thành công!");
 }
 
 main()

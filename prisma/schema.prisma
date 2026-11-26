@@ -9,10 +9,25 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+model User {
+  id        String   @id @default(cuid())
+  username  String   @unique // uy, hue, noah, con_lon...
+  name      String   // Anh Uy, Chị Huệ, Quán Noah, Con...
+  role      String   @default("PARENT") // PARENT (Bố Mẹ), CHILD (Con cái), BUSINESS (Quán), OTHER
+  pin       String   @default("1234") // Mã PIN đăng nhập nhanh trên điện thoại
+  avatar    String?  @default("👨") // Emoji đại diện (👨, 👩, 👦, 👧, 🏪)
+  color     String?  @default("blue")
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  createdTransactions Transaction[] @relation("CreatedBy")
+}
+
 model Account {
   id              String   @id @default(cuid())
   name            String   // S-panki - Uy, S-panki - Huệ, Holvi - Noah, ACB...
-  owner           String   // UY, HUE, QUAN, CHUNG
+  owner           String   // uy, hue, noah, chung, hoặc username của thành viên
   currency        String   @default("EUR") // EUR, VND
   initialBalance  Float    @default(0)
   currentBalance  Float    @default(0)
@@ -48,8 +63,8 @@ model RecurringRule {
   currency        String    @default("EUR")
   
   // Phân bổ
-  payer           String    // UY, HUE, QUAN, CHUNG (Ai trả / Ai thu)
-  beneficiary     String    // UY, HUE, QUAN, CHUNG (Chi cho ai / Dành cho ai)
+  payer           String    // username của thành viên (uy, hue, noah, chung...)
+  beneficiary     String    // username của thành viên hoặc chung
   
   // Chu kỳ
   frequency       String    @default("MONTHLY") // MONTHLY, WEEKLY, ONE_TIME
@@ -86,8 +101,8 @@ model Transaction {
   amountInEur     Float     // Quy đổi sang EUR để đồng bộ báo cáo dòng tiền
   
   // Chủ thể
-  payer           String    // UY, HUE, QUAN, CHUNG (Ai chi / Ai thu)
-  beneficiary     String    // UY, HUE, QUAN, CHUNG (Chi cho ai)
+  payer           String    // Ai chi / Ai thu (username thành viên)
+  beneficiary     String    // Chi cho ai (username thành viên hoặc chung)
   
   // Tiến độ dòng tiền
   expectedDate    DateTime? // Ngày dự thu / dự chi (dùng dự báo 7, 15, 30 ngày)
@@ -103,6 +118,9 @@ model Transaction {
 
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
+
+  createdById     String?
+  createdBy       User?     @relation("CreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
 
   accountId       String?
   account         Account?  @relation("FromAccount", fields: [accountId], references: [id], onDelete: SetNull)

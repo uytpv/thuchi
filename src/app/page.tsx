@@ -7,12 +7,20 @@ import { TransactionsView } from "@/components/TransactionsView";
 import { RecurringView } from "@/components/RecurringView";
 import { AccountsView } from "@/components/AccountsView";
 import { TransactionModal } from "@/components/TransactionModal";
+import { LoginModal, FamilyMember } from "@/components/LoginModal";
+import { MemberManagementModal } from "@/components/MemberManagementModal";
 import { Loader2 } from "lucide-react";
 
 export default function HomePage() {
   const [activeTab, setActiveTab] = useState<"dashboard" | "transactions" | "recurring" | "accounts">("dashboard");
   const [selectedOwner, setSelectedOwner] = useState<string>("ALL");
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
+  const [isAddMemberModalOpen, setIsAddMemberModalOpen] = useState(false);
+
+  // Người dùng hiện tại
+  const [currentUser, setCurrentUser] = useState<FamilyMember | null>(null);
+  const [members, setMembers] = useState<FamilyMember[]>([]);
 
   const [dashboardData, setDashboardData] = useState<any>(null);
   const [transactions, setTransactions] = useState<any[]>([]);
@@ -25,27 +33,40 @@ export default function HomePage() {
   // Tải dữ liệu toàn bộ hệ thống
   const loadData = useCallback(async () => {
     try {
-      const [dashRes, txRes, recRes, accRes] = await Promise.all([
+      const [dashRes, txRes, recRes, accRes, memberRes, meRes] = await Promise.all([
         fetch("/api/dashboard"),
         fetch("/api/transactions"),
         fetch("/api/recurring"),
         fetch("/api/accounts"),
+        fetch("/api/members"),
+        fetch("/api/auth/me"),
       ]);
 
-      const [dashJson, txJson, recJson, accJson] = await Promise.all([
+      const [dashJson, txJson, recJson, accJson, memberJson, meJson] = await Promise.all([
         dashRes.json(),
         txRes.json(),
         recRes.json(),
         accRes.json(),
+        memberRes.json(),
+        meRes.json(),
       ]);
 
       if (dashJson.success) setDashboardData(dashJson.data);
       if (txJson.success) setTransactions(txJson.data);
       if (recJson.success) setRecurringRules(recJson.data);
+      if (memberJson.success) setMembers(memberJson.data);
       if (accJson.success) {
         setAccounts(accJson.data.accounts || []);
         setCategories(accJson.data.categories || []);
         if (accJson.data.setting) setSetting(accJson.data.setting);
+      }
+
+      // Xử lý thông tin đăng nhập
+      if (meJson.success && meJson.data) {
+        setCurrentUser(meJson.data);
+      } else {
+        // Chưa đăng nhập -> Mở modal chọn người
+        setIsLoginModalOpen(true);
       }
     } catch (err) {
       console.error("Lỗi nạp dữ liệu:", err);
@@ -57,6 +78,14 @@ export default function HomePage() {
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  // Đăng nhập thành công
+  const handleLoginSuccess = (user: FamilyMember) => {
+    setCurrentUser(user);
+    setIsLoginModalOpen(false);
+    // Tự động chuyển bộ lọc theo tài khoản vừa đăng nhập
+    setSelectedOwner(user.username);
+  };
 
   // Đánh dấu giao dịch hoàn thành (1 chạm)
   const handleMarkComplete = async (id: string) => {
@@ -115,7 +144,11 @@ export default function HomePage() {
         setActiveTab={setActiveTab}
         selectedOwner={selectedOwner}
         setSelectedOwner={setSelectedOwner}
+        currentUser={currentUser}
+        members={members}
         onOpenAddModal={() => setIsAddModalOpen(true)}
+        onSwitchUser={() => setIsLoginModalOpen(true)}
+        onOpenAddMember={() => setIsAddMemberModalOpen(true)}
       />
 
       {/* Nội dung chính theo Tab */}
@@ -164,6 +197,26 @@ export default function HomePage() {
         onClose={() => setIsAddModalOpen(false)}
         accounts={accounts}
         categories={categories}
+        members={members}
+        currentUser={currentUser}
+        onSuccess={loadData}
+      />
+
+      {/* Modal Đăng nhập / Chọn người dùng */}
+      <LoginModal
+        isOpen={isLoginModalOpen}
+        members={members}
+        onLoginSuccess={handleLoginSuccess}
+        onOpenAddMember={() => {
+          setIsLoginModalOpen(false);
+          setIsAddMemberModalOpen(true);
+        }}
+      />
+
+      {/* Modal Thêm Thành Viên / Con cái */}
+      <MemberManagementModal
+        isOpen={isAddMemberModalOpen}
+        onClose={() => setIsAddMemberModalOpen(false)}
         onSuccess={loadData}
       />
     </div>
