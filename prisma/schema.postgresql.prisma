@@ -1,0 +1,120 @@
+// Prisma Schema for PostgreSQL (Neon / Supabase / Railway)
+// Dùng khi deploy lên production
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Account {
+  id              String   @id @default(cuid())
+  name            String
+  owner           String
+  currency        String   @default("EUR")
+  initialBalance  Float    @default(0)
+  currentBalance  Float    @default(0)
+  icon            String?
+  accountNumber   String?
+  color           String?  @default("blue")
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  fromTransactions Transaction[] @relation("FromAccount")
+  toTransactions   Transaction[] @relation("ToAccount")
+  recurringRules   RecurringRule[]
+}
+
+model Category {
+  id          String   @id @default(cuid())
+  name        String
+  type        String
+  icon        String?
+  color       String?  @default("gray")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  transactions   Transaction[]
+  recurringRules RecurringRule[]
+}
+
+model RecurringRule {
+  id              String    @id @default(cuid())
+  title           String
+  type            String
+  amount          Float
+  currency        String    @default("EUR")
+  
+  payer           String
+  beneficiary     String
+  
+  frequency       String    @default("MONTHLY")
+  dueDay          Int?
+  startDate       DateTime?
+  endDate         DateTime?
+  
+  iban            String?
+  payeeName       String?
+  viite           String?
+  virtualBarcode  String?
+  notes           String?
+  
+  active          Boolean   @default(true)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  accountId       String?
+  account         Account?  @relation(fields: [accountId], references: [id], onDelete: SetNull)
+
+  categoryId      String?
+  category        Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+
+  transactions    Transaction[]
+}
+
+model Transaction {
+  id              String    @id @default(cuid())
+  title           String
+  type            String
+  amount          Float
+  currency        String    @default("EUR")
+  amountInEur     Float
+  
+  payer           String
+  beneficiary     String
+  
+  expectedDate    DateTime?
+  actualDate      DateTime?
+  status          String    @default("PLANNED")
+
+  iban            String?
+  payeeName       String?
+  viite           String?
+  virtualBarcode  String?
+  notes           String?
+
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  accountId       String?
+  account         Account?  @relation("FromAccount", fields: [accountId], references: [id], onDelete: SetNull)
+
+  toAccountId     String?
+  toAccount       Account?  @relation("ToAccount", fields: [toAccountId], references: [id], onDelete: SetNull)
+
+  categoryId      String?
+  category        Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+
+  recurringRuleId String?
+  recurringRule   RecurringRule? @relation(fields: [recurringRuleId], references: [id], onDelete: SetNull)
+}
+
+model Setting {
+  id          String   @id @default("default")
+  eurVndRate  Float    @default(27000)
+  warningThreshold Float @default(200)
+  updatedAt   DateTime @updatedAt
+}
