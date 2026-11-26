@@ -24,6 +24,50 @@ export async function GET() {
   }
 }
 
+// Tạo tài khoản mới (Ngân hàng, Ví, Tiền mặt...)
+export async function POST(req: NextRequest) {
+  try {
+    const body = await req.json();
+    const {
+      name,
+      owner = "uy",
+      currency = "EUR",
+      currentBalance = 0,
+      accountNumber,
+    } = body;
+
+    if (!name || name.trim() === "") {
+      return NextResponse.json(
+        { success: false, error: "Tên tài khoản là bắt buộc" },
+        { status: 400 }
+      );
+    }
+
+    const parsedBalance = parseFloat(currentBalance) || 0;
+    const cleanOwner = (owner || "uy").toLowerCase().trim();
+
+    const newAccount = await prisma.account.create({
+      data: {
+        name: name.trim(),
+        owner: cleanOwner,
+        currency: currency || "EUR",
+        initialBalance: parsedBalance,
+        currentBalance: parsedBalance,
+        accountNumber: accountNumber ? accountNumber.trim() : null,
+        color: currency === "VND" ? "emerald" : "blue",
+      },
+    });
+
+    return NextResponse.json({ success: true, data: newAccount });
+  } catch (error) {
+    console.error("Create account error:", error);
+    return NextResponse.json(
+      { success: false, error: "Lỗi tạo tài khoản mới" },
+      { status: 500 }
+    );
+  }
+}
+
 // Cập nhật số dư thực tế (đối soát bank)
 export async function PUT(req: NextRequest) {
   try {

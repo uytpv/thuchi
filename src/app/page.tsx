@@ -244,6 +244,8 @@ export default function HomePage() {
         {activeTab === "accounts" && (
           <AccountsView
             accounts={accounts}
+            members={members}
+            selectedOwner={selectedOwner}
             setting={setting}
             onRefresh={loadData}
             onDeleteAccount={handleDeleteAccount}

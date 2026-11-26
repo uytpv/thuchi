@@ -10,7 +10,10 @@ import {
   RefreshCw,
   AlertTriangle,
   Trash2,
+  PlusCircle,
+  X,
 } from "lucide-react";
+import { FamilyMember } from "./LoginModal";
 
 interface Account {
   id: string;
@@ -29,6 +32,8 @@ interface Setting {
 
 interface AccountsViewProps {
   accounts: Account[];
+  members: FamilyMember[];
+  selectedOwner: string;
   setting: Setting;
   onRefresh: () => void;
   onDeleteAccount?: (id: string, name: string) => Promise<void>;
@@ -36,12 +41,26 @@ interface AccountsViewProps {
 
 export const AccountsView: React.FC<AccountsViewProps> = ({
   accounts,
+  members,
+  selectedOwner,
   setting,
   onRefresh,
   onDeleteAccount,
 }) => {
+  const [showAddForm, setShowAddForm] = useState(false);
   const [editingAccountId, setEditingAccountId] = useState<string | null>(null);
   const [editBalance, setEditBalance] = useState("");
+  const [showAllAccounts, setShowAllAccounts] = useState(true);
+
+  // Form states cho thêm tài khoản mới
+  const [name, setName] = useState("");
+  const [owner, setOwner] = useState(selectedOwner !== "ALL" ? selectedOwner : "uy");
+  const [currency, setCurrency] = useState("EUR");
+  const [currentBalance, setCurrentBalance] = useState("");
+  const [accountNumber, setAccountNumber] = useState("");
+  const [creating, setCreating] = useState(false);
+
+  // Form states cho cài đặt tỷ giá
   const [eurVndRate, setEurVndRate] = useState(setting.eurVndRate.toString());
   const [warningThreshold, setWarningThreshold] = useState(
     setting.warningThreshold.toString()
@@ -53,6 +72,45 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
       return new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(amount);
     }
     return new Intl.NumberFormat("fi-FI", { style: "currency", currency: "EUR" }).format(amount);
+  };
+
+  const handleCreateAccount = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!name || name.trim() === "") {
+      alert("Vui lòng nhập tên tài khoản");
+      return;
+    }
+
+    setCreating(true);
+    try {
+      const res = await fetch("/api/accounts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name,
+          owner,
+          currency,
+          currentBalance: parseFloat(currentBalance) || 0,
+          accountNumber,
+        }),
+      });
+
+      const data = await res.json();
+      if (data.success) {
+        setName("");
+        setCurrentBalance("");
+        setAccountNumber("");
+        setShowAddForm(false);
+        onRefresh();
+      } else {
+        alert(data.error || "Có lỗi xảy ra");
+      }
+    } catch (err) {
+      console.error(err);
+      alert("Lỗi kết nối");
+    } finally {
+      setCreating(false);
+    }
   };
 
   const handleUpdateBalance = async (accountId: string) => {
@@ -129,96 +187,255 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
     }
   };
 
+  // Lọc tài khoản theo người dùng hoặc hiển thị tất cả
+  const filteredAccounts = accounts.filter((acc) => {
+    if (showAllAccounts || selectedOwner === "ALL") return true;
+    return acc.owner.toLowerCase() === selectedOwner.toLowerCase();
+  });
+
   return (
     <div className="space-y-6">
-      {/* DANH SÁCH TÀI KHOẢN VÀ ĐỐI SOÁT */}
+      {/* HEADER: DANH SÁCH TÀI KHOẢN & NÚT THÊM */}
       <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl p-5 sm:p-6 shadow-sm space-y-4">
-        <div>
-          <h2 className="text-lg sm:text-xl font-bold text-zinc-900 dark:text-zinc-50 flex items-center gap-2">
-            <CreditCard className="w-5 h-5 text-blue-600" />
-            Tài khoản ngân hàng & Đối soát số dư
-          </h2>
-          <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 mt-1">
-            Bạn có thể cập nhật nhanh số dư thực tế theo App ngân hàng (S-Mobiili, Holvi, ACB) bất cứ lúc nào.
-          </p>
-        </div>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h2 className="text-lg sm:text-xl font-bold text-zinc-900 dark:text-zinc-50 flex items-center gap-2">
+              <CreditCard className="w-5 h-5 text-blue-600" />
+              Tài khoản ngân hàng & Đối soát số dư ({accounts.length})
+            </h2>
+            <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 mt-1">
+              Bạn có thể thêm tài khoản mới và cập nhật số dư thực tế theo App ngân hàng (S-Mobiili, Holvi, ACB, Nordea...) bất cứ lúc nào.
+            </p>
+          </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {accounts.map((acc) => {
-            const isEditing = editingAccountId === acc.id;
-            return (
-              <div
-                key={acc.id}
-                className="p-5 border border-zinc-200 dark:border-zinc-800 rounded-2xl bg-zinc-50/50 dark:bg-zinc-800/40 space-y-3 relative group"
+          <div className="flex items-center gap-2">
+            {selectedOwner !== "ALL" && (
+              <button
+                onClick={() => setShowAllAccounts(!showAllAccounts)}
+                className="text-xs px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
               >
-                <div className="flex items-center justify-between">
-                  <span className="font-bold text-sm text-zinc-900 dark:text-zinc-100">
-                    {acc.name}
-                  </span>
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300">
-                      Ví: {acc.owner}
-                    </span>
-                    <button
-                      onClick={() => handleDelete(acc)}
-                      title={`Xóa tài khoản ${acc.name}`}
-                      className="p-1 text-zinc-300 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-lg transition-all opacity-0 group-hover:opacity-100"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                </div>
+                {showAllAccounts ? "Chỉ xem ví của tôi" : "Xem tất cả tài khoản"}
+              </button>
+            )}
 
-                {isEditing ? (
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="number"
-                      step="0.01"
-                      value={editBalance}
-                      onChange={(e) => setEditBalance(e.target.value)}
-                      placeholder="Số dư thực tế..."
-                      className="flex-1 px-3 py-1.5 bg-white dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-xl text-sm font-bold outline-none"
-                    />
-                    <button
-                      onClick={() => handleUpdateBalance(acc.id)}
-                      className="p-2 bg-blue-600 text-white rounded-xl"
-                    >
-                      <Check className="w-4 h-4" />
-                    </button>
-                    <button
-                      onClick={() => setEditingAccountId(null)}
-                      className="p-2 text-zinc-400 hover:text-zinc-600"
-                    >
-                      Hủy
-                    </button>
-                  </div>
-                ) : (
-                  <div className="flex items-baseline justify-between">
-                    <div>
-                      <div className="text-xl font-black text-zinc-900 dark:text-zinc-50">
-                        {formatCurrency(acc.currentBalance, acc.currency)}
-                      </div>
-                      {acc.currency === "VND" && (
-                        <div className="text-xs text-zinc-500">
-                          ≈ {formatCurrency(acc.currentBalance / setting.eurVndRate, "EUR")}
-                        </div>
-                      )}
-                    </div>
-                    <button
-                      onClick={() => {
-                        setEditingAccountId(acc.id);
-                        setEditBalance(acc.currentBalance.toString());
-                      }}
-                      className="text-xs text-blue-600 dark:text-blue-400 font-semibold hover:underline"
-                    >
-                      Đối soát / Sửa
-                    </button>
-                  </div>
-                )}
-              </div>
-            );
-          })}
+            {/* Nút Thêm tài khoản mới */}
+            <button
+              onClick={() => setShowAddForm(!showAddForm)}
+              className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white rounded-xl text-xs sm:text-sm font-semibold shadow-md shadow-blue-500/20 transition-all whitespace-nowrap"
+            >
+              <PlusCircle className="w-4 h-4" />
+              {showAddForm ? "Đóng form" : "Thêm tài khoản"}
+            </button>
+          </div>
         </div>
+
+        {/* FORM THÊM TÀI KHOẢN MỚI */}
+        {showAddForm && (
+          <form
+            onSubmit={handleCreateAccount}
+            className="p-5 bg-blue-50/50 dark:bg-zinc-800/60 border-2 border-blue-500/30 rounded-2xl space-y-4 animate-fadeIn"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="font-bold text-sm sm:text-base text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
+                <CreditCard className="w-4 h-4 text-blue-600" />
+                Thêm tài khoản ngân hàng hoặc ví mới
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowAddForm(false)}
+                className="p-1 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label className="block text-xs font-semibold mb-1 text-zinc-600 dark:text-zinc-400">
+                  Tên tài khoản / Ngân hàng
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="VD: Nordea - Uy, OP - Huệ, Ví Momo..."
+                  className="w-full px-3 py-2 bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-sm font-semibold outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold mb-1 text-zinc-600 dark:text-zinc-400">
+                  Thuộc sở hữu của ai?
+                </label>
+                <select
+                  value={owner}
+                  onChange={(e) => setOwner(e.target.value)}
+                  className="w-full px-3 py-2 bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-sm font-medium outline-none focus:ring-2 focus:ring-blue-500"
+                >
+                  {members.map((m) => (
+                    <option key={m.id} value={m.username}>
+                      {m.avatar} {m.name}
+                    </option>
+                  ))}
+                  <option value="chung">🏠 Quỹ gia đình chung</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold mb-1 text-zinc-600 dark:text-zinc-400">
+                  Loại tiền tệ
+                </label>
+                <select
+                  value={currency}
+                  onChange={(e) => setCurrency(e.target.value)}
+                  className="w-full px-3 py-2 bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-sm font-bold outline-none focus:ring-2 focus:ring-blue-500"
+                >
+                  <option value="EUR">EUR (€) - Phần Lan / Châu Âu</option>
+                  <option value="VND">VND (₫) - Việt Nam</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold mb-1 text-zinc-600 dark:text-zinc-400">
+                  Số dư hiện tại
+                </label>
+                <input
+                  type="number"
+                  step="0.01"
+                  value={currentBalance}
+                  onChange={(e) => setCurrentBalance(e.target.value)}
+                  placeholder="0.00"
+                  className="w-full px-3 py-2 bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-sm font-bold outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold mb-1 text-zinc-600 dark:text-zinc-400">
+                  Số tài khoản / IBAN (Tùy chọn)
+                </label>
+                <input
+                  type="text"
+                  value={accountNumber}
+                  onChange={(e) => setAccountNumber(e.target.value)}
+                  placeholder="VD: FI... hoặc 12345678"
+                  className="w-full px-3 py-2 bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-sm outline-none focus:ring-2 focus:ring-blue-500 font-mono"
+                />
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={creating}
+              className="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold text-xs sm:text-sm shadow-md shadow-blue-500/20 transition-all flex items-center gap-2"
+            >
+              {creating ? "Đang tạo..." : <><Check className="w-4 h-4" /> Lưu tài khoản</>}
+            </button>
+          </form>
+        )}
+
+        {/* DANH SÁCH THẺ TÀI KHOẢN */}
+        {filteredAccounts.length === 0 ? (
+          <div className="text-center py-10 text-zinc-400 text-sm border border-dashed border-zinc-200 dark:border-zinc-800 rounded-2xl">
+            Chưa có tài khoản nào. Hãy bấm nút <strong>"+ Thêm tài khoản"</strong> phía trên để tạo tài khoản đầu tiên.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {filteredAccounts.map((acc) => {
+              const isEditing = editingAccountId === acc.id;
+              const ownerMember = members.find(
+                (m) => m.username.toLowerCase() === acc.owner.toLowerCase()
+              );
+
+              return (
+                <div
+                  key={acc.id}
+                  className="p-5 border border-zinc-200 dark:border-zinc-800 rounded-2xl bg-zinc-50/50 dark:bg-zinc-800/40 space-y-3 relative group"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-sm text-zinc-900 dark:text-zinc-100 flex items-center gap-1.5">
+                      <CreditCard className="w-4 h-4 text-blue-500" />
+                      {acc.name}
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300">
+                        {ownerMember ? `${ownerMember.avatar} ${ownerMember.name}` : `Ví: ${acc.owner}`}
+                      </span>
+                      <button
+                        onClick={() => handleDelete(acc)}
+                        title={`Xóa tài khoản ${acc.name}`}
+                        className="p-1 text-zinc-300 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-lg transition-all opacity-0 group-hover:opacity-100"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+
+                  {acc.accountNumber && (
+                    <div className="text-[11px] text-zinc-400 font-mono">
+                      STK: {acc.accountNumber}
+                    </div>
+                  )}
+
+                  {isEditing ? (
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="number"
+                        step="0.01"
+                        value={editBalance}
+                        onChange={(e) => setEditBalance(e.target.value)}
+                        placeholder="Số dư thực tế..."
+                        className="flex-1 px-3 py-1.5 bg-white dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-xl text-sm font-bold outline-none"
+                      />
+                      <button
+                        onClick={() => handleUpdateBalance(acc.id)}
+                        className="p-2 bg-blue-600 text-white rounded-xl"
+                      >
+                        <Check className="w-4 h-4" />
+                      </button>
+                      <button
+                        onClick={() => setEditingAccountId(null)}
+                        className="p-2 text-zinc-400 hover:text-zinc-600"
+                      >
+                        Hủy
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="flex items-baseline justify-between">
+                      <div>
+                        <div
+                          className={`text-xl font-black ${
+                            acc.currentBalance < 0
+                              ? "text-red-600"
+                              : "text-zinc-900 dark:text-zinc-50"
+                          }`}
+                        >
+                          {formatCurrency(acc.currentBalance, acc.currency)}
+                        </div>
+                        {acc.currency === "VND" && (
+                          <div className="text-xs text-zinc-500">
+                            ≈ {formatCurrency(acc.currentBalance / setting.eurVndRate, "EUR")}
+                          </div>
+                        )}
+                      </div>
+                      <button
+                        onClick={() => {
+                          setEditingAccountId(acc.id);
+                          setEditBalance(acc.currentBalance.toString());
+                        }}
+                        className="text-xs text-blue-600 dark:text-blue-400 font-semibold hover:underline"
+                      >
+                        Đối soát / Sửa
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* CÀI ĐẶT TỶ GIÁ VÀ HẠN MỨC CẢNH BÁO */}

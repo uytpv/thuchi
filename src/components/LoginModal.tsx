@@ -138,10 +138,10 @@ export const LoginModal: React.FC<LoginModalProps> = ({
                     {m.role === "PARENT"
                       ? "Bố Mẹ"
                       : m.role === "CHILD"
-                      ? "Con cái"
-                      : m.role === "BUSINESS"
-                      ? "Kinh doanh"
-                      : "Thành viên"}
+                        ? "Con cái"
+                        : m.role === "BUSINESS"
+                          ? "Kinh doanh"
+                          : "Thành viên"}
                   </span>
                 </div>
               ))}
