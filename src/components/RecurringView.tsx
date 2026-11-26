@@ -7,8 +7,7 @@ import {
   TrendingDown,
   TrendingUp,
   Clock,
-  CheckCircle2,
-  AlertCircle,
+  Trash2,
   Copy,
   Check,
 } from "lucide-react";
@@ -49,6 +48,7 @@ interface RecurringViewProps {
   categories: Category[];
   selectedOwner: string;
   onRefresh: () => void;
+  onDeleteRule?: (id: string, title: string) => Promise<void>;
 }
 
 export const RecurringView: React.FC<RecurringViewProps> = ({
@@ -57,6 +57,7 @@ export const RecurringView: React.FC<RecurringViewProps> = ({
   categories,
   selectedOwner,
   onRefresh,
+  onDeleteRule,
 }) => {
   const [showAddForm, setShowAddForm] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -65,8 +66,8 @@ export const RecurringView: React.FC<RecurringViewProps> = ({
   const [title, setTitle] = useState("");
   const [type, setType] = useState<"EXPENSE" | "INCOME">("EXPENSE");
   const [amount, setAmount] = useState("");
-  const [payer, setPayer] = useState("UY");
-  const [beneficiary, setBeneficiary] = useState("CHUNG");
+  const [payer, setPayer] = useState("uy");
+  const [beneficiary, setBeneficiary] = useState("chung");
   const [dueDay, setDueDay] = useState("5");
   const [accountId, setAccountId] = useState(accounts[0]?.id || "");
   const [notes, setNotes] = useState("");
@@ -127,9 +128,34 @@ export const RecurringView: React.FC<RecurringViewProps> = ({
     }
   };
 
+  const handleDelete = async (r: RecurringRule) => {
+    const confirmed = confirm(
+      `⚠️ Bạn có chắc muốn xóa khoản định kỳ "${r.title}" không?\n\nCác khoản dự kiến trong tương lai do quy tắc này tạo ra cũng sẽ bị xóa theo.`
+    );
+    if (!confirmed) return;
+
+    try {
+      if (onDeleteRule) {
+        await onDeleteRule(r.id, r.title);
+      } else {
+        const res = await fetch(`/api/recurring/${r.id}`, { method: "DELETE" });
+        const data = await res.json();
+        if (data.success) {
+          onRefresh();
+        } else {
+          alert(data.error || "Có lỗi xảy ra");
+        }
+      }
+    } catch (err) {
+      console.error(err);
+      alert("Lỗi xóa khoản định kỳ");
+    }
+  };
+
   const filteredRules = rules.filter((r) => {
     if (selectedOwner === "ALL") return true;
-    return r.payer === selectedOwner || r.beneficiary === selectedOwner;
+    const target = selectedOwner.toLowerCase();
+    return r.payer.toLowerCase() === target || r.beneficiary.toLowerCase() === target;
   });
 
   return (
@@ -231,32 +257,28 @@ export const RecurringView: React.FC<RecurringViewProps> = ({
               <label className="block text-xs font-semibold mb-1 text-zinc-600 dark:text-zinc-400">
                 Ai phụ trách?
               </label>
-              <select
+              <input
+                type="text"
+                required
                 value={payer}
                 onChange={(e) => setPayer(e.target.value)}
+                placeholder="uy, hue, quan, con..."
                 className="w-full px-3 py-2 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-sm outline-none"
-              >
-                <option value="UY">Uy</option>
-                <option value="HUE">Huệ</option>
-                <option value="QUAN">Quán Noah</option>
-                <option value="CHUNG">Chung</option>
-              </select>
+              />
             </div>
 
             <div>
               <label className="block text-xs font-semibold mb-1 text-zinc-600 dark:text-zinc-400">
                 Dành cho ai?
               </label>
-              <select
+              <input
+                type="text"
+                required
                 value={beneficiary}
                 onChange={(e) => setBeneficiary(e.target.value)}
+                placeholder="chung, uy, hue, con..."
                 className="w-full px-3 py-2 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-sm outline-none"
-              >
-                <option value="CHUNG">Gia đình chung</option>
-                <option value="UY">Uy</option>
-                <option value="HUE">Huệ</option>
-                <option value="QUAN">Quán Noah</option>
-              </select>
+              />
             </div>
 
             <div>
@@ -321,7 +343,7 @@ export const RecurringView: React.FC<RecurringViewProps> = ({
           return (
             <div
               key={r.id}
-              className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl p-5 shadow-sm space-y-3"
+              className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl p-5 shadow-sm space-y-3 relative group"
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-center gap-3">
@@ -352,20 +374,31 @@ export const RecurringView: React.FC<RecurringViewProps> = ({
                   </div>
                 </div>
 
-                <div className="text-right">
-                  <span
-                    className={`font-black text-base sm:text-lg ${
-                      isExpense
-                        ? "text-red-600 dark:text-red-400"
-                        : "text-emerald-600 dark:text-emerald-400"
-                    }`}
-                  >
-                    {isExpense ? "-" : "+"}
-                    {formatCurrency(r.amount, r.currency)}
-                  </span>
-                  <div className="text-[11px] text-zinc-400 font-medium">
-                    {r.payer === "UY" ? "Uy" : r.payer === "HUE" ? "Huệ" : "Quán"} {isExpense ? "trả" : "nhận"}
+                <div className="flex items-start gap-2">
+                  <div className="text-right">
+                    <span
+                      className={`font-black text-base sm:text-lg ${
+                        isExpense
+                          ? "text-red-600 dark:text-red-400"
+                          : "text-emerald-600 dark:text-emerald-400"
+                      }`}
+                    >
+                      {isExpense ? "-" : "+"}
+                      {formatCurrency(r.amount, r.currency)}
+                    </span>
+                    <div className="text-[11px] text-zinc-400 font-medium">
+                      Bởi: {r.payer}
+                    </div>
                   </div>
+
+                  {/* Nút Xóa quy tắc định kỳ */}
+                  <button
+                    onClick={() => handleDelete(r)}
+                    title={`Xóa khoản định kỳ "${r.title}"`}
+                    className="p-1.5 text-zinc-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-xl transition-all"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
                 </div>
               </div>
 

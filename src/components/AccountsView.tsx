@@ -9,6 +9,7 @@ import {
   Check,
   RefreshCw,
   AlertTriangle,
+  Trash2,
 } from "lucide-react";
 
 interface Account {
@@ -30,12 +31,14 @@ interface AccountsViewProps {
   accounts: Account[];
   setting: Setting;
   onRefresh: () => void;
+  onDeleteAccount?: (id: string, name: string) => Promise<void>;
 }
 
 export const AccountsView: React.FC<AccountsViewProps> = ({
   accounts,
   setting,
   onRefresh,
+  onDeleteAccount,
 }) => {
   const [editingAccountId, setEditingAccountId] = useState<string | null>(null);
   const [editBalance, setEditBalance] = useState("");
@@ -74,6 +77,30 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
     } catch (err) {
       console.error(err);
       alert("Lỗi kết nối");
+    }
+  };
+
+  const handleDelete = async (acc: Account) => {
+    const confirmed = confirm(
+      `⚠️ Bạn có chắc muốn xóa tài khoản "${acc.name}" không?\n\nToàn bộ giao dịch liên quan đến tài khoản này cũng sẽ bị xóa theo.`
+    );
+    if (!confirmed) return;
+
+    try {
+      if (onDeleteAccount) {
+        await onDeleteAccount(acc.id, acc.name);
+      } else {
+        const res = await fetch(`/api/accounts/${acc.id}`, { method: "DELETE" });
+        const data = await res.json();
+        if (data.success) {
+          onRefresh();
+        } else {
+          alert(data.error || "Có lỗi xảy ra");
+        }
+      }
+    } catch (err) {
+      console.error(err);
+      alert("Lỗi xóa tài khoản");
     }
   };
 
@@ -122,21 +149,24 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
             return (
               <div
                 key={acc.id}
-                className="p-5 border border-zinc-200 dark:border-zinc-800 rounded-2xl bg-zinc-50/50 dark:bg-zinc-800/40 space-y-3"
+                className="p-5 border border-zinc-200 dark:border-zinc-800 rounded-2xl bg-zinc-50/50 dark:bg-zinc-800/40 space-y-3 relative group"
               >
                 <div className="flex items-center justify-between">
                   <span className="font-bold text-sm text-zinc-900 dark:text-zinc-100">
                     {acc.name}
                   </span>
-                  <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300">
-                    {acc.owner === "UY"
-                      ? "Uy"
-                      : acc.owner === "HUE"
-                      ? "Huệ"
-                      : acc.owner === "QUAN"
-                      ? "Quán"
-                      : "Chung"}
-                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300">
+                      Ví: {acc.owner}
+                    </span>
+                    <button
+                      onClick={() => handleDelete(acc)}
+                      title={`Xóa tài khoản ${acc.name}`}
+                      className="p-1 text-zinc-300 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-lg transition-all opacity-0 group-hover:opacity-100"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 </div>
 
                 {isEditing ? (

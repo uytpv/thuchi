@@ -28,7 +28,7 @@ export async function GET() {
   }
 }
 
-// Thêm thành viên mới (Vợ, Chồng, Con cái sau này, Quán...)
+// Thêm thành viên mới
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
@@ -80,6 +80,113 @@ export async function POST(req: NextRequest) {
     console.error("Create member error:", error);
     return NextResponse.json(
       { success: false, error: "Lỗi tạo thành viên mới" },
+      { status: 500 }
+    );
+  }
+}
+
+// Xóa thành viên & Tự động xử lý, đồng bộ toàn bộ dữ liệu liên quan
+export async function DELETE(req: NextRequest) {
+  try {
+    const { searchParams } = new URL(req.url);
+    const id = searchParams.get("id");
+    const username = searchParams.get("username");
+
+    if (!id && !username) {
+      return NextResponse.json(
+        { success: false, error: "Cần cung cấp id hoặc username của thành viên cần xóa" },
+        { status: 400 }
+      );
+    }
+
+    const member = await prisma.user.findFirst({
+      where: {
+        OR: [
+          id ? { id } : {},
+          username ? { username: username.toLowerCase().trim() } : {},
+        ],
+      },
+    });
+
+    if (!member) {
+      return NextResponse.json(
+        { success: false, error: "Không tìm thấy thành viên" },
+        { status: 404 }
+      );
+    }
+
+    const memberUsername = member.username.toLowerCase();
+
+    // 1. Tìm các giao dịch liên quan đến thành viên này
+    const relatedTransactions = await prisma.transaction.findMany({
+      where: {
+        OR: [
+          { createdById: member.id },
+          { payer: memberUsername },
+          { beneficiary: memberUsername },
+        ],
+      },
+    });
+
+    // 2. Hoàn lại số dư tài khoản cho các giao dịch đã hoàn thành trước khi xóa
+    for (const tx of relatedTransactions) {
+      if (tx.status === "COMPLETED" && tx.accountId) {
+        // Nếu là khoản thu -> trừ lại; nếu là khoản chi -> cộng lại
+        const rollbackDelta = tx.type === "INCOME" ? -tx.amount : tx.amount;
+        await prisma.account.update({
+          where: { id: tx.accountId },
+          data: { currentBalance: { increment: rollbackDelta } },
+        }).catch(() => null);
+      }
+    }
+
+    // 3. Xóa các giao dịch liên quan
+    await prisma.transaction.deleteMany({
+      where: {
+        OR: [
+          { createdById: member.id },
+          { payer: memberUsername },
+          { beneficiary: memberUsername },
+        ],
+      },
+    });
+
+    // 4. Xóa các quy tắc định kỳ liên quan
+    await prisma.recurringRule.deleteMany({
+      where: {
+        OR: [
+          { payer: memberUsername },
+          { beneficiary: memberUsername },
+        ],
+      },
+    });
+
+    // 5. Xóa các tài khoản ngân hàng do thành viên này sở hữu (nếu có)
+    await prisma.account.deleteMany({
+      where: { owner: memberUsername },
+    });
+
+    // 6. Xóa bản ghi thành viên
+    await prisma.user.delete({
+      where: { id: member.id },
+    });
+
+    const response = NextResponse.json({
+      success: true,
+      message: `Đã xóa thành viên "${member.name}" và toàn bộ dữ liệu liên quan`,
+    });
+
+    // Nếu người bị xóa trùng với cookie đăng nhập hiện tại, xóa cookie
+    const currentCookieUser = req.cookies.get("thuchi_user")?.value;
+    if (currentCookieUser && currentCookieUser.toLowerCase() === memberUsername) {
+      response.cookies.delete("thuchi_user");
+    }
+
+    return response;
+  } catch (error) {
+    console.error("Delete member error:", error);
+    return NextResponse.json(
+      { success: false, error: "Lỗi xóa thành viên và dữ liệu liên quan" },
       { status: 500 }
     );
   }

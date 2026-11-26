@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { User, Lock, ArrowRight, ShieldCheck, Plus } from "lucide-react";
+import { User, Lock, ArrowRight, ShieldCheck, Plus, Trash2 } from "lucide-react";
 
 export interface FamilyMember {
   id: string;
@@ -17,6 +17,7 @@ interface LoginModalProps {
   members: FamilyMember[];
   onLoginSuccess: (user: FamilyMember) => void;
   onOpenAddMember: () => void;
+  onDeleteMember: (id: string, name: string) => Promise<void>;
 }
 
 export const LoginModal: React.FC<LoginModalProps> = ({
@@ -24,11 +25,13 @@ export const LoginModal: React.FC<LoginModalProps> = ({
   members,
   onLoginSuccess,
   onOpenAddMember,
+  onDeleteMember,
 }) => {
   const [selectedMember, setSelectedMember] = useState<FamilyMember | null>(null);
   const [pin, setPin] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   if (!isOpen) return null;
 
@@ -69,6 +72,27 @@ export const LoginModal: React.FC<LoginModalProps> = ({
     }
   };
 
+  const handleDelete = async (e: React.MouseEvent, m: FamilyMember) => {
+    e.stopPropagation();
+    const confirmed = confirm(
+      `⚠️ BẠN CÓ CHẮC MUỐN XÓA THÀNH VIÊN "${m.name}" KHÔNG?\n\nToàn bộ giao dịch, các khoản định kỳ và dữ liệu liên quan đến "${m.name}" cũng sẽ bị ảnh hưởng và xóa theo.`
+    );
+    if (!confirmed) return;
+
+    setDeletingId(m.id);
+    try {
+      await onDeleteMember(m.id, m.name);
+      if (selectedMember?.id === m.id) {
+        setSelectedMember(null);
+      }
+    } catch (err) {
+      console.error(err);
+      alert("Lỗi khi xóa thành viên");
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-zinc-950/80 backdrop-blur-md animate-fadeIn">
       <div className="bg-white dark:bg-zinc-900 rounded-3xl w-full max-w-md shadow-2xl border border-zinc-200 dark:border-zinc-800 overflow-hidden p-6 sm:p-8 space-y-6">
@@ -89,11 +113,21 @@ export const LoginModal: React.FC<LoginModalProps> = ({
           <div className="space-y-4">
             <div className="grid grid-cols-2 gap-3">
               {members.map((m) => (
-                <button
+                <div
                   key={m.id}
                   onClick={() => handleSelectMember(m)}
-                  className="flex flex-col items-center p-4 rounded-2xl border-2 border-zinc-100 dark:border-zinc-800 hover:border-blue-500 hover:bg-blue-50/50 dark:hover:bg-zinc-800/80 transition-all text-center group active:scale-95"
+                  className="relative flex flex-col items-center p-4 rounded-2xl border-2 border-zinc-100 dark:border-zinc-800 hover:border-blue-500 hover:bg-blue-50/50 dark:hover:bg-zinc-800/80 transition-all text-center group cursor-pointer active:scale-95"
                 >
+                  {/* Nút Xóa thành viên */}
+                  <button
+                    onClick={(e) => handleDelete(e, m)}
+                    disabled={deletingId === m.id}
+                    title={`Xóa thành viên ${m.name} và dữ liệu liên quan`}
+                    className="absolute top-2 right-2 p-1.5 text-zinc-300 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-xl transition-all opacity-80 group-hover:opacity-100"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+
                   <span className="text-3xl sm:text-4xl mb-2 group-hover:scale-110 transition-transform">
                     {m.avatar || "👤"}
                   </span>
@@ -109,7 +143,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
                       ? "Kinh doanh"
                       : "Thành viên"}
                   </span>
-                </button>
+                </div>
               ))}
             </div>
 

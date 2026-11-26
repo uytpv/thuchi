@@ -87,6 +87,64 @@ export default function HomePage() {
     setSelectedOwner(user.username);
   };
 
+  // Xóa thành viên gia đình (Ảnh hưởng toàn bộ dữ liệu liên quan)
+  const handleDeleteMember = async (id: string, name: string) => {
+    try {
+      const res = await fetch(`/api/members?id=${id}`, {
+        method: "DELETE",
+      });
+      const data = await res.json();
+      if (data.success) {
+        if (currentUser?.id === id) {
+          setCurrentUser(null);
+          setIsLoginModalOpen(true);
+        }
+        await loadData();
+      } else {
+        alert(data.error || "Có lỗi xảy ra");
+      }
+    } catch (err) {
+      console.error(err);
+      alert("Lỗi kết nối");
+    }
+  };
+
+  // Xóa khoản định kỳ (Ảnh hưởng các lịch dự kiến tương lai)
+  const handleDeleteRecurringRule = async (id: string, title: string) => {
+    try {
+      const res = await fetch(`/api/recurring/${id}`, {
+        method: "DELETE",
+      });
+      const data = await res.json();
+      if (data.success) {
+        await loadData();
+      } else {
+        alert(data.error || "Có lỗi xảy ra");
+      }
+    } catch (err) {
+      console.error(err);
+      alert("Lỗi kết nối");
+    }
+  };
+
+  // Xóa tài khoản ngân hàng (Ảnh hưởng các giao dịch liên quan)
+  const handleDeleteAccount = async (id: string, name: string) => {
+    try {
+      const res = await fetch(`/api/accounts/${id}`, {
+        method: "DELETE",
+      });
+      const data = await res.json();
+      if (data.success) {
+        await loadData();
+      } else {
+        alert(data.error || "Có lỗi xảy ra");
+      }
+    } catch (err) {
+      console.error(err);
+      alert("Lỗi kết nối");
+    }
+  };
+
   // Đánh dấu giao dịch hoàn thành (1 chạm)
   const handleMarkComplete = async (id: string) => {
     try {
@@ -179,6 +237,7 @@ export default function HomePage() {
             categories={categories}
             selectedOwner={selectedOwner}
             onRefresh={loadData}
+            onDeleteRule={handleDeleteRecurringRule}
           />
         )}
 
@@ -187,6 +246,7 @@ export default function HomePage() {
             accounts={accounts}
             setting={setting}
             onRefresh={loadData}
+            onDeleteAccount={handleDeleteAccount}
           />
         )}
       </main>
@@ -211,6 +271,7 @@ export default function HomePage() {
           setIsLoginModalOpen(false);
           setIsAddMemberModalOpen(true);
         }}
+        onDeleteMember={handleDeleteMember}
       />
 
       {/* Modal Thêm Thành Viên / Con cái */}
