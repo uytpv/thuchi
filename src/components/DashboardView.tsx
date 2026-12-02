@@ -76,7 +76,7 @@ interface DashboardViewProps {
   data: DashboardData;
   selectedOwner: string;
   onRefresh: () => void;
-  onMarkComplete: (id: string) => Promise<void>;
+  onMarkComplete: (id: string, item?: Transaction) => Promise<void>;
 }
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
@@ -405,7 +405,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       {/* Nút Hoàn thành 1 chạm */}
                       <button
                         onClick={async () => {
-                          await onMarkComplete(item.id);
+                          await onMarkComplete(item.id, item);
                           onRefresh();
                         }}
                         className="flex items-center gap-1 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white rounded-xl text-xs font-semibold shadow-sm transition-all whitespace-nowrap"

@@ -67,8 +67,9 @@ model RecurringRule {
   beneficiary     String    // username của thành viên hoặc chung
   
   // Chu kỳ
-  frequency       String    @default("MONTHLY") // MONTHLY, WEEKLY, ONE_TIME
-  dueDay          Int?      // Ngày trong tháng (ví dụ 5, 20, 26)
+  frequency       String    @default("MONTHLY") // MONTHLY, TWICE_MONTHLY, WEEKLY, ONE_TIME
+  dueDay          Int?      // Ngày thứ nhất (ví dụ ngày 5)
+  secondDueDay    Int?      // Ngày thứ hai (ví dụ ngày 20)
   startDate       DateTime?
   endDate         DateTime? // Trả góp đến tháng nào thì kết thúc
   

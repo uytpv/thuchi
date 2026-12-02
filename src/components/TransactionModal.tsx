@@ -46,9 +46,6 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
   const [status, setStatus] = useState<"PLANNED" | "COMPLETED">("COMPLETED");
   const [date, setDate] = useState(new Date().toISOString().split("T")[0]);
   const [notes, setNotes] = useState("");
-  const [viite, setViite] = useState("");
-  const [iban, setIban] = useState("");
-  const [showAdvanced, setShowAdvanced] = useState(false);
   const [loading, setLoading] = useState(false);
 
   // Khi người dùng đăng nhập thay đổi, tự động gán người chi là người đó
@@ -85,8 +82,6 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
           expectedDate: status === "PLANNED" ? date : undefined,
           actualDate: status === "COMPLETED" ? date : undefined,
           notes,
-          viite,
-          iban,
         }),
       });
 
@@ -278,42 +273,6 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
             />
           </div>
 
-          {/* Nút bật tiện ích Phần Lan (Viite / Barcode) */}
-          <div className="pt-1">
-            <button
-              type="button"
-              onClick={() => setShowAdvanced(!showAdvanced)}
-              className="text-xs text-blue-600 dark:text-blue-400 hover:underline font-semibold"
-            >
-              {showAdvanced ? "▲ Ẩn chi tiết hóa đơn Phần Lan" : "▼ Thêm số tham chiếu Viite / IBAN (Hóa đơn Phần Lan)"}
-            </button>
-
-            {showAdvanced && (
-              <div className="mt-3 space-y-3 p-3 bg-zinc-50 dark:bg-zinc-800/60 rounded-2xl border border-zinc-200 dark:border-zinc-700 text-xs">
-                <div>
-                  <label className="block font-semibold mb-1">Số tham chiếu (Viitenumero)</label>
-                  <input
-                    type="text"
-                    value={viite}
-                    onChange={(e) => setViite(e.target.value)}
-                    placeholder="VD: 1 30107 28199 41280"
-                    className="w-full px-3 py-1.5 bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-lg outline-none font-mono"
-                  />
-                </div>
-                <div>
-                  <label className="block font-semibold mb-1">Số tài khoản nhận (IBAN)</label>
-                  <input
-                    type="text"
-                    value={iban}
-                    onChange={(e) => setIban(e.target.value)}
-                    placeholder="FI..."
-                    className="w-full px-3 py-1.5 bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-lg outline-none font-mono"
-                  />
-                </div>
-              </div>
-            )}
-          </div>
-
           {/* Ghi chú */}
           <div>
             <label className="block text-xs font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
@@ -323,7 +282,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
               type="text"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="VD: Trả nợ tháng 1, đóng góp gia đình..."
+              placeholder="VD: Lương đợt 1, tiền nhà, ăn uống..."
               className="w-full px-4 py-2 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-sm text-zinc-900 dark:text-zinc-50 focus:ring-2 focus:ring-blue-500 outline-none"
             />
           </div>

@@ -53,10 +53,15 @@ export async function GET() {
 
     // 4. Lấy các giao dịch tương lai (Dự kiến - PLANNED)
     const now = new Date();
+    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
+    const maxForecastDate = new Date(todayStart);
+    maxForecastDate.setDate(todayStart.getDate() + 30);
+    maxForecastDate.setHours(23, 59, 59, 999);
+
     const plannedTransactions = await prisma.transaction.findMany({
       where: {
         status: "PLANNED",
-        expectedDate: { gte: now },
+        expectedDate: { gte: todayStart },
       },
       include: {
         account: true,
@@ -68,13 +73,134 @@ export async function GET() {
       orderBy: { expectedDate: "asc" },
     });
 
+    // 4b. Dự phóng các khoản thu/chi định kỳ (RecurringRule) trong 30 ngày tới
+    const activeRules = await prisma.recurringRule.findMany({
+      where: { active: true },
+      include: {
+        account: true,
+        category: true,
+      },
+    });
+
+    const windowStart = new Date(todayStart);
+    windowStart.setDate(windowStart.getDate() - 35);
+    const existingRuleTxs = await prisma.transaction.findMany({
+      where: {
+        recurringRuleId: { not: null },
+        OR: [
+          { expectedDate: { gte: windowStart, lte: maxForecastDate } },
+          { actualDate: { gte: windowStart, lte: maxForecastDate } },
+        ],
+      },
+      select: {
+        recurringRuleId: true,
+        expectedDate: true,
+        actualDate: true,
+      },
+    });
+
+    const toDateKey = (d: Date) =>
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+    const recordedRuleDateKeys = new Set<string>();
+    existingRuleTxs.forEach((tx) => {
+      if (!tx.recurringRuleId) return;
+      if (tx.expectedDate) recordedRuleDateKeys.add(`${tx.recurringRuleId}_${toDateKey(tx.expectedDate)}`);
+      if (tx.actualDate) recordedRuleDateKeys.add(`${tx.recurringRuleId}_${toDateKey(tx.actualDate)}`);
+    });
+
+    const virtualRecurringItems: any[] = [];
+    const rate = setting.eurVndRate || 27000;
+
+    for (const rule of activeRules) {
+      const candidateDates: Date[] = [];
+
+      if (rule.frequency === "WEEKLY") {
+        // Lặp lại mỗi Thứ Hai trong khoảng [todayStart, maxForecastDate]
+        const cursor = new Date(todayStart);
+        cursor.setHours(12, 0, 0, 0);
+        while (cursor <= maxForecastDate) {
+          if (cursor.getDay() === 1) {
+            candidateDates.push(new Date(cursor));
+          }
+          cursor.setDate(cursor.getDate() + 1);
+        }
+      } else {
+        // MONTHLY hoặc TWICE_MONTHLY
+        const daysOfMonth: number[] = [];
+        if (rule.dueDay) daysOfMonth.push(rule.dueDay);
+        if (rule.frequency === "TWICE_MONTHLY" && rule.secondDueDay && rule.secondDueDay !== rule.dueDay) {
+          daysOfMonth.push(rule.secondDueDay);
+        }
+        if (daysOfMonth.length === 0) daysOfMonth.push(1);
+
+        for (let mOffset = 0; mOffset <= 2; mOffset++) {
+          const refMonth = new Date(todayStart.getFullYear(), todayStart.getMonth() + mOffset, 1);
+          const year = refMonth.getFullYear();
+          const month = refMonth.getMonth();
+          const lastDayOfMonth = new Date(year, month + 1, 0).getDate();
+
+          for (const rawDay of daysOfMonth) {
+            const clampedDay = Math.min(Math.max(rawDay, 1), lastDayOfMonth);
+            const d = new Date(year, month, clampedDay, 12, 0, 0, 0);
+            if (d >= todayStart && d <= maxForecastDate) {
+              candidateDates.push(d);
+            }
+          }
+        }
+      }
+
+      for (const d of candidateDates) {
+        if (rule.startDate) {
+          const s = new Date(rule.startDate);
+          s.setHours(0, 0, 0, 0);
+          if (d < s) continue;
+        }
+        if (rule.endDate) {
+          const e = new Date(rule.endDate);
+          e.setHours(23, 59, 59, 999);
+          if (d > e) continue;
+        }
+
+        const dateKey = toDateKey(d);
+        if (recordedRuleDateKeys.has(`${rule.id}_${dateKey}`)) continue;
+
+        const amountInEur = rule.currency === "VND" ? rule.amount / rate : rule.amount;
+        virtualRecurringItems.push({
+          id: `rec_${rule.id}_${dateKey}`,
+          title: rule.title,
+          type: rule.type,
+          amount: rule.amount,
+          currency: rule.currency,
+          amountInEur,
+          payer: rule.payer,
+          beneficiary: rule.beneficiary,
+          expectedDate: d.toISOString(),
+          status: "PLANNED",
+          notes: rule.notes || "Định kỳ tự động",
+          account: rule.account,
+          accountId: rule.accountId,
+          category: rule.category,
+          categoryId: rule.categoryId,
+          recurringRuleId: rule.id,
+        });
+      }
+    }
+
+    const allUpcomingItems = [...plannedTransactions, ...virtualRecurringItems].sort((a, b) => {
+      const da = a.expectedDate ? new Date(a.expectedDate).getTime() : 0;
+      const db = b.expectedDate ? new Date(b.expectedDate).getTime() : 0;
+      return da - db;
+    });
+
     // Hàm tính toán dự báo cho một khung thời gian (days)
     const calculateForecast = (days: number) => {
-      const targetDate = new Date();
-      targetDate.setDate(now.getDate() + days);
+      const targetDate = new Date(todayStart);
+      targetDate.setDate(todayStart.getDate() + days);
+      targetDate.setHours(23, 59, 59, 999);
 
-      const itemsInPeriod = plannedTransactions.filter(
-        (t) => t.expectedDate && t.expectedDate <= targetDate
+      const itemsInPeriod = allUpcomingItems.filter(
+        (t) => t.expectedDate && new Date(t.expectedDate) <= targetDate
       );
 
       let income = 0;

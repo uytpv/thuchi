@@ -145,14 +145,37 @@ export default function HomePage() {
     }
   };
 
-  // Đánh dấu giao dịch hoàn thành (1 chạm)
-  const handleMarkComplete = async (id: string) => {
+  // Đánh dấu giao dịch hoàn thành (1 chạm, hỗ trợ cả khoản dự kiến từ quy tắc định kỳ)
+  const handleMarkComplete = async (id: string, item?: any) => {
     try {
-      const res = await fetch(`/api/transactions/${id}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: "COMPLETED" }),
-      });
+      let res: Response;
+      if (id.startsWith("rec_") && item) {
+        res = await fetch("/api/transactions", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            title: item.title,
+            type: item.type,
+            amount: item.amount,
+            currency: item.currency || "EUR",
+            payer: item.payer,
+            beneficiary: item.beneficiary,
+            accountId: item.accountId || item.account?.id,
+            categoryId: item.categoryId || undefined,
+            recurringRuleId: item.recurringRuleId,
+            status: "COMPLETED",
+            expectedDate: item.expectedDate,
+            actualDate: new Date().toISOString(),
+            notes: item.notes,
+          }),
+        });
+      } else {
+        res = await fetch(`/api/transactions/${id}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status: "COMPLETED" }),
+        });
+      }
       const data = await res.json();
       if (data.success) {
         await loadData();
@@ -235,6 +258,7 @@ export default function HomePage() {
             rules={recurringRules}
             accounts={accounts}
             categories={categories}
+            members={members}
             selectedOwner={selectedOwner}
             onRefresh={loadData}
             onDeleteRule={handleDeleteRecurringRule}
