@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { generateInstallmentDates, RepeatConfig } from "@/lib/schedule";
 
 export async function GET(req: NextRequest) {
   try {
@@ -76,7 +77,27 @@ export async function POST(req: NextRequest) {
       iban,
       viite,
       virtualBarcode,
-    } = body;
+      recurringRuleId,
+      repeat,
+    } = body as {
+      title: string;
+      type: string;
+      amount: string | number;
+      currency?: string;
+      payer?: string;
+      beneficiary?: string;
+      expectedDate?: string;
+      actualDate?: string;
+      status?: string;
+      accountId?: string;
+      categoryId?: string;
+      notes?: string;
+      iban?: string;
+      viite?: string;
+      virtualBarcode?: string;
+      recurringRuleId?: string;
+      repeat?: RepeatConfig;
+    };
 
     if (!title || !amount) {
       return NextResponse.json(
@@ -94,15 +115,86 @@ export async function POST(req: NextRequest) {
       if (user) createdById = user.id;
     }
 
-    const parsedAmount = parseFloat(amount);
+    const parsedAmount = parseFloat(String(amount));
     const setting = (await prisma.setting.findFirst()) || { eurVndRate: 27000 };
     const amountInEur =
       currency === "VND" ? parsedAmount / setting.eurVndRate : parsedAmount;
 
-    // 1. Tạo giao dịch
+    // 1. Nếu có cấu hình lặp nhiều lần / trả góp
+    if (repeat && repeat.repeatCount && repeat.repeatCount > 1) {
+      const startStr =
+        expectedDate || actualDate || new Date().toISOString().split("T")[0];
+      const dates = generateInstallmentDates(startStr, repeat);
+
+      if (dates.length === 0) {
+        return NextResponse.json(
+          { success: false, error: "Ngày bắt đầu hoặc cấu hình lặp không hợp lệ" },
+          { status: 400 }
+        );
+      }
+
+      const createdList = await prisma.$transaction(async (tx) => {
+        const list = [];
+        for (let i = 0; i < dates.length; i++) {
+          const isFirstCompleted = i === 0 && status === "COMPLETED";
+          const item = await tx.transaction.create({
+            data: {
+              title: `${title.trim()} (Kỳ ${i + 1}/${dates.length})`,
+              type,
+              amount: parsedAmount,
+              currency,
+              amountInEur,
+              payer: finalPayer,
+              beneficiary: (beneficiary || "chung").toLowerCase(),
+              expectedDate: dates[i],
+              actualDate: isFirstCompleted
+                ? actualDate
+                  ? new Date(actualDate)
+                  : dates[i]
+                : null,
+              status: isFirstCompleted ? "COMPLETED" : "PLANNED",
+              accountId: accountId || null,
+              categoryId: categoryId || null,
+              recurringRuleId: recurringRuleId || null,
+              createdById: createdById || null,
+              notes: notes || null,
+              iban: iban || null,
+              viite: viite || null,
+              virtualBarcode: virtualBarcode || null,
+            },
+            include: {
+              account: true,
+              category: true,
+              createdBy: {
+                select: { id: true, name: true, username: true, avatar: true },
+              },
+            },
+          });
+          list.push(item);
+        }
+
+        if (status === "COMPLETED" && accountId) {
+          const delta = type === "INCOME" ? parsedAmount : -parsedAmount;
+          await tx.account.update({
+            where: { id: accountId },
+            data: { currentBalance: { increment: delta } },
+          });
+        }
+
+        return list;
+      });
+
+      return NextResponse.json({
+        success: true,
+        data: createdList,
+        count: createdList.length,
+      });
+    }
+
+    // 2. Tạo 1 giao dịch đơn lẻ
     const newTx = await prisma.transaction.create({
       data: {
-        title,
+        title: title.trim(),
         type,
         amount: parsedAmount,
         currency,
@@ -114,6 +206,7 @@ export async function POST(req: NextRequest) {
         status,
         accountId: accountId || null,
         categoryId: categoryId || null,
+        recurringRuleId: recurringRuleId || null,
         createdById: createdById || null,
         notes: notes || null,
         iban: iban || null,
@@ -129,7 +222,7 @@ export async function POST(req: NextRequest) {
       },
     });
 
-    // 2. Nếu trạng thái là COMPLETED và có tài khoản, cập nhật số dư tài khoản
+    // 3. Nếu trạng thái là COMPLETED và có tài khoản, cập nhật số dư tài khoản
     if (status === "COMPLETED" && accountId) {
       const delta = type === "INCOME" ? parsedAmount : -parsedAmount;
       await prisma.account.update({

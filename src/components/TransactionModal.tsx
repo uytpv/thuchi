@@ -1,8 +1,13 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
-import { X, Check, TrendingUp, TrendingDown } from "lucide-react";
+import React, { useState, useEffect, useMemo } from "react";
+import { X, Check, TrendingUp, TrendingDown, Repeat, Calendar } from "lucide-react";
 import { FamilyMember } from "./LoginModal";
+import {
+  generateInstallmentDates,
+  RepeatMode,
+  RepeatIntervalUnit,
+} from "@/lib/schedule";
 
 interface Account {
   id: string;
@@ -46,6 +51,12 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
   const [status, setStatus] = useState<"PLANNED" | "COMPLETED">("COMPLETED");
   const [date, setDate] = useState(new Date().toISOString().split("T")[0]);
   const [notes, setNotes] = useState("");
+  const [isRepeating, setIsRepeating] = useState(false);
+  const [repeatMode, setRepeatMode] = useState<RepeatMode>("FIXED_DAY_MONTHLY");
+  const [fixedDay, setFixedDay] = useState(() => new Date().getDate());
+  const [selectedDays, setSelectedDays] = useState<number[]>([5, 20]);
+  const [repeatCount, setRepeatCount] = useState("6");
+  const [intervalUnit, setIntervalUnit] = useState<RepeatIntervalUnit>("MONTH");
   const [loading, setLoading] = useState(false);
 
   // Khi người dùng đăng nhập thay đổi, tự động gán người chi là người đó
@@ -55,12 +66,52 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
     }
   }, [currentUser, isOpen]);
 
+  // Đồng bộ ngày cố định mặc định khi đổi ngày bắt đầu
+  const handleDateChange = (newDate: string) => {
+    setDate(newDate);
+    if (newDate) {
+      const parsed = new Date(`${newDate}T12:00:00`);
+      if (!Number.isNaN(parsed.getTime())) {
+        setFixedDay(parsed.getDate());
+      }
+    }
+  };
+
+  const toggleDayInMonth = (day: number) => {
+    setSelectedDays((prev) =>
+      prev.includes(day)
+        ? prev.length > 1
+          ? prev.filter((d) => d !== day)
+          : prev
+        : [...prev, day].sort((a, b) => a - b)
+    );
+  };
+
+  const previewDates = useMemo(() => {
+    if (!isRepeating) return [];
+    const count = parseInt(repeatCount, 10);
+    if (Number.isNaN(count) || count < 2) return [];
+    return generateInstallmentDates(date, {
+      mode: repeatMode,
+      fixedDay,
+      selectedDays,
+      repeatCount: count,
+      intervalUnit,
+    });
+  }, [isRepeating, date, repeatMode, fixedDay, selectedDays, repeatCount, intervalUnit]);
+
   if (!isOpen) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title || !amount) {
       alert("Vui lòng nhập tiêu đề và số tiền");
+      return;
+    }
+
+    const parsedRepeatCount = parseInt(repeatCount, 10);
+    if (isRepeating && (Number.isNaN(parsedRepeatCount) || parsedRepeatCount < 2)) {
+      alert("Số lần lặp phải từ 2 kỳ trở lên");
       return;
     }
 
@@ -79,9 +130,18 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
           accountId,
           categoryId: categoryId || undefined,
           status,
-          expectedDate: status === "PLANNED" ? date : undefined,
+          expectedDate: status === "PLANNED" || isRepeating ? date : undefined,
           actualDate: status === "COMPLETED" ? date : undefined,
           notes,
+          repeat: isRepeating
+            ? {
+                mode: repeatMode,
+                fixedDay,
+                selectedDays,
+                repeatCount: parsedRepeatCount,
+                intervalUnit,
+              }
+            : undefined,
         }),
       });
 
@@ -263,14 +323,217 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
           {/* Ngày thực hiện hoặc Ngày hẹn tới hạn */}
           <div>
             <label className="block text-xs font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
-              {status === "COMPLETED" ? "Ngày thực hiện" : "Ngày dự thu / dự chi (Hạn chót)"}
+              {isRepeating
+                ? "Ngày bắt đầu (Kỳ 1)"
+                : status === "COMPLETED"
+                ? "Ngày thực hiện"
+                : "Ngày dự thu / dự chi (Hạn chót)"}
             </label>
             <input
               type="date"
               value={date}
-              onChange={(e) => setDate(e.target.value)}
+              onChange={(e) => handleDateChange(e.target.value)}
               className="w-full px-4 py-2 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-sm text-zinc-900 dark:text-zinc-50 focus:ring-2 focus:ring-blue-500 outline-none"
             />
+          </div>
+
+          {/* Tùy chọn lặp nhiều lần / Trả góp */}
+          <div className="rounded-2xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50/80 dark:bg-zinc-800/40 p-3.5 space-y-3">
+            <label className="flex items-center justify-between cursor-pointer select-none">
+              <div className="flex items-center gap-2">
+                <Repeat className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                <div>
+                  <span className="text-xs sm:text-sm font-bold text-zinc-900 dark:text-zinc-100 block">
+                    Lặp lại nhiều lần / Trả góp
+                  </span>
+                  <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                    Tự động tạo nhiều kỳ dự kiến (trả góp, nợ thuế, chia nhiều đợt)
+                  </span>
+                </div>
+              </div>
+              <input
+                type="checkbox"
+                checked={isRepeating}
+                onChange={(e) => {
+                  const checked = e.target.checked;
+                  setIsRepeating(checked);
+                  if (checked && status === "COMPLETED") {
+                    setStatus("PLANNED");
+                  }
+                }}
+                className="w-4 h-4 accent-blue-600 rounded cursor-pointer"
+              />
+            </label>
+
+            {isRepeating && (
+              <div className="pt-2 border-t border-zinc-200 dark:border-zinc-700 space-y-3">
+                {/* Chọn kiểu lặp */}
+                <div>
+                  <label className="block text-xs font-semibold text-zinc-600 dark:text-zinc-400 mb-1.5">
+                    Kiểu lặp lại
+                  </label>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setRepeatMode("MULTI_DAYS_MONTHLY")}
+                      className={`px-2.5 py-2 rounded-xl text-xs font-semibold border transition-all text-left sm:text-center ${
+                        repeatMode === "MULTI_DAYS_MONTHLY"
+                          ? "bg-blue-600 text-white border-blue-600 shadow-sm"
+                          : "bg-white dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700"
+                      }`}
+                    >
+                      Nhiều lần/tháng (chọn ngày)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setRepeatMode("FIXED_DAY_MONTHLY")}
+                      className={`px-2.5 py-2 rounded-xl text-xs font-semibold border transition-all text-left sm:text-center ${
+                        repeatMode === "FIXED_DAY_MONTHLY"
+                          ? "bg-blue-600 text-white border-blue-600 shadow-sm"
+                          : "bg-white dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700"
+                      }`}
+                    >
+                      Ngày cố định hàng tháng
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setRepeatMode("BY_COUNT")}
+                      className={`px-2.5 py-2 rounded-xl text-xs font-semibold border transition-all text-left sm:text-center ${
+                        repeatMode === "BY_COUNT"
+                          ? "bg-blue-600 text-white border-blue-600 shadow-sm"
+                          : "bg-white dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700"
+                      }`}
+                    >
+                      Theo số lần lặp
+                    </button>
+                  </div>
+                </div>
+
+                {/* Chi tiết theo từng kiểu lặp */}
+                {repeatMode === "MULTI_DAYS_MONTHLY" && (
+                  <div>
+                    <div className="flex items-center justify-between mb-1.5">
+                      <span className="text-xs font-semibold text-zinc-600 dark:text-zinc-400">
+                        Chọn các ngày trong tháng ({selectedDays.join(", ")})
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-7 gap-1">
+                      {Array.from({ length: 31 }, (_, idx) => idx + 1).map((d) => {
+                        const active = selectedDays.includes(d);
+                        return (
+                          <button
+                            key={d}
+                            type="button"
+                            onClick={() => toggleDayInMonth(d)}
+                            className={`py-1.5 rounded-lg text-xs font-bold transition-all ${
+                              active
+                                ? "bg-blue-600 text-white shadow-sm"
+                                : "bg-white dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 border border-zinc-200 dark:border-zinc-700 hover:border-blue-400"
+                            }`}
+                          >
+                            {d}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {repeatMode === "FIXED_DAY_MONTHLY" && (
+                  <div>
+                    <label className="block text-xs font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
+                      Ngày cố định hàng tháng (1 - 31)
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={31}
+                      value={fixedDay}
+                      onChange={(e) =>
+                        setFixedDay(Math.min(Math.max(parseInt(e.target.value, 10) || 1, 1), 31))
+                      }
+                      className="w-28 px-3 py-1.5 bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-sm font-bold text-center outline-none focus:ring-2 focus:ring-blue-500"
+                    />
+                  </div>
+                )}
+
+                {repeatMode === "BY_COUNT" && (
+                  <div>
+                    <label className="block text-xs font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
+                      Khoảng cách giữa các kỳ
+                    </label>
+                    <select
+                      value={intervalUnit}
+                      onChange={(e) => setIntervalUnit(e.target.value as RepeatIntervalUnit)}
+                      className="w-full px-3 py-2 bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-xs sm:text-sm font-medium outline-none focus:ring-2 focus:ring-blue-500"
+                    >
+                      <option value="MONTH">Mỗi tháng 1 lần (cùng ngày)</option>
+                      <option value="BIWEEKLY">2 tuần 1 lần (14 ngày)</option>
+                      <option value="WEEK">Mỗi tuần 1 lần (7 ngày)</option>
+                    </select>
+                  </div>
+                )}
+
+                {/* Số lần lặp / số kỳ trả góp */}
+                <div>
+                  <label className="block text-xs font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
+                    Số lần lặp (Tổng số kỳ trả góp)
+                  </label>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <input
+                      type="number"
+                      min={2}
+                      max={120}
+                      value={repeatCount}
+                      onChange={(e) => setRepeatCount(e.target.value)}
+                      className="w-24 px-3 py-1.5 bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-sm font-bold text-center outline-none focus:ring-2 focus:ring-blue-500"
+                    />
+                    {[3, 6, 12, 24].map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => setRepeatCount(String(preset))}
+                        className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition-all ${
+                          repeatCount === String(preset)
+                            ? "bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 border-blue-300 dark:border-blue-700"
+                            : "bg-white dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-700"
+                        }`}
+                      >
+                        {preset} kỳ
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Xem trước lịch dự kiến */}
+                {previewDates.length > 0 && (
+                  <div className="p-2.5 rounded-xl bg-blue-50/80 dark:bg-blue-950/30 border border-blue-200/80 dark:border-blue-800/60 text-xs text-blue-800 dark:text-blue-200 space-y-1">
+                    <div className="font-bold flex items-center gap-1.5">
+                      <Calendar className="w-3.5 h-3.5" />
+                      <span>
+                        Sẽ tạo {previewDates.length} kỳ
+                        {amount && !Number.isNaN(parseFloat(amount))
+                          ? ` • Tổng: ${(parseFloat(amount) * previewDates.length).toLocaleString("fi-FI", {
+                              minimumFractionDigits: 2,
+                              maximumFractionDigits: 2,
+                            })} ${currency}`
+                          : ""}
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-blue-700 dark:text-blue-300">
+                      {previewDates
+                        .slice(0, 3)
+                        .map((d, i) => `Kỳ ${i + 1}: ${d.toLocaleDateString("vi-VN")}`)
+                        .join(" • ")}
+                      {previewDates.length > 3 &&
+                        ` ... → Kỳ ${previewDates.length}: ${previewDates[
+                          previewDates.length - 1
+                        ].toLocaleDateString("vi-VN")}`}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Ghi chú */}
