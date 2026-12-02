@@ -14,6 +14,7 @@ import {
   Check,
 } from "lucide-react";
 import { FamilyMember } from "./LoginModal";
+import { formatDateDDMMYYYY } from "@/lib/schedule";
 
 interface Account {
   id: string;
@@ -317,7 +318,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <div className="divide-y divide-zinc-100 dark:divide-zinc-800 border border-zinc-100 dark:border-zinc-800 rounded-2xl overflow-hidden bg-white dark:bg-zinc-900/50">
               {filteredUpcoming.map((item) => {
                 const dateStr = item.expectedDate
-                  ? new Date(item.expectedDate).toLocaleDateString("vi-VN")
+                  ? formatDateDDMMYYYY(item.expectedDate)
                   : "Chưa hẹn";
                 const isExpense = item.type === "EXPENSE";
 

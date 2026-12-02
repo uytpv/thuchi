@@ -1,6 +1,46 @@
 export type RepeatMode = "FIXED_DAY_MONTHLY" | "MULTI_DAYS_MONTHLY" | "BY_COUNT";
 export type RepeatIntervalUnit = "MONTH" | "WEEK" | "BIWEEKLY";
 
+export function getLocalTodayISO(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+export function formatDateDDMMYYYY(dateInput: Date | string | undefined | null): string {
+  if (!dateInput) return "";
+  const d = typeof dateInput === "string" ? new Date(dateInput) : dateInput;
+  if (Number.isNaN(d.getTime())) return "";
+  const day = String(d.getDate()).padStart(2, "0");
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  const year = d.getFullYear();
+  return `${day}/${month}/${year}`;
+}
+
+export function isoToDDMMYYYY(iso: string): string {
+  if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return "";
+  const [y, m, d] = iso.split("-");
+  return `${d}/${m}/${y}`;
+}
+
+export function ddmmyyyyToISO(val: string): string | null {
+  const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(val.trim());
+  if (!match) return null;
+  const day = parseInt(match[1], 10);
+  const month = parseInt(match[2], 10);
+  const year = parseInt(match[3], 10);
+  if (month < 1 || month > 12 || day < 1 || day > 31 || year < 1900 || year > 2100) {
+    return null;
+  }
+  const test = new Date(year, month - 1, day, 12, 0, 0);
+  if (test.getFullYear() !== year || test.getMonth() !== month - 1 || test.getDate() !== day) {
+    return null;
+  }
+  return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}
+
 export interface RepeatConfig {
   mode: RepeatMode;
   fixedDay?: number;

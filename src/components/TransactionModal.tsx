@@ -1,10 +1,14 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import { X, Check, TrendingUp, TrendingDown, Repeat, Calendar } from "lucide-react";
 import { FamilyMember } from "./LoginModal";
 import {
   generateInstallmentDates,
+  getLocalTodayISO,
+  formatDateDDMMYYYY,
+  isoToDDMMYYYY,
+  ddmmyyyyToISO,
   RepeatMode,
   RepeatIntervalUnit,
 } from "@/lib/schedule";
@@ -49,7 +53,9 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
   const [accountId, setAccountId] = useState(accounts[0]?.id || "");
   const [categoryId, setCategoryId] = useState("");
   const [status, setStatus] = useState<"PLANNED" | "COMPLETED">("COMPLETED");
-  const [date, setDate] = useState(new Date().toISOString().split("T")[0]);
+  const [date, setDate] = useState(() => getLocalTodayISO());
+  const [dateDisplay, setDateDisplay] = useState(() => isoToDDMMYYYY(getLocalTodayISO()));
+  const datePickerRef = useRef<HTMLInputElement>(null);
   const [notes, setNotes] = useState("");
   const [isRepeating, setIsRepeating] = useState(false);
   const [repeatMode, setRepeatMode] = useState<RepeatMode>("FIXED_DAY_MONTHLY");
@@ -66,11 +72,26 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
     }
   }, [currentUser, isOpen]);
 
-  // Đồng bộ ngày cố định mặc định khi đổi ngày bắt đầu
-  const handleDateChange = (newDate: string) => {
-    setDate(newDate);
-    if (newDate) {
-      const parsed = new Date(`${newDate}T12:00:00`);
+  // Đồng bộ ngày cố định mặc định khi đổi ngày bắt đầu (từ lịch hoặc nhập tay dd/mm/yyyy)
+  const handleDateChange = (newIsoDate: string) => {
+    setDate(newIsoDate);
+    setDateDisplay(isoToDDMMYYYY(newIsoDate));
+    if (newIsoDate) {
+      const parsed = new Date(`${newIsoDate}T12:00:00`);
+      if (!Number.isNaN(parsed.getTime())) {
+        setFixedDay(parsed.getDate());
+      }
+    }
+  };
+
+  const handleDateTextChange = (raw: string) => {
+    // Cho phép nhập tự do hoặc tự chèn dấu / theo dd/mm/yyyy
+    const cleaned = raw.replace(/[^\d/]/g, "").slice(0, 10);
+    setDateDisplay(cleaned);
+    const iso = ddmmyyyyToISO(cleaned);
+    if (iso) {
+      setDate(iso);
+      const parsed = new Date(`${iso}T12:00:00`);
       if (!Number.isNaN(parsed.getTime())) {
         setFixedDay(parsed.getDate());
       }
@@ -320,21 +341,56 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
             </div>
           </div>
 
-          {/* Ngày thực hiện hoặc Ngày hẹn tới hạn */}
+          {/* Ngày thực hiện hoặc Ngày hẹn tới hạn (chuẩn dd/mm/yyyy) */}
           <div>
             <label className="block text-xs font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
               {isRepeating
-                ? "Ngày bắt đầu (Kỳ 1)"
+                ? "Ngày bắt đầu (Kỳ 1) - dd/mm/yyyy"
                 : status === "COMPLETED"
-                ? "Ngày thực hiện"
-                : "Ngày dự thu / dự chi (Hạn chót)"}
+                ? "Ngày thực hiện - dd/mm/yyyy"
+                : "Ngày dự thu / dự chi (Hạn chót) - dd/mm/yyyy"}
             </label>
-            <input
-              type="date"
-              value={date}
-              onChange={(e) => handleDateChange(e.target.value)}
-              className="w-full px-4 py-2 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-sm text-zinc-900 dark:text-zinc-50 focus:ring-2 focus:ring-blue-500 outline-none"
-            />
+            <div className="relative flex items-center">
+              <input
+                type="text"
+                inputMode="numeric"
+                placeholder="dd/mm/yyyy"
+                value={dateDisplay}
+                onChange={(e) => handleDateTextChange(e.target.value)}
+                onBlur={() => {
+                  if (!ddmmyyyyToISO(dateDisplay)) {
+                    setDateDisplay(isoToDDMMYYYY(date));
+                  }
+                }}
+                className="w-full px-4 py-2 pr-10 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-sm font-medium text-zinc-900 dark:text-zinc-50 focus:ring-2 focus:ring-blue-500 outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  const el = datePickerRef.current;
+                  if (el) {
+                    if (typeof el.showPicker === "function") {
+                      el.showPicker();
+                    } else {
+                      el.click();
+                    }
+                  }
+                }}
+                title="Chọn trên lịch"
+                className="absolute right-2.5 p-1 text-zinc-500 hover:text-blue-600 dark:text-zinc-400 dark:hover:text-blue-400 rounded-lg"
+              >
+                <Calendar className="w-4 h-4" />
+              </button>
+              <input
+                ref={datePickerRef}
+                type="date"
+                value={date}
+                onChange={(e) => handleDateChange(e.target.value)}
+                className="sr-only"
+                tabIndex={-1}
+                aria-hidden="true"
+              />
+            </div>
           </div>
 
           {/* Tùy chọn lặp nhiều lần / Trả góp */}
@@ -523,12 +579,12 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                     <div className="text-[11px] text-blue-700 dark:text-blue-300">
                       {previewDates
                         .slice(0, 3)
-                        .map((d, i) => `Kỳ ${i + 1}: ${d.toLocaleDateString("vi-VN")}`)
+                        .map((d, i) => `Kỳ ${i + 1}: ${formatDateDDMMYYYY(d)}`)
                         .join(" • ")}
                       {previewDates.length > 3 &&
-                        ` ... → Kỳ ${previewDates.length}: ${previewDates[
-                          previewDates.length - 1
-                        ].toLocaleDateString("vi-VN")}`}
+                        ` ... → Kỳ ${previewDates.length}: ${formatDateDDMMYYYY(
+                          previewDates[previewDates.length - 1]
+                        )}`}
                     </div>
                   </div>
                 )}

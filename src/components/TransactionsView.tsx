@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { formatDateDDMMYYYY } from "@/lib/schedule";
 import {
   TrendingUp,
   TrendingDown,
@@ -169,10 +170,10 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
               const isCompleted = tx.status === "COMPLETED";
               const displayDate = isCompleted
                 ? tx.actualDate
-                  ? new Date(tx.actualDate).toLocaleDateString("vi-VN")
+                  ? formatDateDDMMYYYY(tx.actualDate)
                   : "Đã xong"
                 : tx.expectedDate
-                ? `Dự: ${new Date(tx.expectedDate).toLocaleDateString("vi-VN")}`
+                ? `Dự: ${formatDateDDMMYYYY(tx.expectedDate)}`
                 : "Chưa hẹn";
 
               return (
