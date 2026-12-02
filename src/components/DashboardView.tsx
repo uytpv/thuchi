@@ -403,16 +403,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         </div>
                       </div>
 
-                      {/* Nút Hoàn thành 1 chạm */}
+                      {/* Nút Xác nhận đã thu / đã chi (mở popup nhập ngày thực tế) */}
                       <button
                         onClick={async () => {
                           await onMarkComplete(item.id, item);
-                          onRefresh();
                         }}
                         className="flex items-center gap-1 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white rounded-xl text-xs font-semibold shadow-sm transition-all whitespace-nowrap"
                       >
                         <Check className="w-3.5 h-3.5" />
-                        <span>Đã xong</span>
+                        <span>{isExpense ? "Xác nhận đã chi" : "Xác nhận đã thu"}</span>
                       </button>
                     </div>
                   </div>

@@ -59,7 +59,9 @@ export async function PUT(
         beneficiary: beneficiary ?? existingTx.beneficiary,
         expectedDate: expectedDate ? new Date(expectedDate) : existingTx.expectedDate,
         actualDate: actualDate
-          ? new Date(actualDate)
+          ? /^\d{4}-\d{2}-\d{2}$/.test(String(actualDate).slice(0, 10)) && String(actualDate).length <= 10
+            ? new Date(`${String(actualDate).slice(0, 10)}T12:00:00`)
+            : new Date(actualDate)
           : isNowCompleted
           ? new Date()
           : existingTx.actualDate,

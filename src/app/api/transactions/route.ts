@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { generateInstallmentDates, RepeatConfig } from "@/lib/schedule";
+import { generateInstallmentDates, getLocalTodayISO, RepeatConfig } from "@/lib/schedule";
 
 export async function GET(req: NextRequest) {
   try {
@@ -120,10 +120,13 @@ export async function POST(req: NextRequest) {
     const amountInEur =
       currency === "VND" ? parsedAmount / setting.eurVndRate : parsedAmount;
 
+    const now = new Date();
+    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
+
     // 1. Nếu có cấu hình lặp nhiều lần / trả góp
     if (repeat && repeat.repeatCount && repeat.repeatCount > 1) {
       const startStr =
-        expectedDate || actualDate || new Date().toISOString().split("T")[0];
+        expectedDate || actualDate || getLocalTodayISO();
       const dates = generateInstallmentDates(startStr, repeat);
 
       if (dates.length === 0) {
@@ -135,8 +138,11 @@ export async function POST(req: NextRequest) {
 
       const createdList = await prisma.$transaction(async (tx) => {
         const list = [];
+        let completedBalanceDelta = 0;
+
         for (let i = 0; i < dates.length; i++) {
-          const isFirstCompleted = i === 0 && status === "COMPLETED";
+          // Ngày trong quá khứ (hôm qua trở về trước) -> đã hoàn thành; hôm nay & tương lai -> chưa thực hiện
+          const isPast = dates[i] < todayStart;
           const item = await tx.transaction.create({
             data: {
               title: `${title.trim()} (Kỳ ${i + 1}/${dates.length})`,
@@ -147,12 +153,8 @@ export async function POST(req: NextRequest) {
               payer: finalPayer,
               beneficiary: (beneficiary || "chung").toLowerCase(),
               expectedDate: dates[i],
-              actualDate: isFirstCompleted
-                ? actualDate
-                  ? new Date(actualDate)
-                  : dates[i]
-                : null,
-              status: isFirstCompleted ? "COMPLETED" : "PLANNED",
+              actualDate: isPast ? dates[i] : null,
+              status: isPast ? "COMPLETED" : "PLANNED",
               accountId: accountId || null,
               categoryId: categoryId || null,
               recurringRuleId: recurringRuleId || null,
@@ -170,14 +172,16 @@ export async function POST(req: NextRequest) {
               },
             },
           });
+          if (isPast) {
+            completedBalanceDelta += type === "INCOME" ? parsedAmount : -parsedAmount;
+          }
           list.push(item);
         }
 
-        if (status === "COMPLETED" && accountId) {
-          const delta = type === "INCOME" ? parsedAmount : -parsedAmount;
+        if (completedBalanceDelta !== 0 && accountId) {
           await tx.account.update({
             where: { id: accountId },
-            data: { currentBalance: { increment: delta } },
+            data: { currentBalance: { increment: completedBalanceDelta } },
           });
         }
 
@@ -192,6 +196,34 @@ export async function POST(req: NextRequest) {
     }
 
     // 2. Tạo 1 giao dịch đơn lẻ
+    // Nếu xác nhận trực tiếp từ quy tắc định kỳ kèm actualDate -> cho phép COMPLETED ngay
+    const isExplicitRecurringConfirm = Boolean(
+      recurringRuleId && status === "COMPLETED" && actualDate
+    );
+
+    const rawDateStr = (actualDate || expectedDate || getLocalTodayISO()).slice(0, 10);
+    const parsedTxDate = /^\d{4}-\d{2}-\d{2}$/.test(rawDateStr)
+      ? new Date(`${rawDateStr}T12:00:00`)
+      : new Date(actualDate || expectedDate || now);
+    const isPastDate = parsedTxDate < todayStart;
+
+    const finalStatus = isExplicitRecurringConfirm
+      ? "COMPLETED"
+      : isPastDate
+      ? "COMPLETED"
+      : "PLANNED";
+    const finalActualDate =
+      finalStatus === "COMPLETED"
+        ? isExplicitRecurringConfirm
+          ? parsedTxDate
+          : parsedTxDate
+        : null;
+    const finalExpectedDate = expectedDate
+      ? /^\d{4}-\d{2}-\d{2}$/.test(expectedDate.slice(0, 10)) && expectedDate.length <= 10
+        ? new Date(`${expectedDate.slice(0, 10)}T12:00:00`)
+        : new Date(expectedDate)
+      : parsedTxDate;
+
     const newTx = await prisma.transaction.create({
       data: {
         title: title.trim(),
@@ -201,9 +233,9 @@ export async function POST(req: NextRequest) {
         amountInEur,
         payer: finalPayer,
         beneficiary: (beneficiary || "chung").toLowerCase(),
-        expectedDate: expectedDate ? new Date(expectedDate) : new Date(),
-        actualDate: actualDate ? new Date(actualDate) : (status === "COMPLETED" ? new Date() : null),
-        status,
+        expectedDate: finalExpectedDate,
+        actualDate: finalActualDate,
+        status: finalStatus,
         accountId: accountId || null,
         categoryId: categoryId || null,
         recurringRuleId: recurringRuleId || null,
@@ -222,8 +254,8 @@ export async function POST(req: NextRequest) {
       },
     });
 
-    // 3. Nếu trạng thái là COMPLETED và có tài khoản, cập nhật số dư tài khoản
-    if (status === "COMPLETED" && accountId) {
+    // 3. Chỉ cộng/trừ số dư tài khoản khi đã thực hiện (có ngày thực hiện thực tế)
+    if (finalStatus === "COMPLETED" && finalActualDate && accountId) {
       const delta = type === "INCOME" ? parsedAmount : -parsedAmount;
       await prisma.account.update({
         where: { id: accountId },

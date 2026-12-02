@@ -52,8 +52,9 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
   const [beneficiary, setBeneficiary] = useState("chung");
   const [accountId, setAccountId] = useState(accounts[0]?.id || "");
   const [categoryId, setCategoryId] = useState("");
-  const [status, setStatus] = useState<"PLANNED" | "COMPLETED">("COMPLETED");
   const [date, setDate] = useState(() => getLocalTodayISO());
+  const isPastDate = date < getLocalTodayISO();
+  const status: "PLANNED" | "COMPLETED" = isPastDate ? "COMPLETED" : "PLANNED";
   const [dateDisplay, setDateDisplay] = useState(() => isoToDDMMYYYY(getLocalTodayISO()));
   const datePickerRef = useRef<HTMLInputElement>(null);
   const [notes, setNotes] = useState("");
@@ -307,8 +308,8 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
             </div>
           </div>
 
-          {/* Tài khoản & Trạng thái */}
-          <div className="grid grid-cols-2 gap-3">
+          {/* Tài khoản & Trạng thái tự động theo ngày */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
                 Tài khoản ngân hàng
@@ -328,16 +329,19 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
 
             <div>
               <label className="block text-xs font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
-                Trạng thái
+                Trạng thái (tự động theo ngày)
               </label>
-              <select
-                value={status}
-                onChange={(e) => setStatus(e.target.value as "PLANNED" | "COMPLETED")}
-                className="w-full px-3 py-2 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-50 focus:ring-2 focus:ring-blue-500 outline-none"
+              <div
+                className={`px-3 py-2 rounded-xl text-xs font-semibold border ${
+                  isPastDate
+                    ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800"
+                    : "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800"
+                }`}
               >
-                <option value="COMPLETED">Đã thanh toán / Đã nhận</option>
-                <option value="PLANNED">Dự kiến trong tương lai</option>
-              </select>
+                {isPastDate
+                  ? "✅ Quá khứ: Đã hoàn thành (cập nhật ví)"
+                  : "⏳ Hôm nay / Tương lai: Chưa thực hiện"}
+              </div>
             </div>
           </div>
 
@@ -410,13 +414,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
               <input
                 type="checkbox"
                 checked={isRepeating}
-                onChange={(e) => {
-                  const checked = e.target.checked;
-                  setIsRepeating(checked);
-                  if (checked && status === "COMPLETED") {
-                    setStatus("PLANNED");
-                  }
-                }}
+                onChange={(e) => setIsRepeating(e.target.checked)}
                 className="w-4 h-4 accent-blue-600 rounded cursor-pointer"
               />
             </label>

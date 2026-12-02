@@ -7,6 +7,10 @@ import { TransactionsView } from "@/components/TransactionsView";
 import { RecurringView } from "@/components/RecurringView";
 import { AccountsView } from "@/components/AccountsView";
 import { TransactionModal } from "@/components/TransactionModal";
+import {
+  CompleteConfirmModal,
+  ConfirmableTransaction,
+} from "@/components/CompleteConfirmModal";
 import { LoginModal, FamilyMember } from "@/components/LoginModal";
 import { MemberManagementModal } from "@/components/MemberManagementModal";
 import { Loader2 } from "lucide-react";
@@ -15,6 +19,7 @@ export default function HomePage() {
   const [activeTab, setActiveTab] = useState<"dashboard" | "transactions" | "recurring" | "accounts">("dashboard");
   const [selectedOwner, setSelectedOwner] = useState<string>("ALL");
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [confirmingTx, setConfirmingTx] = useState<ConfirmableTransaction | null>(null);
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
   const [isAddMemberModalOpen, setIsAddMemberModalOpen] = useState(false);
 
@@ -145,11 +150,21 @@ export default function HomePage() {
     }
   };
 
-  // Đánh dấu giao dịch hoàn thành (1 chạm, hỗ trợ cả khoản dự kiến từ quy tắc định kỳ)
-  const handleMarkComplete = async (id: string, item?: any) => {
+  // Mở hộp thoại xác nhận đã thu/chi kèm ngày thực hiện thực tế
+  const handleMarkComplete = async (_id: string, item?: any) => {
+    if (item) {
+      setConfirmingTx(item as ConfirmableTransaction);
+    }
+  };
+
+  // Thực thi xác nhận đã thu/chi sau khi người dùng nhập ngày thực tế
+  const executeMarkComplete = async (
+    item: ConfirmableTransaction,
+    actualDateIso: string
+  ) => {
     try {
       let res: Response;
-      if (id.startsWith("rec_") && item) {
+      if (item.id.startsWith("rec_")) {
         res = await fetch("/api/transactions", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -165,15 +180,18 @@ export default function HomePage() {
             recurringRuleId: item.recurringRuleId,
             status: "COMPLETED",
             expectedDate: item.expectedDate,
-            actualDate: new Date().toISOString(),
+            actualDate: actualDateIso,
             notes: item.notes,
           }),
         });
       } else {
-        res = await fetch(`/api/transactions/${id}`, {
+        res = await fetch(`/api/transactions/${item.id}`, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ status: "COMPLETED" }),
+          body: JSON.stringify({
+            status: "COMPLETED",
+            actualDate: actualDateIso,
+          }),
         });
       }
       const data = await res.json();
@@ -286,6 +304,13 @@ export default function HomePage() {
         members={members}
         currentUser={currentUser}
         onSuccess={loadData}
+      />
+
+      {/* Modal xác nhận đã thu / đã chi kèm ngày thực tế */}
+      <CompleteConfirmModal
+        item={confirmingTx}
+        onClose={() => setConfirmingTx(null)}
+        onConfirm={executeMarkComplete}
       />
 
       {/* Modal Đăng nhập / Chọn người dùng */}

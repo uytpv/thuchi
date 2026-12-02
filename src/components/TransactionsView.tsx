@@ -44,7 +44,7 @@ interface TransactionsViewProps {
   transactions: Transaction[];
   selectedOwner: string;
   onRefresh: () => void;
-  onMarkComplete: (id: string) => Promise<void>;
+  onMarkComplete: (id: string, item?: Transaction) => Promise<void>;
   onDeleteTransaction: (id: string) => Promise<void>;
 }
 
@@ -224,13 +224,13 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
             {!isCompleted && (
               <button
                 onClick={async () => {
-                  await onMarkComplete(tx.id);
-                  onRefresh();
+                  await onMarkComplete(tx.id, tx);
                 }}
-                title="Đánh dấu đã hoàn thành"
-                className="p-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl transition-all"
+                title={isExpense ? "Xác nhận đã chi & nhập ngày thực tế" : "Xác nhận đã thu & nhập ngày thực tế"}
+                className="flex items-center gap-1 px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white rounded-xl text-xs font-semibold shadow-sm transition-all whitespace-nowrap"
               >
-                <Check className="w-4 h-4" />
+                <Check className="w-3.5 h-3.5" />
+                <span>{isExpense ? "Xác nhận đã chi" : "Xác nhận đã thu"}</span>
               </button>
             )}
 
