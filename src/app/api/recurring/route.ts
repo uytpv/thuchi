@@ -1,78 +1,100 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { badRequest, getAuth, serverError, unauthorized } from "@/lib/api";
+import { getBalances } from "@/lib/balances";
+import { fxToEur, parseAmountToMinor } from "@/lib/money";
+import { scheduledInclude, scheduledToDTO } from "@/lib/dto";
+import { todayISO } from "@/lib/dates";
+import { mapFrequencyToRecurrence } from "@/lib/recurrence";
+
+async function resolveUsers(familyId: string, usernames: (string | undefined | null)[]) {
+  const clean = Array.from(new Set(usernames.filter(Boolean).map((u) => String(u).toLowerCase())));
+  if (clean.length === 0) return new Map<string, string>();
+  const users = await prisma.user.findMany({
+    where: { familyId, username: { in: clean } },
+    select: { id: true, username: true },
+  });
+  return new Map(users.map((u) => [u.username, u.id]));
+}
 
 export async function GET() {
-  try {
-    const rules = await prisma.recurringRule.findMany({
-      include: {
-        account: true,
-        category: true,
-      },
-      orderBy: { createdAt: "desc" },
-    });
-    return NextResponse.json({ success: true, data: rules });
-  } catch (error) {
-    console.error("Fetch recurring rules error:", error);
-    return NextResponse.json(
-      { success: false, error: "Lỗi tải danh mục định kỳ" },
-      { status: 500 }
-    );
-  }
+  const auth = await getAuth();
+  if (!auth) return unauthorized();
+
+  const items = await prisma.scheduledItem.findMany({
+    where: { familyId: auth.family.id, archivedAt: null },
+    include: scheduledInclude,
+    orderBy: [{ active: "desc" }, { createdAt: "desc" }],
+  });
+
+  const balances = await getBalances(auth.family.id, auth.family.eurVndRate);
+  const balanceByAccount = new Map(Array.from(balances.values()).map((b) => [b.account.id, b.balanceMinor]));
+
+  return NextResponse.json({
+    success: true,
+    data: items.map((item) => scheduledToDTO(item, balanceByAccount)),
+  });
 }
 
 export async function POST(req: NextRequest) {
+  const auth = await getAuth();
+  if (!auth) return unauthorized();
+
   try {
     const body = await req.json();
-    const {
-      title,
-      type,
-      amount,
-      currency = "EUR",
-      payer = "uy",
-      beneficiary = "chung",
-      frequency = "MONTHLY",
-      dueDay = 1,
-      secondDueDay,
-      startDate,
-      endDate,
-      accountId,
-      categoryId,
-      notes,
-    } = body;
+    const title = String(body.title ?? "").trim();
+    const type = ["INCOME", "EXPENSE", "TRANSFER"].includes(body.type) ? body.type : "EXPENSE";
+    const currency = body.currency === "VND" ? "VND" : "EUR";
+    const amountMinor = parseAmountToMinor(body.amount, currency);
+    const startDate = body.startDate ? String(body.startDate).slice(0, 10) : todayISO(auth.family.timezone);
 
-    if (!title || !amount) {
-      return NextResponse.json(
-        { success: false, error: "Tiêu đề và số tiền là bắt buộc" },
-        { status: 400 }
-      );
-    }
+    if (!title) return badRequest("Tiêu đề là bắt buộc");
+    if (amountMinor === null || amountMinor <= 0) return badRequest("Số tiền không hợp lệ");
 
-    const newRule = await prisma.recurringRule.create({
+    const userIds = await resolveUsers(auth.family.id, [body.payer, body.beneficiary]);
+    const payerId = userIds.get(String(body.payer ?? auth.user.username).toLowerCase()) ?? auth.user.id;
+    const beneficiaryId = userIds.get(String(body.beneficiary ?? "").toLowerCase()) ?? null;
+
+    const mapped = mapFrequencyToRecurrence(body);
+    const endCount = body.endCount ? Math.min(Math.max(Number(body.endCount), 1), 400) : null;
+    const endDate = body.endDate ? String(body.endDate).slice(0, 10) : null;
+    const endType = endCount ? "COUNT" : endDate ? "UNTIL_DATE" : "NEVER";
+
+    const item = await prisma.scheduledItem.create({
       data: {
-        title: title.trim(),
+        familyId: auth.family.id,
+        title,
         type,
-        amount: parseFloat(amount),
+        amountMinor,
+        amountMode: body.amountMode === "ESTIMATED" || body.amountMode === "LEARNED" ? body.amountMode : "FIXED",
         currency,
-        payer: (payer || "uy").toLowerCase().trim(),
-        beneficiary: (beneficiary || "chung").toLowerCase().trim(),
-        frequency,
-        dueDay: dueDay ? parseInt(dueDay, 10) : 1,
-        secondDueDay: secondDueDay ? parseInt(secondDueDay, 10) : null,
-        startDate: startDate ? new Date(startDate) : new Date(),
-        endDate: endDate ? new Date(endDate) : null,
-        accountId: accountId || null,
-        categoryId: categoryId || null,
-        notes: notes || null,
-        active: true,
+        fxToEur: fxToEur(currency, auth.family.eurVndRate),
+        accountId: body.accountId ? String(body.accountId) : null,
+        toAccountId: body.toAccountId ? String(body.toAccountId) : null,
+        payerId,
+        beneficiaryId,
+        recurrence: mapped.recurrence,
+        daysOfMonth: mapped.daysOfMonth,
+        dayOfWeek: mapped.dayOfWeek,
+        monthOfYear: body.monthOfYear ? Number(body.monthOfYear) : null,
+        startDate,
+        endType,
+        endCount,
+        endDate,
+        shiftToBusinessDay: body.shiftToBusinessDay !== false,
+        skipDates: Array.isArray(body.skipDates) ? body.skipDates.map((d: string) => String(d).slice(0, 10)) : [],
+        categoryId: body.categoryId ? String(body.categoryId) : null,
+        notes: body.notes ? String(body.notes) : null,
+        iban: body.iban ? String(body.iban) : null,
+        viite: body.viite ? String(body.viite) : null,
+        virtualBarcode: body.virtualBarcode ? String(body.virtualBarcode) : null,
+        payeeName: body.payeeName ? String(body.payeeName) : null,
       },
+      include: scheduledInclude,
     });
 
-    return NextResponse.json({ success: true, data: newRule });
+    return NextResponse.json({ success: true, data: scheduledToDTO(item) });
   } catch (error) {
-    console.error("Create recurring rule error:", error);
-    return NextResponse.json(
-      { success: false, error: "Lỗi tạo quy tắc định kỳ" },
-      { status: 500 }
-    );
+    return serverError("Lỗi tạo khoản định kỳ", error);
   }
 }

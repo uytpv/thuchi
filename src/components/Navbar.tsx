@@ -8,6 +8,7 @@ import {
   Users,
   LogOut,
   UserPlus,
+  Upload,
 } from "lucide-react";
 import { FamilyMember } from "./LoginModal";
 
@@ -21,6 +22,7 @@ interface NavbarProps {
   onOpenAddModal: () => void;
   onSwitchUser: () => void;
   onOpenAddMember: () => void;
+  onOpenImport?: () => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -33,6 +35,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   onOpenAddModal,
   onSwitchUser,
   onOpenAddMember,
+  onOpenImport,
 }) => {
   return (
     <header className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-zinc-200 dark:bg-zinc-900/95 dark:border-zinc-800">
@@ -45,10 +48,10 @@ export const Navbar: React.FC<NavbarProps> = ({
             </div>
             <div>
               <h1 className="font-bold text-base sm:text-lg leading-tight text-zinc-900 dark:text-zinc-50">
-                Thu Chi Gia Đình & Quán
+                THU CHI
               </h1>
               <p className="text-xs text-zinc-500 dark:text-zinc-400 hidden sm:block">
-                Quản lý dòng tiền thông minh • EUR & VND
+                Quản lý dòng tiền thông minh
               </p>
             </div>
           </div>
@@ -80,6 +83,16 @@ export const Navbar: React.FC<NavbarProps> = ({
             >
               <UserPlus className="w-4 h-4" />
             </button>
+
+            {onOpenImport && (
+              <button
+                onClick={onOpenImport}
+                title="Nhập sao kê CSV"
+                className="p-2 text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200 bg-zinc-100 dark:bg-zinc-800 rounded-xl transition-all"
+              >
+                <Upload className="w-4 h-4" />
+              </button>
+            )}
 
             {/* Nút thêm giao dịch */}
             <button

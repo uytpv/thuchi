@@ -14,6 +14,8 @@ import {
   X,
 } from "lucide-react";
 import { FamilyMember } from "./LoginModal";
+import { FamilySettings } from "./FamilySettings";
+import { evaluateAmountExpression } from "@/lib/money";
 
 interface Account {
   id: string;
@@ -37,6 +39,9 @@ interface AccountsViewProps {
   setting: Setting;
   onRefresh: () => void;
   onDeleteAccount?: (id: string, name: string) => Promise<void>;
+  family?: FamilyMember["family"];
+  currentUserRole?: string;
+  onFamilyDeleted?: () => void;
 }
 
 export const AccountsView: React.FC<AccountsViewProps> = ({
@@ -46,6 +51,9 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
   setting,
   onRefresh,
   onDeleteAccount,
+  family,
+  currentUserRole,
+  onFamilyDeleted,
 }) => {
   const [showAddForm, setShowAddForm] = useState(false);
   const [editingAccountId, setEditingAccountId] = useState<string | null>(null);
@@ -90,7 +98,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
           name,
           owner,
           currency,
-          currentBalance: parseFloat(currentBalance) || 0,
+          currentBalance: evaluateAmountExpression(currentBalance) ?? 0,
           accountNumber,
         }),
       });
@@ -115,13 +123,18 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
 
   const handleUpdateBalance = async (accountId: string) => {
     if (!editBalance) return;
+    const value = evaluateAmountExpression(editBalance);
+    if (value === null) {
+      alert("Số dư không hợp lệ");
+      return;
+    }
     try {
       const res = await fetch("/api/accounts", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           accountId,
-          currentBalance: parseFloat(editBalance),
+          currentBalance: value,
         }),
       });
       const data = await res.json();
@@ -164,14 +177,20 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
 
   const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
+    const rate = evaluateAmountExpression(eurVndRate);
+    const warning = evaluateAmountExpression(warningThreshold);
+    if (rate === null || warning === null) {
+      alert("Tỷ giá hoặc ngưỡng cảnh báo không hợp lệ");
+      return;
+    }
     setSavingSettings(true);
     try {
       const res = await fetch("/api/accounts", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          eurVndRate: parseFloat(eurVndRate),
-          warningThreshold: parseFloat(warningThreshold),
+          eurVndRate: rate,
+          warningThreshold: warning,
         }),
       });
       const data = await res.json();
@@ -303,11 +322,13 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                   Số dư hiện tại
                 </label>
                 <input
-                  type="number"
-                  step="0.01"
+                  type="text"
+                  inputMode="decimal"
                   value={currentBalance}
-                  onChange={(e) => setCurrentBalance(e.target.value)}
-                  placeholder="0.00"
+                  onChange={(e) =>
+                    setCurrentBalance(e.target.value.replace(/[^\d.,+\-*/()×÷\s]/g, ""))
+                  }
+                  placeholder="0.00 hoặc 100+50"
                   className="w-full px-3 py-2 bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-sm font-bold outline-none focus:ring-2 focus:ring-blue-500"
                 />
               </div>
@@ -339,7 +360,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
         {/* DANH SÁCH THẺ TÀI KHOẢN */}
         {filteredAccounts.length === 0 ? (
           <div className="text-center py-10 text-zinc-400 text-sm border border-dashed border-zinc-200 dark:border-zinc-800 rounded-2xl">
-            Chưa có tài khoản nào. Hãy bấm nút <strong>"+ Thêm tài khoản"</strong> phía trên để tạo tài khoản đầu tiên.
+            Chưa có tài khoản nào. Hãy bấm nút <strong>&quot;+ Thêm tài khoản&quot;</strong> phía trên để tạo tài khoản đầu tiên.
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -382,10 +403,12 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                   {isEditing ? (
                     <div className="flex items-center gap-2">
                       <input
-                        type="number"
-                        step="0.01"
+                        type="text"
+                        inputMode="decimal"
                         value={editBalance}
-                        onChange={(e) => setEditBalance(e.target.value)}
+                        onChange={(e) =>
+                          setEditBalance(e.target.value.replace(/[^\d.,+\-*/()×÷\s]/g, ""))
+                        }
                         placeholder="Số dư thực tế..."
                         className="flex-1 px-3 py-1.5 bg-white dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-xl text-sm font-bold outline-none"
                       />
@@ -469,10 +492,11 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
               Ngưỡng cảnh báo số dư an toàn tối thiểu (€)
             </label>
             <input
-              type="number"
+              type="text"
+              inputMode="decimal"
               required
               value={warningThreshold}
-              onChange={(e) => setWarningThreshold(e.target.value)}
+              onChange={(e) => setWarningThreshold(e.target.value.replace(/[^\d.,+\-*/()×÷\s]/g, ""))}
               className="w-full px-4 py-2.5 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-sm font-bold outline-none"
             />
           </div>
@@ -488,6 +512,17 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
           </div>
         </form>
       </div>
+
+      {/* THÔNG TIN NHÀ & QUYỀN RIÊNG TƯ */}
+      {family && (
+        <FamilySettings
+          family={family}
+          memberCount={members.length}
+          isOwner={currentUserRole === "OWNER"}
+          onFamilyNameSaved={onRefresh}
+          onFamilyDeleted={() => onFamilyDeleted?.()}
+        />
+      )}
     </div>
   );
 };

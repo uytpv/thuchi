@@ -1,6 +1,6 @@
 {
   "name": "thuchi",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -9,8 +9,10 @@
     "lint": "eslint",
     "postinstall": "prisma generate",
     "db:push": "prisma db push",
+    "db:migrate": "prisma migrate dev",
+    "db:deploy": "prisma migrate deploy",
     "db:seed": "tsx prisma/seed.ts",
-    "use:postgres": "node -e \"const fs = require('fs'); fs.copyFileSync('prisma/schema.postgresql.prisma', 'prisma/schema.prisma'); console.log('✅ Đã chuyển schema sang PostgreSQL');\""
+    "db:import-legacy": "node scripts/import-legacy.mjs"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",

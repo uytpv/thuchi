@@ -13,6 +13,7 @@ import {
   Search,
   ChevronDown,
   ChevronUp,
+  Pencil,
 } from "lucide-react";
 
 interface Account {
@@ -38,6 +39,11 @@ interface Transaction {
   iban?: string;
   viite?: string;
   account?: Account;
+  toAccountId?: string | null;
+  toAmount?: number | null;
+  categoryId?: string | null;
+  scheduledItemId?: string | null;
+  occurrenceDate?: string | null;
 }
 
 interface TransactionsViewProps {
@@ -46,6 +52,7 @@ interface TransactionsViewProps {
   onRefresh: () => void;
   onMarkComplete: (id: string, item?: Transaction) => Promise<void>;
   onDeleteTransaction: (id: string) => Promise<void>;
+  onEditTransaction: (tx: Transaction) => void;
 }
 
 export const TransactionsView: React.FC<TransactionsViewProps> = ({
@@ -54,6 +61,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
   onRefresh,
   onMarkComplete,
   onDeleteTransaction,
+  onEditTransaction,
 }) => {
   const [filterType, setFilterType] = useState<"ALL" | "INCOME" | "EXPENSE">("ALL");
   const [filterStatus, setFilterStatus] = useState<"ALL" | "PLANNED" | "COMPLETED">("ALL");
@@ -235,13 +243,21 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
             )}
 
             <button
+              onClick={() => onEditTransaction(tx)}
+              title="Sửa giao dịch (có lưu lịch sử)"
+              className="p-2 text-zinc-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/40 rounded-xl transition-all"
+            >
+              <Pencil className="w-4 h-4" />
+            </button>
+
+            <button
               onClick={async () => {
-                if (confirm(`Bạn có chắc muốn xóa giao dịch "${tx.title}" không?`)) {
+                if (confirm(`Lưu trữ giao dịch "${tx.title}"? Giao dịch sẽ được ẩn nhưng vẫn giữ lịch sử.`)) {
                   await onDeleteTransaction(tx.id);
                   onRefresh();
                 }
               }}
-              title="Xóa giao dịch"
+              title="Lưu trữ giao dịch (không xoá cứng)"
               className="p-2 text-zinc-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-xl transition-all"
             >
               <Trash2 className="w-4 h-4" />

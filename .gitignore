@@ -32,6 +32,12 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+!.env.example
+
+# local data & bản xuất dữ liệu cũ (chứa dữ liệu cá nhân)
+/prisma/dev.db
+/prisma/dev.db-journal
+/prisma/legacy-export.json
 
 # vercel
 .vercel

@@ -12,6 +12,7 @@ import {
   RepeatMode,
   RepeatIntervalUnit,
 } from "@/lib/schedule";
+import { formatMoney, isAmountExpression, parseAmountToMinor } from "@/lib/money";
 
 interface Account {
   id: string;
@@ -54,7 +55,9 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
   const [categoryId, setCategoryId] = useState("");
   const [date, setDate] = useState(() => getLocalTodayISO());
   const isPastDate = date < getLocalTodayISO();
-  const status: "PLANNED" | "COMPLETED" = isPastDate ? "COMPLETED" : "PLANNED";
+  // Mặc định theo nguyên tắc cũ: ngày quá khứ = đã thu/chi, hôm nay & tương lai = dự kiến.
+  const [isConfirmed, setIsConfirmed] = useState(isPastDate);
+  const status: "PLANNED" | "COMPLETED" = isConfirmed ? "COMPLETED" : "PLANNED";
   const [dateDisplay, setDateDisplay] = useState(() => isoToDDMMYYYY(getLocalTodayISO()));
   const datePickerRef = useRef<HTMLInputElement>(null);
   const [notes, setNotes] = useState("");
@@ -69,6 +72,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
   // Khi người dùng đăng nhập thay đổi, tự động gán người chi là người đó
   useEffect(() => {
     if (currentUser) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- gán người chi mặc định khi mở form
       setPayer(currentUser.username);
     }
   }, [currentUser, isOpen]);
@@ -77,6 +81,8 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
   const handleDateChange = (newIsoDate: string) => {
     setDate(newIsoDate);
     setDateDisplay(isoToDDMMYYYY(newIsoDate));
+    // Đổi ngày thì áp lại đúng nguyên tắc mặc định: quá khứ đã thu/chi, còn lại dự kiến.
+    setIsConfirmed(newIsoDate < getLocalTodayISO());
     if (newIsoDate) {
       const parsed = new Date(`${newIsoDate}T12:00:00`);
       if (!Number.isNaN(parsed.getTime())) {
@@ -92,6 +98,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
     const iso = ddmmyyyyToISO(cleaned);
     if (iso) {
       setDate(iso);
+      setIsConfirmed(iso < getLocalTodayISO());
       const parsed = new Date(`${iso}T12:00:00`);
       if (!Number.isNaN(parsed.getTime())) {
         setFixedDay(parsed.getDate());
@@ -235,12 +242,14 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
             </label>
             <div className="flex gap-2">
               <input
-                type="number"
-                step="0.01"
+                type="text"
+                inputMode="decimal"
                 required
                 value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-                placeholder="0.00"
+                onChange={(e) =>
+                  setAmount(e.target.value.replace(/[^\d.,+\-*/()×÷\s]/g, ""))
+                }
+                placeholder="15 hoặc 10+5"
                 className="flex-1 px-4 py-2.5 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-2xl text-lg font-bold text-zinc-900 dark:text-zinc-50 focus:ring-2 focus:ring-blue-500 outline-none"
               />
               <select
@@ -252,6 +261,19 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                 <option value="VND">VND (₫)</option>
               </select>
             </div>
+            {isAmountExpression(amount) &&
+              (() => {
+                const minor = parseAmountToMinor(amount, currency);
+                return minor !== null ? (
+                  <p className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 mt-1">
+                    = {formatMoney(minor, currency)}
+                  </p>
+                ) : (
+                  <p className="text-[11px] font-semibold text-red-500 mt-1">
+                    Phép tính chưa hợp lệ
+                  </p>
+                );
+              })()}
           </div>
 
           {/* Tiêu đề & Gợi ý nhanh */}
@@ -329,19 +351,42 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
 
             <div>
               <label className="block text-xs font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
-                Trạng thái (tự động theo ngày)
+                Xác nhận thu chi
               </label>
-              <div
-                className={`px-3 py-2 rounded-xl text-xs font-semibold border ${
-                  isPastDate
-                    ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800"
-                    : "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800"
-                }`}
-              >
-                {isPastDate
-                  ? "✅ Quá khứ: Đã hoàn thành (cập nhật ví)"
-                  : "⏳ Hôm nay / Tương lai: Chưa thực hiện"}
-              </div>
+              {isRepeating ? (
+                <div className="px-3 py-2 rounded-xl text-xs font-semibold border bg-zinc-50 dark:bg-zinc-800/60 text-zinc-500 dark:text-zinc-400 border-zinc-200 dark:border-zinc-700">
+                  Các kỳ sẽ ở trạng thái dự kiến
+                </div>
+              ) : (
+                <label
+                  className={`flex items-start gap-2 px-3 py-2 rounded-xl border cursor-pointer transition-colors ${
+                    isConfirmed
+                      ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800"
+                      : "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800"
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={isConfirmed}
+                    onChange={(e) => setIsConfirmed(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 accent-emerald-600"
+                  />
+                  <span className="min-w-0">
+                    <span className="block text-xs font-bold">
+                      {isConfirmed
+                        ? type === "INCOME"
+                          ? "✅ Đã thu tiền"
+                          : "✅ Đã chi tiền"
+                        : type === "INCOME"
+                        ? "⏳ Chưa thu (dự kiến)"
+                        : "⏳ Chưa chi (dự kiến)"}
+                    </span>
+                    <span className="block text-[10px] font-medium opacity-80">
+                      {isConfirmed ? "Cập nhật số dư ví ngay" : "Chỉ ghi vào dự báo"}
+                    </span>
+                  </span>
+                </label>
+              )}
             </div>
           </div>
 
@@ -566,12 +611,12 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                       <Calendar className="w-3.5 h-3.5" />
                       <span>
                         Sẽ tạo {previewDates.length} kỳ
-                        {amount && !Number.isNaN(parseFloat(amount))
-                          ? ` • Tổng: ${(parseFloat(amount) * previewDates.length).toLocaleString("fi-FI", {
-                              minimumFractionDigits: 2,
-                              maximumFractionDigits: 2,
-                            })} ${currency}`
-                          : ""}
+                        {(() => {
+                          const minor = parseAmountToMinor(amount, currency);
+                          return amount && minor !== null
+                            ? ` • Tổng: ${formatMoney(minor * previewDates.length, currency)}`
+                            : "";
+                        })()}
                       </span>
                     </div>
                     <div className="text-[11px] text-blue-700 dark:text-blue-300">

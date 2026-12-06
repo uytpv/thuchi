@@ -1,0 +1,546 @@
+// Kiểm thử khói các API chính. Chạy khi dev server đang chạy:
+//   node scripts/smoke-test.mjs
+// Script tạo một gia đình tạm — hãy xoá bằng id in ra ở cuối (hoặc dùng --cleanup).
+
+const BASE = process.env.BASE_URL ?? "http://localhost:3000";
+let cookie = "";
+const results = [];
+let familyId = "";
+
+function ok(name, condition, detail = "") {
+  results.push({ name, pass: Boolean(condition), detail });
+  console.log(`${condition ? "✅" : "❌"} ${name}${detail ? ` — ${detail}` : ""}`);
+}
+
+async function api(path, options = {}, useCookie = true) {
+  const res = await fetch(`${BASE}${path}`, {
+    ...options,
+    headers: {
+      ...(options.body && !(options.body instanceof FormData) ? { "Content-Type": "application/json" } : {}),
+      ...(useCookie && cookie ? { Cookie: cookie } : {}),
+      ...(options.headers ?? {}),
+    },
+  });
+  const setCookie = res.headers.getSetCookie?.() ?? [];
+  if (setCookie.length > 0) cookie = setCookie.map((c) => c.split(";")[0]).join("; ");
+  const data = await res.json().catch(() => ({}));
+  return { status: res.status, data };
+}
+
+const today = new Date().toISOString().slice(0, 10);
+const addDays = (n) => {
+  const d = new Date();
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+};
+
+// 1. Chưa đăng nhập
+{
+  const { data } = await api("/api/auth/me");
+  ok("Chưa đăng nhập trả về null", data.success && data.data === null);
+}
+
+// 2. Tạo nhà mới
+let inviteCode = "";
+{
+  const { status, data } = await api("/api/families", {
+    method: "POST",
+    body: JSON.stringify({
+      familyName: "Gia đình Smoke Test",
+      name: "Tester",
+      username: "tester",
+      pin: "4321",
+    }),
+  });
+  inviteCode = data.data?.family?.inviteCode ?? "";
+  familyId = data.data?.family?.id ?? "";
+  ok("Tạo nhà mới + đăng nhập", status === 200 && data.success && inviteCode.length >= 6, inviteCode);
+}
+
+// 3. Ví mặc định
+let accountId = "";
+{
+  const { data } = await api("/api/accounts");
+  accountId = data.data?.accounts?.[0]?.id ?? "";
+  ok("Có ví mặc định", Boolean(accountId));
+}
+
+// 4. Tạo khoản định kỳ (tiền nhà, ngày 2)
+let scheduledId = "";
+{
+  const { data } = await api("/api/recurring", {
+    method: "POST",
+    body: JSON.stringify({
+      title: "Tiền nhà test",
+      type: "EXPENSE",
+      amount: 500,
+      currency: "EUR",
+      frequency: "MONTHLY",
+      dueDay: 2,
+      startDate: today,
+      accountId,
+      shiftToBusinessDay: true,
+    }),
+  });
+  scheduledId = data.data?.id ?? "";
+  ok("Tạo khoản định kỳ", data.success && Boolean(scheduledId));
+}
+
+// 5. Giao dịch dự kiến
+{
+  const { data } = await api("/api/transactions", {
+    method: "POST",
+    body: JSON.stringify({
+      title: "Lương test",
+      type: "INCOME",
+      amount: 1500,
+      currency: "EUR",
+      status: "PLANNED",
+      expectedDate: addDays(2),
+      accountId,
+    }),
+  });
+  ok("Tạo giao dịch dự kiến", data.success);
+}
+
+// 5b. Nhập số tiền bằng phép tính cộng trừ nhân chia
+{
+  const { data } = await api("/api/transactions", {
+    method: "POST",
+    body: JSON.stringify({
+      title: "Mua đồ dùng (biểu thức)",
+      type: "EXPENSE",
+      amount: "10 + 5*2",
+      currency: "EUR",
+      status: "PLANNED",
+      expectedDate: addDays(3),
+      accountId,
+    }),
+  });
+  ok(
+    "Nhập tiền bằng biểu thức 10+5*2 = 20",
+    data.success && data.data?.amount === 20,
+    `amount=${data.data?.amount}`
+  );
+
+  const { data: paren } = await api("/api/transactions", {
+    method: "POST",
+    body: JSON.stringify({
+      title: "Mua đồ dùng (ngoặc)",
+      type: "EXPENSE",
+      amount: "(10+5)*2",
+      currency: "EUR",
+      status: "PLANNED",
+      expectedDate: addDays(4),
+      accountId,
+    }),
+  });
+  ok(
+    "Nhập tiền có ngoặc (10+5)*2 = 30",
+    paren.success && paren.data?.amount === 30,
+    `amount=${paren.data?.amount}`
+  );
+
+  const { data: bad, status: badStatus } = await api("/api/transactions", {
+    method: "POST",
+    body: JSON.stringify({
+      title: "Biểu thức sai",
+      type: "EXPENSE",
+      amount: "10+/2",
+      currency: "EUR",
+      status: "PLANNED",
+      expectedDate: addDays(4),
+      accountId,
+    }),
+  });
+  ok("Biểu thức sai bị từ chối", !bad.success && badStatus === 400, bad.error ?? "");
+}
+
+// 6. Dashboard có dự báo
+let forecastEvent = null;
+{
+  const { data } = await api("/api/dashboard");
+  forecastEvent =
+    data.data?.forecast?.nextEvents?.find((e) => e.scheduledItemId === scheduledId) ?? null;
+  ok("Dashboard dự báo có kỳ định kỳ", Boolean(forecastEvent), forecastEvent?.date);
+  ok("Dashboard có số an toàn để chi", typeof data.data?.forecast?.safeToSpend?.eur === "number");
+}
+
+// 7. Ghi nhận kỳ định kỳ đã xong
+if (forecastEvent) {
+  const body = JSON.stringify({
+    title: forecastEvent.label,
+    type: forecastEvent.type,
+    amount: forecastEvent.amount,
+    currency: forecastEvent.currency,
+    accountId: forecastEvent.accountId,
+    recurringRuleId: forecastEvent.scheduledItemId,
+    occurrenceDate: forecastEvent.occurrenceDate,
+    expectedDate: forecastEvent.occurrenceDate,
+    status: "COMPLETED",
+    actualDate: today,
+  });
+  const first = await api("/api/transactions", { method: "POST", body });
+  ok("Ghi nhận kỳ định kỳ", first.data.success, first.data.error ?? "");
+
+  const second = await api("/api/transactions", { method: "POST", body });
+  ok("Chặn ghi nhận trùng kỳ", !second.data.success && second.status === 400, second.data.error ?? "");
+}
+
+// 8. Số dư suy ra từ giao dịch
+{
+  const { data } = await api("/api/dashboard");
+  const balance = data.data?.accounts?.[0]?.currentBalance;
+  ok("Số dư giảm đúng sau khi chi", balance === -500, `balance=${balance}`);
+}
+
+// 9. Import CSV (định dạng Phần Lan)
+{
+  const csv = [
+    "Kirjauspäivä;Saaja;Määrä",
+    "03.12.2026;K-Market;-12,45",
+    "02.12.2026;Palkka;+1500,00",
+  ].join("\n");
+  const form = new FormData();
+  form.append("file", new Blob([csv], { type: "text/csv" }), "test.csv");
+  form.append("accountId", accountId);
+  form.append("preview", "1");
+
+  const preview = await api("/api/import/csv", { method: "POST", body: form });
+  ok(
+    "Xem trước CSV đọc đúng 2 dòng",
+    preview.data.success && preview.data.data?.newRows === 2,
+    JSON.stringify(preview.data.data?.sample?.map((r) => r.amount))
+  );
+
+  const form2 = new FormData();
+  form2.append("file", new Blob([csv], { type: "text/csv" }), "test.csv");
+  form2.append("accountId", accountId);
+  const imported = await api("/api/import/csv", { method: "POST", body: form2 });
+  ok("Import CSV lần đầu", imported.data.data?.imported === 2, JSON.stringify(imported.data.data));
+
+  const form3 = new FormData();
+  form3.append("file", new Blob([csv], { type: "text/csv" }), "test.csv");
+  form3.append("accountId", accountId);
+  const again = await api("/api/import/csv", { method: "POST", body: form3 });
+  ok("Import lại không tạo trùng", again.data.data?.imported === 0, JSON.stringify(again.data.data));
+}
+
+// 10. Thành viên + đăng nhập bằng PIN
+{
+  const create = await api("/api/members", {
+    method: "POST",
+    body: JSON.stringify({ name: "Người thứ hai", username: "second", pin: "9876", role: "ADULT" }),
+  });
+  ok("Thêm thành viên", create.data.success, create.data.error ?? "");
+
+  const savedCookie = cookie;
+  cookie = "";
+  const login = await api("/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ inviteCode, username: "second", pin: "9876" }),
+  });
+  ok("Thành viên mới đăng nhập được", login.data.success, login.data.error ?? "");
+
+  const accounts = await api("/api/accounts");
+  ok("Thành viên thấy chung dữ liệu nhà", accounts.data.data?.accounts?.length === 1);
+
+  const badCookie = cookie;
+  cookie = "";
+  const badLogin = await api("/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ inviteCode, username: "second", pin: "0000" }),
+  });
+  ok("Sai PIN bị từ chối", badLogin.status === 401);
+
+  cookie = savedCookie;
+  void badCookie;
+}
+
+// 11. Lưu trữ thành viên (không xoá cứng)
+{
+  const members = await api("/api/members");
+  const second = members.data.data?.find((m) => m.username === "second");
+  const del = await api(`/api/members?id=${second?.id}`, { method: "DELETE" });
+  ok("Lưu trữ thành viên", del.data.success, del.data.error ?? "");
+}
+
+// 12. Chuyển tiền giữa hai ví khác tiền tệ
+{
+  const created = await api("/api/accounts", {
+    method: "POST",
+    body: JSON.stringify({ name: "Ví VND", currency: "VND", initialBalance: 1000000 }),
+  });
+  const vndAccountId = created.data.data?.id ?? "";
+  ok("Tạo ví VND", created.data.success && Boolean(vndAccountId));
+
+  const transfer = await api("/api/transactions", {
+    method: "POST",
+    body: JSON.stringify({
+      title: "Chuyển sang ví VND",
+      type: "TRANSFER",
+      amount: 100,
+      currency: "EUR",
+      status: "PLANNED",
+      expectedDate: addDays(3),
+      accountId,
+      toAccountId: vndAccountId,
+    }),
+  });
+  ok("Tạo chuyển tiền dự kiến", transfer.data.success, transfer.data.error ?? "");
+
+  const { data } = await api("/api/dashboard");
+  const event = data.data?.forecast?.nextEvents?.find((e) => e.label === "Chuyển sang ví VND");
+  ok(
+    "Dự báo quy đổi đúng số tiền nhận ở ví VND",
+    event?.type === "TRANSFER" && event?.toAmountMinor === 2700000,
+    `toAmountMinor=${event?.toAmountMinor}`
+  );
+}
+
+// 13. Sửa giao dịch + nhật ký kiểm toán
+{
+  const created = await api("/api/transactions", {
+    method: "POST",
+    body: JSON.stringify({
+      title: "Giao dịch sửa thử",
+      type: "EXPENSE",
+      amount: 10,
+      currency: "EUR",
+      accountId,
+      status: "COMPLETED",
+      actualDate: today,
+    }),
+  });
+  const editableId = created.data.data?.id ?? "";
+  ok("Tạo giao dịch để sửa", created.data.success && Boolean(editableId));
+
+  const updated = await api(`/api/transactions/${editableId}`, {
+    method: "PUT",
+    body: JSON.stringify({
+      title: "Giao dịch sửa thử (đã sửa)",
+      type: "EXPENSE",
+      amount: 12.5,
+      currency: "EUR",
+      accountId,
+      status: "COMPLETED",
+      actualDate: today,
+    }),
+  });
+  ok(
+    "Sửa giao dịch đổi đúng số tiền",
+    updated.data.success && updated.data.data?.amount === 12.5,
+    `amount=${updated.data.data?.amount}`
+  );
+
+  const audit = await api(`/api/transactions/${editableId}/audit`);
+  const notes = (audit.data.data ?? []).map((a) => a.note).join(" | ");
+  ok(
+    "Nhật ký có lần tạo và lần sửa",
+    (audit.data.data?.length ?? 0) >= 2 && /Số tiền/.test(notes),
+    notes
+  );
+
+  const del = await api(`/api/transactions/${editableId}`, { method: "DELETE" });
+  ok("Lưu trữ giao dịch", del.data.success, del.data.error ?? "");
+
+  const list = await api("/api/transactions");
+  ok("Giao dịch đã lưu trữ không còn trong sổ", !list.data.data?.some((t) => t.id === editableId));
+
+  const audit2 = await api(`/api/transactions/${editableId}/audit`);
+  ok("Nhật ký ghi nhận lưu trữ", (audit2.data.data ?? []).some((a) => a.action === "ARCHIVE"));
+}
+
+// 14. Trả một phần một kỳ định kỳ (814/1014) rồi trả nốt phần còn lại
+let partialScheduledId = "";
+{
+  const created = await api("/api/recurring", {
+    method: "POST",
+    body: JSON.stringify({
+      title: "Tiền nhà trả một phần",
+      type: "EXPENSE",
+      amount: 1014,
+      currency: "EUR",
+      frequency: "MONTHLY",
+      dueDay: 2,
+      startDate: addDays(-10),
+      accountId,
+      shiftToBusinessDay: true,
+    }),
+  });
+  partialScheduledId = created.data.data?.id ?? "";
+  ok("Tạo khoản định kỳ 1014 EUR", created.data.success && Boolean(partialScheduledId));
+
+  const before = await api("/api/dashboard");
+  const event = before.data.data?.forecast?.nextEvents?.find(
+    (e) => e.scheduledItemId === partialScheduledId
+  );
+  ok("Có kỳ để trả một phần", Boolean(event), event?.occurrenceDate);
+
+  if (event) {
+    const deferDate = addDays(15);
+    const partial = await api("/api/transactions", {
+      method: "POST",
+      body: JSON.stringify({
+        title: event.label,
+        type: "EXPENSE",
+        amount: 814,
+        currency: "EUR",
+        accountId,
+        recurringRuleId: partialScheduledId,
+        occurrenceDate: event.occurrenceDate,
+        expectedDate: event.occurrenceDate,
+        status: "COMPLETED",
+        actualDate: today,
+        deferredDate: deferDate,
+      }),
+    });
+    ok("Ghi nhận trả một phần 814/1014", partial.data.success, partial.data.error ?? "");
+
+    const mid = await api("/api/dashboard");
+    const rest = mid.data.data?.forecast?.nextEvents?.find(
+      (e) => e.scheduledItemId === partialScheduledId && e.occurrenceDate === event.occurrenceDate
+    );
+    ok(
+      "Dự báo còn lại 200 EUR và dời sang ngày hẹn",
+      rest?.amountMinor === 20000 && rest?.date === deferDate,
+      `amountMinor=${rest?.amountMinor}, date=${rest?.date}`
+    );
+    ok(
+      "Dự báo hiển thị tổng 1014 / đã trả 814",
+      rest?.totalMinor === 101400 && rest?.paidMinor === 81400,
+      `total=${rest?.totalMinor}, paid=${rest?.paidMinor}`
+    );
+
+    const states = await api(`/api/recurring/${partialScheduledId}/occurrences`);
+    const state = states.data.data?.find((s) => s.occurrenceDate === event.occurrenceDate);
+    ok(
+      "API các kỳ báo đúng trạng thái trả một phần",
+      state?.status === "PARTIAL" && state?.remainingMinor === 20000,
+      `status=${state?.status}, remaining=${state?.remainingMinor}`
+    );
+
+    const over = await api("/api/transactions", {
+      method: "POST",
+      body: JSON.stringify({
+        title: event.label,
+        type: "EXPENSE",
+        amount: 300,
+        currency: "EUR",
+        accountId,
+        recurringRuleId: partialScheduledId,
+        occurrenceDate: event.occurrenceDate,
+        expectedDate: event.occurrenceDate,
+        status: "COMPLETED",
+        actualDate: today,
+      }),
+    });
+    ok("Chặn trả vượt phần còn lại", !over.data.success && over.status === 400, over.data.error ?? "");
+
+    const partialId = partial.data.data?.id ?? "";
+    const editOver = await api(`/api/transactions/${partialId}`, {
+      method: "PUT",
+      body: JSON.stringify({
+        title: event.label,
+        type: "EXPENSE",
+        amount: 1200,
+        currency: "EUR",
+        accountId,
+        status: "COMPLETED",
+        actualDate: today,
+      }),
+    });
+    ok(
+      "Sửa khoản đã trả vượt giá trị kỳ bị chặn",
+      !editOver.data.success && editOver.status === 400,
+      editOver.data.error ?? ""
+    );
+
+    const finish = await api("/api/transactions", {
+      method: "POST",
+      body: JSON.stringify({
+        title: event.label,
+        type: "EXPENSE",
+        amount: 200,
+        currency: "EUR",
+        accountId,
+        recurringRuleId: partialScheduledId,
+        occurrenceDate: event.occurrenceDate,
+        expectedDate: event.occurrenceDate,
+        status: "COMPLETED",
+        actualDate: today,
+      }),
+    });
+    ok("Ghi nhận trả nốt 200 EUR", finish.data.success, finish.data.error ?? "");
+
+    const after = await api("/api/dashboard");
+    const gone = after.data.data?.forecast?.nextEvents?.find(
+      (e) => e.scheduledItemId === partialScheduledId && e.occurrenceDate === event.occurrenceDate
+    );
+    ok("Kỳ đã trả đủ không còn trong dự báo", !gone);
+  }
+}
+
+// 15. Bỏ một kỳ của khoản định kỳ
+{
+  const before = await api("/api/dashboard");
+  const event = before.data.data?.forecast?.nextEvents?.find((e) => e.scheduledItemId === scheduledId);
+  if (event) {
+    const skip = await api(`/api/recurring/${scheduledId}/skip`, {
+      method: "POST",
+      body: JSON.stringify({ occurrenceDate: event.occurrenceDate }),
+    });
+    ok("Bỏ kỳ định kỳ", skip.data.success, skip.data.error ?? "");
+
+    const after = await api("/api/dashboard");
+    const stillThere = after.data.data?.forecast?.nextEvents?.find(
+      (e) => e.id === event.id || (e.scheduledItemId === scheduledId && e.occurrenceDate === event.occurrenceDate)
+    );
+    ok("Kỳ đã bỏ không còn trong dự báo", !stillThere);
+  } else {
+    ok("Tìm được kỳ định kỳ để bỏ", false);
+  }
+}
+
+// 16. Xuất dữ liệu (GDPR)
+{
+  const res = await fetch(`${BASE}/api/family/export`, {
+    headers: cookie ? { Cookie: cookie } : {},
+  });
+  const type = res.headers.get("content-type") ?? "";
+  const disposition = res.headers.get("content-disposition") ?? "";
+  const data = type.includes("json") ? await res.json() : {};
+  ok(
+    "Xuất dữ liệu JSON có tệp đính kèm",
+    res.status === 200 && disposition.includes("attachment") && disposition.includes(".json"),
+    disposition
+  );
+  ok(
+    "Bản xuất có đủ dữ liệu nhà và không lộ PIN",
+    data.format === "thuchi-export" &&
+      Array.isArray(data.transactions) &&
+      data.transactions.length >= 2 &&
+      !JSON.stringify(data).includes("pinHash")
+  );
+}
+
+// 17. Xoá vĩnh viễn dữ liệu nhà (phải gõ đúng tên)
+{
+  const wrong = await api("/api/family", {
+    method: "DELETE",
+    body: JSON.stringify({ confirmName: "sai ten" }),
+  });
+  ok("Xoá nhà với tên sai bị chặn", wrong.status === 400 && !wrong.data.success);
+
+  const right = await api("/api/family", {
+    method: "DELETE",
+    body: JSON.stringify({ confirmName: "Gia đình Smoke Test" }),
+  });
+  ok("Xoá nhà đúng tên thành công", right.data.success, right.data.error ?? "");
+
+  const after = await api("/api/auth/me");
+  ok("Sau khi xoá nhà, phiên đăng nhập bị huỷ", after.data.success && after.data.data === null);
+}
+
+console.log("\n" + (results.every((r) => r.pass) ? "TẤT CẢ ĐỀU ĐẠT" : "CÓ KIỂM THỬ THẤT BẠI"));
+console.log(`FAMILY_ID=${familyId}`);

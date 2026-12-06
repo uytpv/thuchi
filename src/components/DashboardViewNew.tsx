@@ -1,0 +1,546 @@
+"use client";
+
+import React, { useMemo, useState } from "react";
+import {
+  TrendingUp,
+  TrendingDown,
+  AlertTriangle,
+  ShieldCheck,
+  Wallet,
+  CalendarClock,
+  ArrowRightLeft,
+  Bell,
+  Info,
+} from "lucide-react";
+import { formatDDMMYYYY } from "@/lib/dates";
+
+interface ForecastAccount {
+  id: string;
+  name: string;
+  currency: string;
+  color?: string | null;
+  startBalanceMinor: number;
+  endBalanceMinor: number;
+  minBalanceMinor: number;
+  minBalanceDate: string;
+  deficitDate?: string | null;
+  lowDate?: string | null;
+  thresholdMinor: number;
+  reservedMinor: number;
+  headroom7EurMinor: number;
+}
+
+interface ForecastEvent {
+  id: string;
+  label: string;
+  date: string;
+  type: string;
+  amount: number;
+  amountMinor: number;
+  currency: string;
+  certainty: string;
+  source: string;
+  accountId?: string | null;
+  toAccountId?: string | null;
+  toAmountMinor?: number | null;
+  toCurrency?: string | null;
+  occurrenceDate?: string | null;
+  scheduledItemId?: string | null;
+  categoryId?: string | null;
+  totalMinor?: number | null;
+  paidMinor?: number | null;
+  displayDate?: string | null;
+  overdue?: boolean;
+}
+
+interface AlertItem {
+  id: string;
+  kind: string;
+  severity: string;
+  title: string;
+  message: string;
+  dueDate?: string | null;
+  readAt?: string | null;
+}
+
+export interface DashboardData {
+  today: string;
+  family: {
+    name: string;
+    inviteCode: string;
+    eurVndRate: number;
+    warningThreshold: number;
+  };
+  members: { id: string; username: string; name: string; avatar?: string | null; role: string }[];
+  accounts: {
+    id: string;
+    name: string;
+    owner: string;
+    currency: string;
+    currentBalance: number;
+    color?: string | null;
+  }[];
+  totalBalanceEur: number;
+  forecast: {
+    safeToSpend: { eur: number; minor: number };
+    bindingAccountName: string | null;
+    confidence: { level: "LOW" | "MEDIUM" | "HIGH"; score: number; historyMonths: number; estimatedShare: number };
+    accounts: ForecastAccount[];
+    totals: {
+      balanceEur: number;
+      reservedEur: number;
+      income30: number;
+      expense30: number;
+      net30: number;
+      end30: number;
+      end90: number;
+    };
+    daily: { date: string; totalEur: number }[];
+    weekly: { weekStart: string; totalEur: number; incomeEur: number; expenseEur: number; minEur: number }[];
+    nextEvents: ForecastEvent[];
+    dailyBurnEur: number;
+  };
+  alerts: AlertItem[];
+  recentTransactions: {
+    id: string;
+    title: string;
+    type: string;
+    amount: number;
+    currency: string;
+    payer: string;
+    beneficiary: string;
+    expectedDate?: string | null;
+    actualDate?: string | null;
+    status: string;
+  }[];
+}
+
+interface Props {
+  data: DashboardData;
+  selectedOwner: string;
+  onRefresh: () => void;
+  onMarkComplete: (id: string, item?: Record<string, unknown>) => Promise<void>;
+  onSkipOccurrence?: (scheduledItemId: string, occurrenceDate: string) => Promise<void>;
+}
+
+const CONFIDENCE_LABEL: Record<string, { text: string; className: string; hint: string }> = {
+  LOW: {
+    text: "Độ tin cậy thấp",
+    className: "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300",
+    hint: "Chưa đủ lịch sử giao dịch. Hãy import sao kê 3 tháng để dự báo chính xác hơn.",
+  },
+  MEDIUM: {
+    text: "Độ tin cậy trung bình",
+    className: "bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300",
+    hint: "Đã có một phần lịch sử. Import thêm sao kê để tăng độ chính xác.",
+  },
+  HIGH: {
+    text: "Độ tin cậy cao",
+    className: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300",
+    hint: "Dựa trên lịch sử chi tiêu thực tế của gia đình.",
+  },
+};
+
+function money(amount: number, currency = "EUR", compact = false) {
+  if (compact && Math.abs(amount) >= 10000) {
+    return new Intl.NumberFormat("fi-FI", { maximumFractionDigits: 1 }).format(amount / 1000) + "k €";
+  }
+  return new Intl.NumberFormat(currency === "VND" ? "vi-VN" : "fi-FI", {
+    style: "currency",
+    currency,
+    maximumFractionDigits: currency === "VND" ? 0 : 2,
+  }).format(amount);
+}
+
+function minorToMajor(minor: number, currency = "EUR") {
+  return minor / 10 ** (currency === "VND" ? 0 : 2);
+}
+
+const DashboardView: React.FC<Props> = ({ data, selectedOwner, onMarkComplete, onSkipOccurrence }) => {
+  const [showAllEvents, setShowAllEvents] = useState(false);
+  const f = data.forecast;
+  const confidence = CONFIDENCE_LABEL[f.confidence.level] ?? CONFIDENCE_LABEL.LOW;
+
+  const filteredAccounts = useMemo(() => {
+    if (selectedOwner === "ALL") return data.accounts;
+    return data.accounts.filter((a) => a.owner.toLowerCase() === selectedOwner.toLowerCase());
+  }, [data.accounts, selectedOwner]);
+
+  const accountById = useMemo(() => new Map(data.accounts.map((a) => [a.id, a])), [data.accounts]);
+
+  const visibleEvents = showAllEvents ? f.nextEvents : f.nextEvents.slice(0, 5);
+
+  // ---- Biểu đồ đường số dư 90 ngày ----
+  const chart = useMemo(() => {
+    const points = f.daily;
+    if (points.length === 0) return null;
+    const values = points.map((p) => p.totalEur);
+    const min = Math.min(0, ...values);
+    const max = Math.max(...values, 1);
+    const width = 640;
+    const height = 150;
+    const pad = 6;
+    const x = (i: number) => pad + (i / Math.max(points.length - 1, 1)) * (width - pad * 2);
+    const y = (v: number) => height - pad - ((v - min) / (max - min || 1)) * (height - pad * 2);
+    const line = points
+      .map((p, i) => `${i === 0 ? "M" : "L"} ${x(i).toFixed(1)} ${y(p.totalEur).toFixed(1)}`)
+      .join(" ");
+    const area = `${line} L ${x(points.length - 1).toFixed(1)} ${height - pad} L ${x(0).toFixed(1)} ${height - pad} Z`;
+    const zeroY = y(0);
+    const thresholdY = y(data.family.warningThreshold);
+    const lowest = points.reduce((acc, p) => (p.totalEur < acc.totalEur ? p : acc), points[0]);
+    return { line, area, width, height, zeroY, thresholdY, lowest, min, max, x, y };
+  }, [f.daily, data.family.warningThreshold]);
+
+  const negativeAccount = f.accounts.find((a) => a.deficitDate);
+  const lowAccount = f.accounts.find((a) => !a.deficitDate && a.lowDate);
+  const visibleAlerts = data.alerts
+    .filter((a) => !a.readAt && a.kind !== "DEFICIT" && a.kind !== "LOW_BALANCE")
+    .slice(0, 3);
+
+  return (
+    <div className="space-y-5">
+      {/* 1. SỐ AN TOÀN ĐỂ CHI */}
+      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-zinc-900 via-indigo-950 to-zinc-900 text-white p-6 sm:p-8 shadow-xl">
+        <div className="absolute -top-10 -right-10 w-52 h-52 bg-blue-500/20 rounded-full blur-3xl pointer-events-none" />
+        <div className="relative z-10 grid gap-6 lg:grid-cols-[1.2fr_1fr]">
+          <div>
+            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-blue-200/80">
+              <ShieldCheck className="w-4 h-4" />
+              An toàn để chi 7 ngày tới
+            </div>
+            <div className="mt-2 text-5xl sm:text-6xl font-black tracking-tight">
+              {money(f.safeToSpend.eur)}
+            </div>
+            <p className="mt-3 text-sm text-zinc-300 max-w-md">
+              {f.safeToSpend.eur > 0
+                ? `Chi tối đa ${money(f.safeToSpend.eur)} trong 7 ngày tới thì ${
+                    f.bindingAccountName ? `ví ${f.bindingAccountName}` : "mọi ví"
+                  } vẫn trên ngưỡng an toàn, sau khi trừ ~${money(f.dailyBurnEur * 7)} chi tiêu thường ngày.`
+                : "Tuần này không còn dư địa an toàn. Hãy hoãn khoản chi không thiết yếu hoặc tăng thu."}
+            </p>
+
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              <span
+                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold ${confidence.className}`}
+                title={confidence.hint}
+              >
+                <Info className="w-3 h-3" />
+                {confidence.text}
+              </span>
+              <span className="rounded-full bg-white/10 px-2.5 py-1 text-[11px] text-zinc-200">
+                {f.confidence.historyMonths} tháng lịch sử
+              </span>
+              <span className="rounded-full bg-white/10 px-2.5 py-1 text-[11px] text-zinc-200">
+                Ngưỡng an toàn {money(data.family.warningThreshold)}
+              </span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3 self-center">
+            <Stat label="Tổng số dư" value={money(f.totals.balanceEur)} tone="text-white" />
+            <Stat label="Đã để dành" value={money(f.totals.reservedEur)} tone="text-zinc-300" />
+            <Stat label="Dự kiến +30 ngày" value={money(f.totals.end30)} tone={f.totals.end30 < 0 ? "text-red-400" : "text-emerald-300"} />
+            <Stat label="Dự kiến +90 ngày" value={money(f.totals.end90)} tone={f.totals.end90 < 0 ? "text-red-400" : "text-emerald-300"} />
+          </div>
+        </div>
+      </section>
+
+      {/* 2. CẢNH BÁO */}
+      {(negativeAccount || lowAccount || visibleAlerts.length > 0) && (
+        <section className="space-y-2">
+          {negativeAccount && (
+            <div className="flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 dark:border-red-900/60 dark:bg-red-950/40">
+              <AlertTriangle className="w-5 h-5 text-red-600 dark:text-red-400 shrink-0 mt-0.5" />
+              <div>
+                <p className="font-bold text-sm text-red-900 dark:text-red-200">
+                  Ví {negativeAccount.name} sẽ âm tiền
+                </p>
+                <p className="text-xs text-red-700 dark:text-red-300 mt-0.5">
+                  Dự báo âm vào {formatDDMMYYYY(negativeAccount.deficitDate)}, thấp nhất{" "}
+                  {money(negativeAccount.minBalanceMinor / 100, negativeAccount.currency)}.
+                </p>
+              </div>
+            </div>
+          )}
+          {lowAccount && (
+            <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-900/60 dark:bg-amber-950/40">
+              <AlertTriangle className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+              <div>
+                <p className="font-bold text-sm text-amber-900 dark:text-amber-200">
+                  Ví {lowAccount.name} xuống dưới ngưỡng an toàn
+                </p>
+                <p className="text-xs text-amber-700 dark:text-amber-300 mt-0.5">
+                  Vào {formatDDMMYYYY(lowAccount.lowDate)}. Cân nhắc dời khoản chi hoặc nạp thêm.
+                </p>
+              </div>
+            </div>
+          )}
+          {visibleAlerts.map((a) => (
+              <div
+                key={a.id}
+                className="flex items-start gap-3 rounded-2xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900"
+              >
+                <Bell className="w-4 h-4 text-zinc-400 shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-semibold text-sm text-zinc-900 dark:text-zinc-100">{a.title}</p>
+                  <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">{a.message}</p>
+                </div>
+              </div>
+            ))}
+        </section>
+      )}
+
+      {/* 3. BIỂU ĐỒ DÒNG TIỀN */}
+      <section className="rounded-3xl border border-zinc-200 bg-white p-5 sm:p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
+        <div className="flex items-center justify-between mb-4">
+          <div>
+            <h2 className="font-bold text-zinc-900 dark:text-zinc-50">Dòng tiền 90 ngày tới</h2>
+            <p className="text-xs text-zinc-500 dark:text-zinc-400">
+              Tổng số dư dự kiến, đã tính các khoản định kỳ và chi tiêu thường ngày.
+            </p>
+          </div>
+          <div className="hidden sm:flex items-center gap-3 text-[11px] text-zinc-500">
+            <span className="flex items-center gap-1">
+              <span className="w-2 h-2 rounded-full bg-blue-500" /> Số dư
+            </span>
+            <span className="flex items-center gap-1">
+              <span className="w-2 h-2 rounded-full bg-amber-400" /> Ngưỡng an toàn
+            </span>
+          </div>
+        </div>
+
+        {chart ? (
+          <div className="relative">
+            <svg viewBox={`0 0 ${chart.width} ${chart.height}`} className="w-full h-40 sm:h-48" preserveAspectRatio="none">
+              <defs>
+                <linearGradient id="balanceFill" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#3b82f6" stopOpacity="0.35" />
+                  <stop offset="100%" stopColor="#3b82f6" stopOpacity="0.02" />
+                </linearGradient>
+              </defs>
+              <line x1="0" y1={chart.zeroY} x2={chart.width} y2={chart.zeroY} stroke="#f87171" strokeWidth="1" strokeDasharray="4 4" />
+              <line
+                x1="0"
+                y1={chart.thresholdY}
+                x2={chart.width}
+                y2={chart.thresholdY}
+                stroke="#fbbf24"
+                strokeWidth="1"
+                strokeDasharray="2 4"
+              />
+              <path d={chart.area} fill="url(#balanceFill)" />
+              <path d={chart.line} fill="none" stroke="#3b82f6" strokeWidth="2.5" strokeLinejoin="round" />
+            </svg>
+            <div className="flex justify-between text-[11px] text-zinc-400 mt-1">
+              <span>{formatDDMMYYYY(f.daily[0]?.date)}</span>
+              <span>Thấp nhất: {money(chart.lowest.totalEur)}</span>
+              <span>{formatDDMMYYYY(f.daily[f.daily.length - 1]?.date)}</span>
+            </div>
+          </div>
+        ) : (
+          <p className="text-sm text-zinc-500">Chưa có dữ liệu để vẽ dự báo.</p>
+        )}
+
+        <div className="mt-4 grid grid-cols-3 gap-3 border-t border-zinc-100 pt-4 dark:border-zinc-800">
+          <MiniStat label="Thu 30 ngày" value={money(f.totals.income30)} tone="text-emerald-600 dark:text-emerald-400" />
+          <MiniStat label="Chi 30 ngày" value={money(f.totals.expense30)} tone="text-red-600 dark:text-red-400" />
+          <MiniStat
+            label="Ròng 30 ngày"
+            value={money(f.totals.net30)}
+            tone={f.totals.net30 >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400"}
+          />
+        </div>
+      </section>
+
+      <div className="grid gap-5 lg:grid-cols-2">
+        {/* 4. SỨC KHỎE TỪNG VÍ */}
+        <section className="rounded-3xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
+          <h2 className="font-bold text-zinc-900 dark:text-zinc-50 mb-3 flex items-center gap-2">
+            <Wallet className="w-4 h-4 text-zinc-400" /> Từng ví
+          </h2>
+          <div className="space-y-2">
+            {filteredAccounts.length === 0 && (
+              <p className="text-xs text-zinc-500">Chưa có ví nào. Thêm ví trong tab Tài khoản.</p>
+            )}
+            {filteredAccounts.map((account) => {
+              const fc = f.accounts.find((a) => a.id === account.id);
+              const isBad = Boolean(fc?.deficitDate);
+              const isWarn = Boolean(fc && !fc.deficitDate && fc.lowDate);
+              return (
+                <div
+                  key={account.id}
+                  className={`rounded-2xl border p-3.5 ${
+                    isBad
+                      ? "border-red-200 bg-red-50/60 dark:border-red-900/50 dark:bg-red-950/20"
+                      : isWarn
+                      ? "border-amber-200 bg-amber-50/60 dark:border-amber-900/50 dark:bg-amber-950/20"
+                      : "border-zinc-200 dark:border-zinc-800"
+                  }`}
+                >
+                  <div className="flex items-baseline justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="font-semibold text-sm text-zinc-900 dark:text-zinc-100 truncate">{account.name}</p>
+                      <p className="text-[11px] text-zinc-500">
+                        {account.owner ? `Chủ ví: ${account.owner}` : "Ví chung"} • {account.currency}
+                      </p>
+                    </div>
+                    <p className="font-bold text-sm tabular-nums">{money(account.currentBalance, account.currency)}</p>
+                  </div>
+                  {fc && (
+                    <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-zinc-500">
+                      <span>
+                        Thấp nhất dự kiến:{" "}
+                        <span className={fc.minBalanceMinor < 0 ? "text-red-600 font-semibold" : "font-medium"}>
+                          {money(fc.minBalanceMinor / 100, account.currency)}
+                        </span>{" "}
+                        ({formatDDMMYYYY(fc.minBalanceDate)})
+                      </span>
+                      {fc.reservedMinor > 0 && <span>Để dành: {money(fc.reservedMinor / 100, account.currency)}</span>}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* 5. KHOẢN SẮP TỚI */}
+        <section className="rounded-3xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="font-bold text-zinc-900 dark:text-zinc-50 flex items-center gap-2">
+              <CalendarClock className="w-4 h-4 text-zinc-400" /> Sắp tới
+            </h2>
+            {f.nextEvents.length > 5 && (
+              <button
+                onClick={() => setShowAllEvents((v) => !v)}
+                className="text-[11px] font-semibold text-blue-600 hover:underline"
+              >
+                {showAllEvents ? "Thu gọn" : `Xem tất cả (${f.nextEvents.length})`}
+              </button>
+            )}
+          </div>
+          <div className="divide-y divide-zinc-100 dark:divide-zinc-800">
+            {visibleEvents.length === 0 && <p className="text-xs text-zinc-500 py-2">Không có khoản nào sắp tới.</p>}
+            {visibleEvents.map((event) => {
+              const isIncome = event.type.includes("INCOME");
+              const isTransfer = event.type === "TRANSFER";
+              return (
+                <div key={event.id} className="py-2.5 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate flex items-center gap-1.5">
+                      {isTransfer && <ArrowRightLeft className="w-3.5 h-3.5 text-zinc-400" />}
+                      {event.label}
+                      {event.certainty === "estimated" && (
+                        <span className="rounded bg-amber-100 px-1 py-0.5 text-[9px] font-semibold text-amber-700 dark:bg-amber-950/60 dark:text-amber-300">
+                          ước tính
+                        </span>
+                      )}
+                    </p>
+                    <p className="text-[11px] text-zinc-500">
+                      {formatDDMMYYYY(event.date)}
+                      {event.overdue && event.displayDate
+                        ? ` • quá hạn từ ${formatDDMMYYYY(event.displayDate)}`
+                        : ""}
+                      {accountById.get(event.accountId ?? "")?.name
+                        ? ` • ${accountById.get(event.accountId ?? "")?.name}`
+                        : ""}
+                      {event.paidMinor != null && event.totalMinor != null && event.paidMinor > 0
+                        ? ` • đã trả ${money(
+                            minorToMajor(event.paidMinor, event.currency),
+                            event.currency
+                          )}/${money(minorToMajor(event.totalMinor, event.currency), event.currency)}`
+                        : ""}
+                    </p>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <p
+                      className={`text-sm font-bold tabular-nums ${
+                        isTransfer
+                          ? "text-zinc-500"
+                          : isIncome
+                          ? "text-emerald-600 dark:text-emerald-400"
+                          : "text-red-600 dark:text-red-400"
+                      }`}
+                    >
+                      {isIncome ? "+" : isTransfer ? "" : "−"}
+                      {money(event.amount, event.currency)}
+                    </p>
+                    <div className="flex items-center justify-end gap-2.5">
+                      <button
+                        onClick={() =>
+                          onMarkComplete(event.id, {
+                            ...event,
+                            title: event.label,
+                          } as unknown as Record<string, unknown>)
+                        }
+                        className="text-[10px] text-zinc-400 hover:text-blue-600"
+                      >
+                        Đánh dấu đã xong
+                      </button>
+                      {onSkipOccurrence && event.scheduledItemId && event.occurrenceDate && (
+                        <button
+                          onClick={() => onSkipOccurrence(event.scheduledItemId!, event.occurrenceDate!)}
+                          className="text-[10px] text-zinc-400 hover:text-amber-600"
+                          title="Không tính kỳ này vào dự báo (ví dụ tháng này không đóng)"
+                        >
+                          Bỏ kỳ
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      </div>
+
+      {/* 6. GIAO DỊCH GẦN ĐÂY */}
+      <section className="rounded-3xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
+        <h2 className="font-bold text-zinc-900 dark:text-zinc-50 mb-3">Giao dịch gần đây</h2>
+        <div className="divide-y divide-zinc-100 dark:divide-zinc-800">
+          {data.recentTransactions.map((tx) => (
+            <div key={tx.id} className="py-2.5 flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-sm font-medium truncate">{tx.title}</p>
+                <p className="text-[11px] text-zinc-500">
+                  {formatDDMMYYYY(tx.actualDate || tx.expectedDate)} • {tx.payer || "—"}
+                  {tx.beneficiary ? ` → ${tx.beneficiary}` : ""}
+                </p>
+              </div>
+              <div className="text-right shrink-0">
+                <p
+                  className={`text-sm font-bold tabular-nums ${
+                    tx.type === "INCOME" ? "text-emerald-600" : tx.type === "TRANSFER" ? "text-zinc-500" : "text-red-600"
+                  }`}
+                >
+                  {tx.type === "INCOME" ? "+" : tx.type === "TRANSFER" ? "" : "−"}
+                  {money(tx.amount, tx.currency)}
+                </p>
+                <p className="text-[10px] text-zinc-400">{tx.status === "COMPLETED" ? "Đã xong" : "Dự kiến"}</p>
+              </div>
+            </div>
+          ))}
+          {data.recentTransactions.length === 0 && <p className="text-xs text-zinc-500 py-2">Chưa có giao dịch.</p>}
+        </div>
+      </section>
+    </div>
+  );
+};
+
+const Stat: React.FC<{ label: string; value: string; tone: string }> = ({ label, value, tone }) => (
+  <div className="rounded-2xl bg-white/5 border border-white/10 p-3">
+    <p className="text-[10px] uppercase tracking-wide text-zinc-400">{label}</p>
+    <p className={`mt-1 text-lg font-bold tabular-nums ${tone}`}>{value}</p>
+  </div>
+);
+
+const MiniStat: React.FC<{ label: string; value: string; tone: string }> = ({ label, value, tone }) => (
+  <div>
+    <p className="text-[10px] uppercase tracking-wide text-zinc-400">{label}</p>
+    <p className={`text-sm font-bold tabular-nums ${tone}`}>{value}</p>
+  </div>
+);
+
+export default DashboardView;

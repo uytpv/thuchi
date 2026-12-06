@@ -12,6 +12,7 @@ import {
   Check,
 } from "lucide-react";
 import { FamilyMember } from "./LoginModal";
+import { formatMoney, isAmountExpression, parseAmountToMinor } from "@/lib/money";
 
 interface Account {
   id: string;
@@ -241,14 +242,27 @@ export const RecurringView: React.FC<RecurringViewProps> = ({
                 Số tiền mỗi kỳ (€)
               </label>
               <input
-                type="number"
-                step="0.01"
+                type="text"
+                inputMode="decimal"
                 required
                 value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-                placeholder="0.00"
+                onChange={(e) => setAmount(e.target.value.replace(/[^\d.,+\-*/()×÷\s]/g, ""))}
+                placeholder="1014 hoặc 1000+14"
                 className="w-full px-3 py-2 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-sm font-bold outline-none focus:ring-2 focus:ring-blue-500"
               />
+              {isAmountExpression(amount) &&
+                (() => {
+                  const minor = parseAmountToMinor(amount, "EUR");
+                  return minor !== null ? (
+                    <p className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 mt-1">
+                      = {formatMoney(minor, "EUR")}
+                    </p>
+                  ) : (
+                    <p className="text-[11px] font-semibold text-red-500 mt-1">
+                      Phép tính chưa hợp lệ
+                    </p>
+                  );
+                })()}
             </div>
 
             <div>

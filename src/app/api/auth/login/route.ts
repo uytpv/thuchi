@@ -1,39 +1,54 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { createSessionToken, hashPin, setSessionCookie, verifyPin } from "@/lib/auth";
+import { clearLoginFailures, loginRateLimit, recordLoginFailure } from "@/lib/api";
 
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { username, pin } = body;
+    const inviteCode = String(body.inviteCode ?? "").trim().toUpperCase();
+    const username = String(body.username ?? "").trim().toLowerCase();
+    const pin = String(body.pin ?? "").trim();
 
-    if (!username) {
+    if (!inviteCode || !username || !pin) {
       return NextResponse.json(
-        { success: false, error: "Vui lòng chọn tài khoản đăng nhập" },
+        { success: false, error: "Cần nhập mã nhà, tên đăng nhập và PIN" },
         { status: 400 }
       );
     }
 
-    const member = await prisma.user.findUnique({
-      where: { username: username.toLowerCase().trim() },
-    });
-
-    if (!member) {
+    const rateKey = `${inviteCode}:${username}`;
+    const limit = loginRateLimit(rateKey);
+    if (!limit.allowed) {
       return NextResponse.json(
-        { success: false, error: "Tài khoản không tồn tại" },
-        { status: 404 }
+        { success: false, error: `Sai quá nhiều lần. Thử lại sau ${limit.retryAfterSec} giây.` },
+        { status: 429 }
       );
     }
 
-    // Kiểm tra mã PIN nếu tài khoản có cài đặt PIN
-    if (member.pin && member.pin.trim() !== "") {
-      if (!pin || pin.trim() !== member.pin.trim()) {
-        return NextResponse.json(
-          { success: false, error: "Mã PIN không chính xác" },
-          { status: 401 }
-        );
-      }
+    const family = await prisma.family.findUnique({ where: { inviteCode } });
+    if (!family) {
+      recordLoginFailure(rateKey);
+      return NextResponse.json({ success: false, error: "Mã nhà không đúng" }, { status: 404 });
     }
 
+    const member = await prisma.user.findFirst({
+      where: { familyId: family.id, username, archivedAt: null },
+    });
+
+    if (!member || !verifyPin(pin, member.pinHash)) {
+      recordLoginFailure(rateKey);
+      return NextResponse.json({ success: false, error: "Tên đăng nhập hoặc PIN không đúng" }, { status: 401 });
+    }
+
+    clearLoginFailures(rateKey);
+
+    // Nâng cấp PIN lưu thô (dữ liệu cũ) sang hash
+    if (!member.pinHash.startsWith("scrypt$")) {
+      await prisma.user.update({ where: { id: member.id }, data: { pinHash: hashPin(pin) } });
+    }
+
+    const token = createSessionToken(member.id, family.id);
     const response = NextResponse.json({
       success: true,
       data: {
@@ -43,29 +58,19 @@ export async function POST(req: NextRequest) {
         role: member.role,
         avatar: member.avatar,
         color: member.color,
+        family: {
+          id: family.id,
+          name: family.name,
+          inviteCode: family.inviteCode,
+          currency: family.currency,
+          eurVndRate: family.eurVndRate,
+        },
       },
     });
-
-    // Lưu session vào HTTP-only cookie trong 30 ngày (thuận tiện trên điện thoại không cần đăng nhập lại mỗi lần mở)
-    response.cookies.set("thuchi_user", member.username, {
-      path: "/",
-      maxAge: 60 * 60 * 24 * 30, // 30 ngày
-      sameSite: "lax",
-    });
-
+    setSessionCookie(response, token);
     return response;
   } catch (error) {
     console.error("Login error:", error);
-    return NextResponse.json(
-      { success: false, error: "Lỗi đăng nhập" },
-      { status: 500 }
-    );
+    return NextResponse.json({ success: false, error: "Lỗi đăng nhập" }, { status: 500 });
   }
-}
-
-// Đăng xuất
-export async function DELETE() {
-  const response = NextResponse.json({ success: true, message: "Đã đăng xuất" });
-  response.cookies.delete("thuchi_user");
-  return response;
 }

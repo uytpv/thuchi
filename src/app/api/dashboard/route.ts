@@ -1,279 +1,161 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { getAuth, serverError, unauthorized } from "@/lib/api";
+import { loadForecast } from "@/lib/forecast-service";
+import { getBalances } from "@/lib/balances";
+import { accountToDTO, txInclude, transactionToDTO } from "@/lib/dto";
+import { toEurMinor } from "@/lib/money";
+import { generateAlertsForFamily, loadAlerts } from "@/lib/alerts";
+import { addDaysISO } from "@/lib/dates";
 
 export async function GET() {
+  const auth = await getAuth();
+  if (!auth) return unauthorized();
+
   try {
-    const setting = (await prisma.setting.findFirst()) || {
-      eurVndRate: 27000,
-      warningThreshold: 200,
-    };
+    const { family } = auth;
+    const [{ today, forecast, dailyBurnEurMinor }, balances, members] = await Promise.all([
+      loadForecast(family),
+      getBalances(family.id, family.eurVndRate),
+      prisma.user.findMany({
+        where: { familyId: family.id, archivedAt: null },
+        select: { id: true, username: true, name: true, role: true, avatar: true, color: true },
+        orderBy: { createdAt: "asc" },
+      }),
+    ]);
 
-    // 1. Lấy danh sách thành viên gia đình
-    const members = await prisma.user.findMany({
-      where: { active: true },
-      select: {
-        id: true,
-        username: true,
-        name: true,
-        role: true,
-        avatar: true,
-        color: true,
-      },
-      orderBy: { createdAt: "asc" },
-    });
-
-    // 2. Lấy danh sách tài khoản
     const accounts = await prisma.account.findMany({
-      orderBy: { createdAt: "asc" },
+      where: { familyId: family.id, archivedAt: null },
+      include: { owner: { select: { username: true } } },
+      orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
     });
 
-    // 3. Tính tổng số dư và phân rã theo từng thành viên
-    let totalBalanceEur = 0;
+    const accountDTOs = accounts.map((acc) => accountToDTO(acc, balances.get(acc.id)?.balanceMinor));
+
     const balanceByOwner: Record<string, number> = {};
-
-    members.forEach((m) => {
-      balanceByOwner[m.username.toLowerCase()] = 0;
-    });
-    balanceByOwner["chung"] = 0;
-
-    accounts.forEach((acc) => {
-      let balanceInEur = acc.currentBalance;
-      if (acc.currency === "VND") {
-        balanceInEur = acc.currentBalance / (setting.eurVndRate || 27000);
-      }
-      totalBalanceEur += balanceInEur;
-
-      const ownerKey = acc.owner.toLowerCase();
-      if (balanceByOwner[ownerKey] !== undefined) {
-        balanceByOwner[ownerKey] += balanceInEur;
-      } else {
-        balanceByOwner[ownerKey] = balanceInEur;
-      }
-    });
-
-    // 4. Lấy các giao dịch tương lai (Dự kiến - PLANNED)
-    const now = new Date();
-    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
-    const maxForecastDate = new Date(todayStart);
-    maxForecastDate.setDate(todayStart.getDate() + 30);
-    maxForecastDate.setHours(23, 59, 59, 999);
-
-    const plannedTransactions = await prisma.transaction.findMany({
-      where: {
-        status: "PLANNED",
-        expectedDate: { gte: todayStart },
-      },
-      include: {
-        account: true,
-        category: true,
-        createdBy: {
-          select: { id: true, name: true, username: true, avatar: true },
-        },
-      },
-      orderBy: { expectedDate: "asc" },
-    });
-
-    // 4b. Dự phóng các khoản thu/chi định kỳ (RecurringRule) trong 30 ngày tới
-    const activeRules = await prisma.recurringRule.findMany({
-      where: { active: true },
-      include: {
-        account: true,
-        category: true,
-      },
-    });
-
-    const windowStart = new Date(todayStart);
-    windowStart.setDate(windowStart.getDate() - 35);
-    const existingRuleTxs = await prisma.transaction.findMany({
-      where: {
-        recurringRuleId: { not: null },
-        OR: [
-          { expectedDate: { gte: windowStart, lte: maxForecastDate } },
-          { actualDate: { gte: windowStart, lte: maxForecastDate } },
-        ],
-      },
-      select: {
-        recurringRuleId: true,
-        expectedDate: true,
-        actualDate: true,
-      },
-    });
-
-    const toDateKey = (d: Date) =>
-      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-
-    const recordedRuleDateKeys = new Set<string>();
-    existingRuleTxs.forEach((tx) => {
-      if (!tx.recurringRuleId) return;
-      if (tx.expectedDate) recordedRuleDateKeys.add(`${tx.recurringRuleId}_${toDateKey(tx.expectedDate)}`);
-      if (tx.actualDate) recordedRuleDateKeys.add(`${tx.recurringRuleId}_${toDateKey(tx.actualDate)}`);
-    });
-
-    const virtualRecurringItems: any[] = [];
-    const rate = setting.eurVndRate || 27000;
-
-    for (const rule of activeRules) {
-      const candidateDates: Date[] = [];
-
-      if (rule.frequency === "WEEKLY") {
-        // Lặp lại mỗi Thứ Hai trong khoảng [todayStart, maxForecastDate]
-        const cursor = new Date(todayStart);
-        cursor.setHours(12, 0, 0, 0);
-        while (cursor <= maxForecastDate) {
-          if (cursor.getDay() === 1) {
-            candidateDates.push(new Date(cursor));
-          }
-          cursor.setDate(cursor.getDate() + 1);
-        }
-      } else {
-        // MONTHLY hoặc TWICE_MONTHLY
-        const daysOfMonth: number[] = [];
-        if (rule.dueDay) daysOfMonth.push(rule.dueDay);
-        if (rule.frequency === "TWICE_MONTHLY" && rule.secondDueDay && rule.secondDueDay !== rule.dueDay) {
-          daysOfMonth.push(rule.secondDueDay);
-        }
-        if (daysOfMonth.length === 0) daysOfMonth.push(1);
-
-        for (let mOffset = 0; mOffset <= 2; mOffset++) {
-          const refMonth = new Date(todayStart.getFullYear(), todayStart.getMonth() + mOffset, 1);
-          const year = refMonth.getFullYear();
-          const month = refMonth.getMonth();
-          const lastDayOfMonth = new Date(year, month + 1, 0).getDate();
-
-          for (const rawDay of daysOfMonth) {
-            const clampedDay = Math.min(Math.max(rawDay, 1), lastDayOfMonth);
-            const d = new Date(year, month, clampedDay, 12, 0, 0, 0);
-            if (d >= todayStart && d <= maxForecastDate) {
-              candidateDates.push(d);
-            }
-          }
-        }
-      }
-
-      for (const d of candidateDates) {
-        if (rule.startDate) {
-          const s = new Date(rule.startDate);
-          s.setHours(0, 0, 0, 0);
-          if (d < s) continue;
-        }
-        if (rule.endDate) {
-          const e = new Date(rule.endDate);
-          e.setHours(23, 59, 59, 999);
-          if (d > e) continue;
-        }
-
-        const dateKey = toDateKey(d);
-        if (recordedRuleDateKeys.has(`${rule.id}_${dateKey}`)) continue;
-
-        const amountInEur = rule.currency === "VND" ? rule.amount / rate : rule.amount;
-        virtualRecurringItems.push({
-          id: `rec_${rule.id}_${dateKey}`,
-          title: rule.title,
-          type: rule.type,
-          amount: rule.amount,
-          currency: rule.currency,
-          amountInEur,
-          payer: rule.payer,
-          beneficiary: rule.beneficiary,
-          expectedDate: d.toISOString(),
-          status: "PLANNED",
-          notes: rule.notes || "Định kỳ tự động",
-          account: rule.account,
-          accountId: rule.accountId,
-          category: rule.category,
-          categoryId: rule.categoryId,
-          recurringRuleId: rule.id,
-        });
-      }
+    for (const member of members) balanceByOwner[member.username] = 0;
+    for (const account of accountDTOs) {
+      const eur = toEurMinor(account.currentBalanceMinor, account.currency, family.eurVndRate);
+      const key = account.owner || "chung";
+      balanceByOwner[key] = (balanceByOwner[key] ?? 0) + eur / 100;
     }
 
-    const allUpcomingItems = [...plannedTransactions, ...virtualRecurringItems].sort((a, b) => {
-      const da = a.expectedDate ? new Date(a.expectedDate).getTime() : 0;
-      const db = b.expectedDate ? new Date(b.expectedDate).getTime() : 0;
-      return da - db;
-    });
-
-    // Hàm tính toán dự báo cho một khung thời gian (days)
-    const calculateForecast = (days: number) => {
-      const targetDate = new Date(todayStart);
-      targetDate.setDate(todayStart.getDate() + days);
-      targetDate.setHours(23, 59, 59, 999);
-
-      const itemsInPeriod = allUpcomingItems.filter(
-        (t) => t.expectedDate && new Date(t.expectedDate) <= targetDate
-      );
-
-      let income = 0;
-      let expense = 0;
-
-      itemsInPeriod.forEach((t) => {
-        if (t.type === "INCOME") {
-          income += t.amountInEur;
-        } else if (t.type === "EXPENSE") {
-          expense += t.amountInEur;
-        }
-      });
-
-      const netChange = income - expense;
-      const projectedBalance = totalBalanceEur + netChange;
-
-      let status = "SAFE";
-      if (projectedBalance < 0) {
-        status = "DEFICIT";
-      } else if (projectedBalance <= setting.warningThreshold) {
-        status = "WARNING";
-      }
-
-      return {
-        days,
-        income,
-        expense,
-        netChange,
-        projectedBalance,
-        status,
-        upcomingCount: itemsInPeriod.length,
-        items: itemsInPeriod,
-      };
-    };
-
-    const forecast7Days = calculateForecast(7);
-    const forecast15Days = calculateForecast(15);
-    const forecast30Days = calculateForecast(30);
-
-    // 5. Lấy 10 giao dịch gần đây nhất
-    const recentTransactions = await prisma.transaction.findMany({
-      take: 10,
-      include: {
-        account: true,
-        category: true,
-        createdBy: {
-          select: { id: true, name: true, username: true, avatar: true },
-        },
+    const recentCutoff = addDaysISO(today, 31);
+    const recent = await prisma.transaction.findMany({
+      where: {
+        familyId: family.id,
+        archivedAt: null,
+        OR: [{ actualDate: { not: null } }, { expectedDate: { lte: recentCutoff } }],
       },
-      orderBy: [{ createdAt: "desc" }],
+      include: txInclude,
+      orderBy: [{ actualDate: { sort: "desc", nulls: "last" } }, { expectedDate: "asc" }],
+      take: 8,
     });
+
+    // Sinh cảnh báo "lười" mỗi lần mở dashboard (nhẹ, có chống trùng 20 giờ)
+    await generateAlertsForFamily(family).catch((err) => console.error("Alert generation failed:", err));
+    const alerts = await loadAlerts(family.id, 8);
+
+    const balanceByAccount = new Map(Array.from(balances.values()).map((b) => [b.account.id, b.balanceMinor]));
 
     return NextResponse.json({
       success: true,
       data: {
-        setting,
-        members,
-        accounts,
-        totalBalanceEur,
-        balanceByOwner,
-        forecast: {
-          days7: forecast7Days,
-          days15: forecast15Days,
-          days30: forecast30Days,
+        today,
+        family: {
+          id: family.id,
+          name: family.name,
+          inviteCode: family.inviteCode,
+          currency: family.currency,
+          eurVndRate: family.eurVndRate,
+          warningThreshold: family.warningThresholdMinor / 100,
+          timezone: family.timezone,
         },
-        recentTransactions,
+        members,
+        accounts: accountDTOs,
+        totalBalanceEur: forecast.totals.balanceEurMinor / 100,
+        balanceByOwner,
+        notificationEmail: null,
+        setting: {
+          eurVndRate: family.eurVndRate,
+          warningThreshold: family.warningThresholdMinor / 100,
+        },
+        forecast: {
+          today,
+          safeToSpend: {
+            eur: forecast.safeToSpend7EurMinor / 100,
+            minor: forecast.safeToSpend7EurMinor,
+          },
+          bindingAccountId: forecast.bindingAccountId,
+          bindingAccountName:
+            forecast.accounts.find((a) => a.id === forecast.bindingAccountId)?.name ?? null,
+          confidence: forecast.confidence,
+          accounts: forecast.accounts.map((a) => ({
+            id: a.id,
+            name: a.name,
+            currency: a.currency,
+            color: a.color,
+            startBalance: a.startBalanceMinor / 10 ** (a.currency === "VND" ? 0 : 2),
+            startBalanceMinor: a.startBalanceMinor,
+            endBalanceMinor: a.endBalanceMinor,
+            minBalanceMinor: a.minBalanceMinor,
+            minBalanceDate: a.minBalanceDate,
+            deficitDate: a.deficitDate,
+            lowDate: a.lowDate,
+            thresholdMinor: a.thresholdMinor,
+            reservedMinor: a.reservedMinor,
+            headroom7EurMinor: a.headroom7EurMinor,
+          })),
+          totals: {
+            balanceEur: forecast.totals.balanceEurMinor / 100,
+            reservedEur: forecast.totals.reservedEurMinor / 100,
+            income30: forecast.totals.income30EurMinor / 100,
+            expense30: forecast.totals.expense30EurMinor / 100,
+            net30: forecast.totals.net30EurMinor / 100,
+            end30: forecast.totals.end30EurMinor / 100,
+            end90: forecast.totals.end90EurMinor / 100,
+          },
+          daily: forecast.daily.map((p) => ({
+            date: p.date,
+            totalEur: p.totalEurMinor / 100,
+            balances: p.balances,
+          })),
+          weekly: forecast.weekly.map((w) => ({
+            weekStart: w.weekStart,
+            totalEur: w.totalEurMinor / 100,
+            incomeEur: w.incomeEurMinor / 100,
+            expenseEur: w.expenseEurMinor / 100,
+            minEur: w.minEurMinor / 100,
+          })),
+          nextEvents: forecast.nextEvents.slice(0, 8).map((e) => ({
+            id: e.id,
+            label: e.label,
+            date: e.date,
+            type: e.type,
+            amountMinor: e.amountMinor,
+            currency: accounts.find((a) => a.id === e.accountId)?.currency ?? "EUR",
+            amount: e.amountMinor / 10 ** ((accounts.find((a) => a.id === e.accountId)?.currency ?? "EUR") === "VND" ? 0 : 2),
+            accountId: e.accountId,
+            toAccountId: e.toAccountId ?? null,
+            toAmountMinor: e.toAmountMinor ?? null,
+            toCurrency: accounts.find((a) => a.id === e.toAccountId)?.currency ?? null,
+            certainty: e.certainty,
+            source: e.source,
+            occurrenceDate: e.occurrenceDate ?? null,
+            scheduledItemId: e.scheduledItemId ?? null,
+            categoryId: e.categoryId ?? null,
+            totalMinor: e.totalMinor ?? null,
+            paidMinor: e.paidMinor ?? null,
+            displayDate: e.displayDate ?? null,
+            overdue: e.overdue ?? false,
+          })),
+          dailyBurnEur: dailyBurnEurMinor / 100,
+        },
+        recentTransactions: recent.map((tx) => transactionToDTO(tx, balanceByAccount)),
+        alerts,
       },
     });
   } catch (error) {
-    console.error("Dashboard error:", error);
-    return NextResponse.json(
-      { success: false, error: "Lỗi tải dữ liệu Dashboard" },
-      { status: 500 }
-    );
+    return serverError("Lỗi tải dữ liệu Dashboard", error);
   }
 }

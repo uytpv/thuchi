@@ -1,144 +1,301 @@
-// Prisma Schema for Personal & Family Finance (Thu Chi Gia Đình & Quán)
+// Prisma schema — Thu Chi Gia Đình (multi-tenant, Postgres)
+//
+// Nguyên tắc:
+// - Mọi dữ liệu nghiệp vụ đều thuộc một Family (tenant).
+// - Tiền lưu bằng số nguyên "minor unit" (EUR: cent, VND: đồng) để tránh sai số float.
+// - Ngày đến hạn / ngày thực hiện lưu dạng chuỗi "YYYY-MM-DD" theo giờ địa phương
+//   của gia đình, tránh lỗi lệch ngày do UTC.
+// - Số dư ví KHÔNG lưu sẵn; luôn suy ra từ initialBalanceMinor + giao dịch COMPLETED.
 
 generator client {
   provider = "prisma-client-js"
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
-model User {
-  id        String   @id @default(cuid())
-  username  String   @unique // uy, hue, noah, con_lon...
-  name      String   // Anh Uy, Chị Huệ, Quán Noah, Con...
-  role      String   @default("PARENT") // PARENT (Bố Mẹ), CHILD (Con cái), BUSINESS (Quán), OTHER
-  pin       String   @default("1234") // Mã PIN đăng nhập nhanh trên điện thoại
-  avatar    String?  @default("👨") // Emoji đại diện (👨, 👩, 👦, 👧, 🏪)
-  color     String?  @default("blue")
-  active    Boolean  @default(true)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+model Family {
+  id           String   @id @default(cuid())
+  name         String
+  inviteCode   String   @unique
+  timezone     String   @default("Europe/Helsinki")
+  currency     String   @default("EUR")
+  eurVndRate   Int      @default(27000) // 1 EUR = ? VND
+  warningThresholdMinor Int @default(20000) // ngưỡng an toàn mặc định cho mọi ví (200,00 €)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
-  createdTransactions Transaction[] @relation("CreatedBy")
+  users           User[]
+  accounts        Account[]
+  categories      Category[]
+  scheduledItems  ScheduledItem[]
+  transactions    Transaction[]
+  alerts          Alert[]
+  importBatches   ImportBatch[]
+  occurrenceEdits OccurrenceOverride[]
+  transactionAudits TransactionAudit[]
+}
+
+model User {
+  id        String    @id @default(cuid())
+  familyId  String
+  family    Family    @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  username  String
+  name      String
+  role      String    @default("ADULT") // OWNER, ADULT, CHILD, BUSINESS
+  pinHash   String
+  avatar    String?   @default("👨")
+  color     String?   @default("blue")
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  archivedAt DateTime?
+
+  accounts          Account[]
+  paidTransactions  Transaction[]    @relation("Payer")
+  receivedTransactions Transaction[] @relation("Beneficiary")
+  paidScheduled     ScheduledItem[]  @relation("ScheduledPayer")
+  receivedScheduled ScheduledItem[]  @relation("ScheduledBeneficiary")
+  importBatches     ImportBatch[]
+  transactionAudits TransactionAudit[]
+
+  @@unique([familyId, username])
+  @@index([familyId])
 }
 
 model Account {
-  id              String   @id @default(cuid())
-  name            String   // S-panki - Uy, S-panki - Huệ, Holvi - Noah, ACB...
-  owner           String   // uy, hue, noah, chung, hoặc username của thành viên
-  currency        String   @default("EUR") // EUR, VND
-  initialBalance  Float    @default(0)
-  currentBalance  Float    @default(0)
-  icon            String?  // bank, card, wallet, cash
-  accountNumber   String?  // Số tài khoản
-  color           String?  @default("blue")
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  id                  String    @id @default(cuid())
+  familyId            String
+  family              Family    @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  name                String
+  ownerId             String?
+  owner               User?     @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+  currency            String    @default("EUR")
+  initialBalanceMinor Int       @default(0)
+  reservedAmountMinor Int       @default(0) // tiền đã để dành, không tính vào "an toàn để chi"
+  warningThresholdMinor Int? // ngưỡng an toàn riêng của ví (null = dùng mặc định family)
+  icon                String?
+  accountNumber       String?
+  color               String?   @default("blue")
+  sortOrder           Int       @default(0)
+  archivedAt          DateTime?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
 
-  fromTransactions Transaction[] @relation("FromAccount")
-  toTransactions   Transaction[] @relation("ToAccount")
-  recurringRules   RecurringRule[]
+  transactionsIn  Transaction[]   @relation("FromAccount")
+  transactionsOut Transaction[]   @relation("ToAccount")
+  scheduledIn     ScheduledItem[] @relation("ScheduledFromAccount")
+  scheduledOut    ScheduledItem[] @relation("ScheduledToAccount")
+  importBatches   ImportBatch[]
+
+  @@index([familyId])
 }
 
 model Category {
-  id          String   @id @default(cuid())
-  name        String   // Tiền nhà, Tiền điện, Wolt, Lương, Trả góp, Thực phẩm...
-  type        String   // INCOME, EXPENSE
-  icon        String?  // home, zap, briefcase, shopping-bag, car...
-  color       String?  @default("gray")
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id        String    @id @default(cuid())
+  familyId  String
+  family    Family    @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  name      String
+  type      String // INCOME, EXPENSE
+  icon      String?
+  color     String?   @default("gray")
+  sortOrder Int       @default(0)
+  archivedAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
 
   transactions   Transaction[]
-  recurringRules RecurringRule[]
+  scheduledItems ScheduledItem[]
+
+  @@unique([familyId, name, type])
+  @@index([familyId])
 }
 
-model RecurringRule {
-  id              String    @id @default(cuid())
-  title           String    // Tiền mặt bằng, Tiền điện nhà Hel, Bảo hiểm xe IF...
-  type            String    // INCOME, EXPENSE
-  amount          Float
-  currency        String    @default("EUR")
-  
-  // Phân bổ
-  payer           String    // username của thành viên (uy, hue, noah, chung...)
-  beneficiary     String    // username của thành viên hoặc chung
-  
+model ScheduledItem {
+  id        String @id @default(cuid())
+  familyId  String
+  family    Family @relation(fields: [familyId], references: [id], onDelete: Cascade)
+
+  title     String
+  type      String // INCOME, EXPENSE, TRANSFER
+  amountMinor Int
+  amountMode  String @default("FIXED") // FIXED, ESTIMATED, LEARNED
+  currency    String @default("EUR")
+  fxToEur     Float  @default(1) // giá trị 1 minor unit quy ra EUR minor unit tại thời điểm tạo
+  // Chuyển tiền khác tiền tệ: số tiền nhận được ở ví đích (đơn vị của ví đích)
+  toAmountMinor Int?
+
+  accountId   String?
+  account     Account? @relation("ScheduledFromAccount", fields: [accountId], references: [id], onDelete: SetNull)
+  toAccountId String?
+  toAccount   Account? @relation("ScheduledToAccount", fields: [toAccountId], references: [id], onDelete: SetNull)
+
+  payerId       String?
+  payer         User? @relation("ScheduledPayer", fields: [payerId], references: [id], onDelete: SetNull)
+  beneficiaryId String?
+  beneficiary   User? @relation("ScheduledBeneficiary", fields: [beneficiaryId], references: [id], onDelete: SetNull)
+
   // Chu kỳ
-  frequency       String    @default("MONTHLY") // MONTHLY, TWICE_MONTHLY, WEEKLY, ONE_TIME
-  dueDay          Int?      // Ngày thứ nhất (ví dụ ngày 5)
-  secondDueDay    Int?      // Ngày thứ hai (ví dụ ngày 20)
-  startDate       DateTime?
-  endDate         DateTime? // Trả góp đến tháng nào thì kết thúc
-  
-  // Chi tiết hóa đơn (đặc thù hóa đơn Phần Lan & bank)
-  iban            String?   // FI...
-  payeeName       String?   // Tên người nhận thanh toán
-  viite           String?   // Số tham chiếu thanh toán (viitenumero)
-  virtualBarcode  String?   // Mã vạch ảo
-  notes           String?
-  
-  active          Boolean   @default(true)
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
+  recurrence     String // NONE, WEEKLY, BIWEEKLY, MONTHLY, MULTI_DAY_MONTHLY, QUARTERLY, YEARLY
+  dayOfWeek      Int? // 1 = Thứ Hai ... 7 = Chủ Nhật (WEEKLY / BIWEEKLY)
+  daysOfMonth    Int[] @default([]) // MONTHLY / MULTI_DAY_MONTHLY / QUARTERLY / YEARLY
+  monthOfYear    Int? // YEARLY: 1-12
+  startDate      String // YYYY-MM-DD
+  endType        String @default("NEVER") // NEVER, COUNT, UNTIL_DATE
+  endCount       Int?
+  endDate        String?
+  skipDates      String[] @default([]) // các kỳ bị bỏ, "YYYY-MM-DD"
+  shiftToBusinessDay Boolean @default(true) // dời hạn rơi vào cuối tuần / lễ Phần Lan
 
-  accountId       String?
-  account         Account?  @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  // Hóa đơn
+  payeeName      String?
+  iban           String?
+  viite          String?
+  virtualBarcode String?
+  notes          String?
 
-  categoryId      String?
-  category        Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  active     Boolean   @default(true)
+  archivedAt DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
 
-  transactions    Transaction[]
+  categoryId String?
+  category   Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+
+  transactions Transaction[]
+  overrides    OccurrenceOverride[]
+
+  @@index([familyId, active])
+  @@index([familyId, type])
+}
+
+model OccurrenceOverride {
+  id              String @id @default(cuid())
+  familyId        String
+  family          Family @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  scheduledItemId String
+  scheduledItem   ScheduledItem @relation(fields: [scheduledItemId], references: [id], onDelete: Cascade)
+  occurrenceDate  String // YYYY-MM-DD (ngày gốc của kỳ)
+  amountMinor     Int? // số tiền thực của kỳ này (khi hóa đơn về)
+  skipped         Boolean @default(false)
+  deferredDate    String? // ngày hẹn trả phần còn lại (khi trả một phần)
+  note            String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@unique([scheduledItemId, occurrenceDate])
+  @@index([familyId])
 }
 
 model Transaction {
-  id              String    @id @default(cuid())
-  title           String    // Tiền nhà Hel, Wolt, Keila...
-  type            String    // INCOME, EXPENSE, TRANSFER
-  amount          Float
-  currency        String    @default("EUR")
-  amountInEur     Float     // Quy đổi sang EUR để đồng bộ báo cáo dòng tiền
-  
-  // Chủ thể
-  payer           String    // Ai chi / Ai thu (username thành viên)
-  beneficiary     String    // Chi cho ai (username thành viên hoặc chung)
-  
-  // Tiến độ dòng tiền
-  expectedDate    DateTime? // Ngày dự thu / dự chi (dùng dự báo 7, 15, 30 ngày)
-  actualDate      DateTime? // Ngày thực thu / thực chi
-  status          String    @default("PLANNED") // PLANNED (Dự kiến), COMPLETED (Đã thu/chi), CANCELLED
+  id       String @id @default(cuid())
+  familyId String
+  family   Family @relation(fields: [familyId], references: [id], onDelete: Cascade)
 
-  // Thông tin thanh toán (hóa đơn, viite, barcode)
-  iban            String?
-  payeeName       String?
-  viite           String?
-  virtualBarcode  String?
-  notes           String?
+  title    String
+  type     String // INCOME, EXPENSE, TRANSFER
+  amountMinor Int
+  currency    String @default("EUR")
+  fxToEur     Float  @default(1)
+  amountEurMinor Int @default(0)
+  toAmountMinor  Int? // số tiền nhận ở ví đích khi chuyển khác tiền tệ
 
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
+  accountId   String?
+  account     Account? @relation("FromAccount", fields: [accountId], references: [id], onDelete: SetNull)
+  toAccountId String?
+  toAccount   Account? @relation("ToAccount", fields: [toAccountId], references: [id], onDelete: SetNull)
 
-  createdById     String?
-  createdBy       User?     @relation("CreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  payerId       String?
+  payer         User? @relation("Payer", fields: [payerId], references: [id], onDelete: SetNull)
+  beneficiaryId String?
+  beneficiary   User? @relation("Beneficiary", fields: [beneficiaryId], references: [id], onDelete: SetNull)
 
-  accountId       String?
-  account         Account?  @relation("FromAccount", fields: [accountId], references: [id], onDelete: SetNull)
+  expectedDate String? // YYYY-MM-DD — ngày dự kiến
+  actualDate   String? // YYYY-MM-DD — ngày thực hiện
+  status       String  @default("PLANNED") // PLANNED, COMPLETED, CANCELLED
 
-  toAccountId     String?
-  toAccount       Account?  @relation("ToAccount", fields: [toAccountId], references: [id], onDelete: SetNull)
+  scheduledItemId String?
+  scheduledItem   ScheduledItem? @relation(fields: [scheduledItemId], references: [id], onDelete: SetNull)
+  occurrenceDate  String? // kỳ nào của ScheduledItem
 
-  categoryId      String?
-  category        Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  categoryId String?
+  category   Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
 
-  recurringRuleId String?
-  recurringRule   RecurringRule? @relation(fields: [recurringRuleId], references: [id], onDelete: SetNull)
+  payeeName      String?
+  iban           String?
+  viite          String?
+  virtualBarcode String?
+  notes          String?
+
+  importBatchId String?
+  importBatch   ImportBatch? @relation(fields: [importBatchId], references: [id], onDelete: SetNull)
+  externalKey   String? // chống trùng khi import: hash(ngày|số tiền|mô tả)
+
+  archivedAt DateTime?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  audits TransactionAudit[]
+
+  @@unique([familyId, externalKey])
+  @@index([familyId, status, expectedDate])
+  @@index([familyId, actualDate])
+  @@index([familyId, accountId, status])
+  @@index([scheduledItemId, occurrenceDate])
 }
 
-model Setting {
-  id          String   @id @default("default")
-  eurVndRate  Float    @default(27000) // Tỷ giá quy đổi VND sang EUR
-  warningThreshold Float @default(200) // Cảnh báo khi số dư dự kiến dưới mức này (€)
-  updatedAt   DateTime @updatedAt
+/// Nhật ký sửa đổi giao dịch: ai sửa, khi nào, từ giá trị nào sang giá trị nào.
+/// Không bao giờ xoá cứng giao dịch — chỉ lưu trữ — để giữ dấu vết kiểm toán.
+model TransactionAudit {
+  id            String   @id @default(cuid())
+  familyId      String
+  family        Family   @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  transactionId String
+  transaction   Transaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  action        String // CREATE, UPDATE, ARCHIVE
+  actorId       String?
+  actor         User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  before        Json?
+  after         Json?
+  note          String?
+  createdAt     DateTime @default(now())
+
+  @@index([familyId, createdAt])
+  @@index([transactionId, createdAt])
+}
+
+model Alert {
+  id        String   @id @default(cuid())
+  familyId  String
+  family    Family   @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  kind      String // DEFICIT, LOW_BALANCE, LARGE_EXPENSE, INFO
+  severity  String   @default("WARNING") // INFO, WARNING, CRITICAL
+  title     String
+  message   String
+  accountId String?
+  dueDate   String?
+  readAt    DateTime?
+  createdAt DateTime @default(now())
+
+  @@index([familyId, createdAt])
+}
+
+model ImportBatch {
+  id          String   @id @default(cuid())
+  familyId    String
+  family      Family   @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  accountId   String
+  account     Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  createdById String?
+  createdBy   User?    @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  fileName    String
+  rowCount    Int      @default(0)
+  importedCount Int    @default(0)
+  skippedCount  Int    @default(0)
+  createdAt   DateTime @default(now())
+
+  transactions Transaction[]
+
+  @@index([familyId])
 }

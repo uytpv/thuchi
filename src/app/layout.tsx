@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Thu Chi Gia Đình & Quán | Quản Lý Dòng Tiền & Dự Báo 24/7",
-  description: "Hệ thống quản lý tài chính độc lập và gộp gia đình, dự báo dòng tiền 7, 15, 30 ngày, cảnh báo thâm hụt số dư.",
+  title: "THU CHI | Quản lý dòng tiền thông minh",
+  description:
+    "Quản lý thu chi, dự báo dòng tiền 7, 15, 30 ngày, cảnh báo thâm hụt số dư và ngưỡng an toàn.",
 };
 
 export default function RootLayout({

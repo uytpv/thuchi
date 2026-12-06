@@ -1,149 +1,203 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { badRequest, getAuth, notFound, serverError, unauthorized } from "@/lib/api";
+import { convertMinor, formatMoney, fxToEur, parseAmountToMinor, toEurMinor } from "@/lib/money";
+import { txInclude, transactionToDTO } from "@/lib/dto";
+import { todayISO } from "@/lib/dates";
+import { getOccurrenceForPayment } from "@/lib/occurrences";
+import { transactionSnapshot, writeTransactionAudit } from "@/lib/audit";
 
-export async function PUT(
-  req: NextRequest,
-  context: { params: Promise<{ id: string }> }
-) {
+const TYPES = ["INCOME", "EXPENSE", "TRANSFER"];
+const STATUSES = ["PLANNED", "COMPLETED", "CANCELLED"];
+
+export async function PUT(req: NextRequest, context: { params: Promise<{ id: string }> }) {
+  const auth = await getAuth();
+  if (!auth) return unauthorized();
+
   try {
     const { id } = await context.params;
     const body = await req.json();
 
-    const existingTx = await prisma.transaction.findUnique({
-      where: { id },
+    const existing = await prisma.transaction.findFirst({
+      where: { id, familyId: auth.family.id, archivedAt: null },
+      include: txInclude,
     });
+    if (!existing) return notFound("Không tìm thấy giao dịch");
 
-    if (!existingTx) {
-      return NextResponse.json(
-        { success: false, error: "Không tìm thấy giao dịch" },
-        { status: 404 }
-      );
+    const currency = body.currency === "VND" ? "VND" : body.currency === "EUR" ? "EUR" : existing.currency;
+    const amountMinor =
+      body.amount !== undefined ? parseAmountToMinor(body.amount, currency) : existing.amountMinor;
+    if (amountMinor === null || amountMinor === 0) return badRequest("Số tiền không hợp lệ");
+
+    const title = body.title !== undefined ? String(body.title).trim() : existing.title;
+    if (!title) return badRequest("Tiêu đề là bắt buộc");
+
+    const type = body.type !== undefined ? String(body.type) : existing.type;
+    if (!TYPES.includes(type)) return badRequest("Loại giao dịch không hợp lệ");
+
+    const today = todayISO(auth.family.timezone);
+    const nextStatus = body.status !== undefined ? String(body.status) : existing.status;
+    if (!STATUSES.includes(nextStatus)) return badRequest("Trạng thái không hợp lệ");
+
+    const expectedDate =
+      body.expectedDate !== undefined
+        ? body.expectedDate
+          ? String(body.expectedDate).slice(0, 10)
+          : null
+        : existing.expectedDate;
+    let actualDate =
+      body.actualDate !== undefined
+        ? body.actualDate
+          ? String(body.actualDate).slice(0, 10)
+          : null
+        : existing.actualDate;
+    if (nextStatus === "COMPLETED" && !actualDate) actualDate = today;
+    if (nextStatus !== "COMPLETED") actualDate = null;
+
+    // Chỉ cho gắn vào ví thuộc đúng nhà.
+    let accountId = existing.accountId;
+    if (body.accountId !== undefined) {
+      if (body.accountId) {
+        const account = await prisma.account.findFirst({ where: { id: String(body.accountId), familyId: auth.family.id } });
+        if (!account) return badRequest("Không tìm thấy ví nguồn");
+        accountId = account.id;
+      } else {
+        accountId = null;
+      }
+    }
+    let toAccountId = existing.toAccountId;
+    let toAccountCurrency = currency;
+    if (body.toAccountId !== undefined) {
+      if (body.toAccountId) {
+        const toAccount = await prisma.account.findFirst({ where: { id: String(body.toAccountId), familyId: auth.family.id } });
+        if (!toAccount) return badRequest("Không tìm thấy ví đích");
+        toAccountId = toAccount.id;
+        toAccountCurrency = toAccount.currency;
+      } else {
+        toAccountId = null;
+      }
+    } else if (toAccountId) {
+      const toAccount = await prisma.account.findFirst({ where: { id: toAccountId, familyId: auth.family.id } });
+      toAccountCurrency = toAccount?.currency ?? currency;
     }
 
-    const {
-      title,
-      type,
-      amount,
-      currency,
-      payer,
-      beneficiary,
-      expectedDate,
-      actualDate,
-      status,
-      accountId,
-      categoryId,
-      notes,
-      iban,
-      viite,
-      virtualBarcode,
-    } = body;
+    let categoryId = existing.categoryId;
+    if (body.categoryId !== undefined) {
+      if (body.categoryId) {
+        const category = await prisma.category.findFirst({
+          where: { id: String(body.categoryId), familyId: auth.family.id },
+        });
+        if (!category) return badRequest("Không tìm thấy danh mục");
+        categoryId = category.id;
+      } else {
+        categoryId = null;
+      }
+    }
 
-    const setting = (await prisma.setting.findFirst()) || { eurVndRate: 27000 };
-    const parsedAmount = amount !== undefined ? parseFloat(amount) : existingTx.amount;
-    const curr = currency || existingTx.currency;
-    const amountInEur = curr === "VND" ? parsedAmount / setting.eurVndRate : parsedAmount;
+    // Nếu đang sửa một khoản thanh toán của kỳ định kỳ, không cho sửa vượt
+    // quá phần còn lại của kỳ (tính lại sau khi trừ chính giao dịch này).
+    if (existing.scheduledItemId && existing.occurrenceDate && nextStatus === "COMPLETED") {
+      const item = await prisma.scheduledItem.findFirst({
+        where: { id: existing.scheduledItemId, familyId: auth.family.id },
+        include: { overrides: true },
+      });
+      if (!item) return badRequest("Không tìm thấy khoản định kỳ của giao dịch");
 
-    // Kiểm tra thay đổi trạng thái hoàn thành để cập nhật số dư
-    const isNowCompleted = status === "COMPLETED" && existingTx.status !== "COMPLETED";
-    const isNowUncompleted = status !== "COMPLETED" && existingTx.status === "COMPLETED";
+      const state = await getOccurrenceForPayment({
+        familyId: auth.family.id,
+        item,
+        occurrenceDate: existing.occurrenceDate.slice(0, 10),
+        eurVndRate: auth.family.eurVndRate,
+        today,
+        timezone: auth.family.timezone,
+      });
+      if (!state) return badRequest("Kỳ này không nằm trong lịch của khoản định kỳ");
+
+      const oldPaid =
+        existing.status === "COMPLETED"
+          ? convertMinor(existing.amountMinor, existing.currency, item.currency, auth.family.eurVndRate)
+          : 0;
+      const otherPaid = Math.max(0, state.paidMinor - oldPaid);
+      const newPaid = convertMinor(amountMinor, currency, item.currency, auth.family.eurVndRate);
+      const allowed = Math.max(0, state.amountMinor - otherPaid);
+      if (newPaid > allowed) {
+        return badRequest(
+          otherPaid > 0
+            ? `Kỳ này đã trả ${formatMoney(otherPaid, item.currency)}, chỉ còn ${formatMoney(allowed, item.currency)}`
+            : `Số tiền vượt quá giá trị kỳ (${formatMoney(allowed, item.currency)})`
+        );
+      }
+    }
 
     const updated = await prisma.transaction.update({
       where: { id },
       data: {
-        title: title ?? existingTx.title,
-        type: type ?? existingTx.type,
-        amount: parsedAmount,
-        currency: curr,
-        amountInEur,
-        payer: payer ?? existingTx.payer,
-        beneficiary: beneficiary ?? existingTx.beneficiary,
-        expectedDate: expectedDate ? new Date(expectedDate) : existingTx.expectedDate,
-        actualDate: actualDate
-          ? /^\d{4}-\d{2}-\d{2}$/.test(String(actualDate).slice(0, 10)) && String(actualDate).length <= 10
-            ? new Date(`${String(actualDate).slice(0, 10)}T12:00:00`)
-            : new Date(actualDate)
-          : isNowCompleted
-          ? new Date()
-          : existingTx.actualDate,
-        status: status ?? existingTx.status,
-        accountId: accountId !== undefined ? accountId : existingTx.accountId,
-        categoryId: categoryId !== undefined ? categoryId : existingTx.categoryId,
-        notes: notes !== undefined ? notes : existingTx.notes,
-        iban: iban !== undefined ? iban : existingTx.iban,
-        viite: viite !== undefined ? viite : existingTx.viite,
-        virtualBarcode: virtualBarcode !== undefined ? virtualBarcode : existingTx.virtualBarcode,
+        title,
+        type,
+        amountMinor,
+        currency,
+        fxToEur: fxToEur(currency, auth.family.eurVndRate),
+        amountEurMinor: toEurMinor(amountMinor, currency, auth.family.eurVndRate),
+        toAmountMinor:
+          body.toAmount !== undefined && body.toAmount !== null && body.toAmount !== ""
+            ? parseAmountToMinor(body.toAmount, toAccountCurrency)
+            : undefined,
+        accountId,
+        toAccountId,
+        categoryId,
+        expectedDate,
+        actualDate,
+        status: nextStatus,
+        notes: body.notes !== undefined ? (body.notes ? String(body.notes) : null) : undefined,
+        iban: body.iban !== undefined ? (body.iban ? String(body.iban) : null) : undefined,
+        viite: body.viite !== undefined ? (body.viite ? String(body.viite) : null) : undefined,
+        virtualBarcode:
+          body.virtualBarcode !== undefined ? (body.virtualBarcode ? String(body.virtualBarcode) : null) : undefined,
+        payeeName: body.payeeName !== undefined ? (body.payeeName ? String(body.payeeName) : null) : undefined,
       },
-      include: {
-        account: true,
-        category: true,
-      },
+      include: txInclude,
     });
 
-    // Cập nhật số dư tài khoản tương ứng
-    const targetAccountId = updated.accountId;
-    if (targetAccountId) {
-      if (isNowCompleted) {
-        const delta = updated.type === "INCOME" ? updated.amount : -updated.amount;
-        await prisma.account.update({
-          where: { id: targetAccountId },
-          data: { currentBalance: { increment: delta } },
-        });
-      } else if (isNowUncompleted) {
-        const rollbackDelta = existingTx.type === "INCOME" ? -existingTx.amount : existingTx.amount;
-        await prisma.account.update({
-          where: { id: existingTx.accountId || targetAccountId },
-          data: { currentBalance: { increment: rollbackDelta } },
-        });
-      }
-    }
+    await writeTransactionAudit({
+      familyId: auth.family.id,
+      transactionId: updated.id,
+      action: "UPDATE",
+      actorId: auth.user.id,
+      before: transactionSnapshot(existing),
+      after: transactionSnapshot(updated),
+    }).catch((err) => console.error("Transaction audit failed:", err));
 
-    return NextResponse.json({ success: true, data: updated });
+    return NextResponse.json({ success: true, data: transactionToDTO(updated) });
   } catch (error) {
-    console.error("Update transaction error:", error);
-    return NextResponse.json(
-      { success: false, error: "Lỗi cập nhật giao dịch" },
-      { status: 500 }
-    );
+    return serverError("Lỗi cập nhật giao dịch", error);
   }
 }
 
-export async function DELETE(
-  _req: NextRequest,
-  context: { params: Promise<{ id: string }> }
-) {
+/** Lưu trữ mềm: giữ lại lịch sử, có thể khôi phục. */
+export async function DELETE(_req: NextRequest, context: { params: Promise<{ id: string }> }) {
+  const auth = await getAuth();
+  if (!auth) return unauthorized();
+
   try {
     const { id } = await context.params;
-
-    const existingTx = await prisma.transaction.findUnique({
-      where: { id },
+    const existing = await prisma.transaction.findFirst({
+      where: { id, familyId: auth.family.id, archivedAt: null },
+      include: txInclude,
     });
+    if (!existing) return notFound("Không tìm thấy giao dịch");
 
-    if (!existingTx) {
-      return NextResponse.json(
-        { success: false, error: "Không tìm thấy giao dịch" },
-        { status: 404 }
-      );
-    }
+    await prisma.transaction.update({ where: { id }, data: { archivedAt: new Date() } });
 
-    // Nếu đã completed, rollback số dư tài khoản
-    if (existingTx.status === "COMPLETED" && existingTx.accountId) {
-      const rollbackDelta = existingTx.type === "INCOME" ? -existingTx.amount : existingTx.amount;
-      await prisma.account.update({
-        where: { id: existingTx.accountId },
-        data: { currentBalance: { increment: rollbackDelta } },
-      });
-    }
+    await writeTransactionAudit({
+      familyId: auth.family.id,
+      transactionId: id,
+      action: "ARCHIVE",
+      actorId: auth.user.id,
+      before: transactionSnapshot(existing),
+    }).catch((err) => console.error("Transaction audit failed:", err));
 
-    await prisma.transaction.delete({
-      where: { id },
-    });
-
-    return NextResponse.json({ success: true, message: "Đã xóa giao dịch thành công" });
+    return NextResponse.json({ success: true, message: "Đã xóa giao dịch" });
   } catch (error) {
-    console.error("Delete transaction error:", error);
-    return NextResponse.json(
-      { success: false, error: "Lỗi xóa giao dịch" },
-      { status: 500 }
-    );
+    return serverError("Lỗi xóa giao dịch", error);
   }
 }
