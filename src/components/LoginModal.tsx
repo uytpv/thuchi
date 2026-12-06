@@ -106,22 +106,24 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onLoginSuccess, 
         <div className="mt-5 flex items-center gap-2">
           <div className="h-px flex-1 bg-zinc-200 dark:bg-zinc-800" />
           <span className="text-[10px] font-semibold uppercase tracking-wide text-zinc-400">
-            Hoặc đăng nhập bằng mã nhà
+            Hoặc đăng nhập bằng tên + PIN
           </span>
           <div className="h-px flex-1 bg-zinc-200 dark:bg-zinc-800" />
         </div>
 
         <form onSubmit={handleLogin} className="mt-4 space-y-3">
-          <Field icon={<Home className="h-4 w-4" />} label="Mã nhà">
+          <Field icon={<Home className="h-4 w-4" />} label="Mã nhà (không bắt buộc)">
             <input
-              required
               value={inviteCode}
               onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
-              placeholder="VD: Y6H9Y9V8"
+              placeholder="VD: Y6H9Y9V8 — không nhớ thì để trống"
               maxLength={12}
               className="w-full bg-transparent font-mono text-sm font-bold uppercase tracking-widest text-zinc-900 outline-none dark:text-zinc-50"
             />
           </Field>
+          <p className="-mt-1.5 px-1 text-[10px] leading-relaxed text-zinc-400">
+            Không nhớ mã nhà? Cứ để trống — app tự tìm nhà theo tên đăng nhập và PIN của bạn.
+          </p>
 
           <Field icon={<User className="h-4 w-4" />} label="Tên đăng nhập">
             <input

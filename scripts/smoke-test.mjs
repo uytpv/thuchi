@@ -28,6 +28,7 @@ async function api(path, options = {}, useCookie = true) {
 }
 
 const today = new Date().toISOString().slice(0, 10);
+const ownerUsername = `tester${Date.now().toString().slice(-6)}`;
 const addDays = (n) => {
   const d = new Date();
   d.setUTCDate(d.getUTCDate() + n);
@@ -48,13 +49,33 @@ let inviteCode = "";
     body: JSON.stringify({
       familyName: "Gia đình Smoke Test",
       name: "Tester",
-      username: "tester",
+      username: ownerUsername,
       pin: "4321",
     }),
   });
   inviteCode = data.data?.family?.inviteCode ?? "";
   familyId = data.data?.family?.id ?? "";
   ok("Tạo nhà mới + đăng nhập", status === 200 && data.success && inviteCode.length >= 6, inviteCode);
+}
+
+// 2b. Quên mã nhà: đăng nhập bằng tên + PIN
+{
+  const wrong = await api("/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ username: ownerUsername, pin: "0000" }),
+  });
+  ok("Quên mã nhà: sai PIN bị từ chối", wrong.status === 401);
+
+  cookie = "";
+  const recovered = await api("/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ username: ownerUsername, pin: "4321" }),
+  });
+  ok(
+    "Quên mã nhà: chỉ tên + PIN vẫn vào được",
+    recovered.data.success && recovered.data.data?.family?.inviteCode === inviteCode,
+    recovered.data.error ?? ""
+  );
 }
 
 // 3. Ví mặc định
@@ -587,7 +608,7 @@ let partialScheduledId = "";
   cookie = ownerCookie;
   const ownerLogin = await api("/api/auth/login", {
     method: "POST",
-    body: JSON.stringify({ inviteCode, username: "tester", pin: "4321" }),
+    body: JSON.stringify({ inviteCode, username: ownerUsername, pin: "4321" }),
   });
   ok("Chủ nhà đăng nhập lại trên thiết bị", ownerLogin.data.success, ownerLogin.data.error ?? "");
 
