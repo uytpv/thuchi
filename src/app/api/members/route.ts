@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { generateOpaqueToken, hashPin } from "@/lib/auth";
 import { badRequest, getAuth, notFound, serverError, unauthorized } from "@/lib/api";
+import { isValidUsername, normalizeUsername, slugifyUsername } from "@/lib/username";
 
 export async function GET() {
   const auth = await getAuth();
@@ -29,17 +30,13 @@ export async function POST(req: NextRequest) {
     const avatar = body.avatar ? String(body.avatar) : "👤";
     const color = body.color ? String(body.color) : "blue";
 
-    let username = String(body.username ?? "").trim().toLowerCase().replace(/[^a-z0-9_]/g, "");
-    if (!username) {
-      username = name
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .toLowerCase()
-        .replace(/[^a-z0-9]/g, "")
-        .slice(0, 16);
-    }
+    let username = normalizeUsername(String(body.username ?? ""));
+    if (!username) username = slugifyUsername(name);
 
     if (!name || !username) return badRequest("Tên và tên đăng nhập là bắt buộc");
+    if (!isValidUsername(username)) {
+      return badRequest("Tên đăng nhập chỉ gồm chữ thường, số và dấu _, dài 2–20 ký tự");
+    }
     if (pin !== null && !/^\d{4,12}$/.test(pin)) return badRequest("PIN phải là 4-12 chữ số");
 
     const existing = await prisma.user.findFirst({
@@ -83,6 +80,18 @@ export async function PATCH(req: NextRequest) {
 
     const data: Record<string, unknown> = {};
     if (body.name !== undefined) data.name = String(body.name).trim();
+    if (body.username !== undefined) {
+      const username = normalizeUsername(String(body.username));
+      if (!isValidUsername(username)) {
+        return badRequest("Tên đăng nhập chỉ gồm chữ thường, số và dấu _, dài 2–20 ký tự");
+      }
+      const clash = await prisma.user.findFirst({
+        where: { familyId: auth.family.id, username, id: { not: id } },
+        select: { id: true },
+      });
+      if (clash) return badRequest("Tên đăng nhập này đã có trong nhà");
+      data.username = username;
+    }
     if (body.avatar !== undefined) data.avatar = String(body.avatar);
     if (body.color !== undefined) data.color = String(body.color);
     if (body.role !== undefined && member.role !== "OWNER") data.role = String(body.role);

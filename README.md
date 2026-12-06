@@ -17,7 +17,7 @@ hoặc bằng **tên đăng nhập + PIN** — mã nhà chỉ cần khi có nhi�
 - **Dự báo dòng tiền**: sự kiện theo lịch + thói quen chi tiêu, số dư từng ví, cảnh báo âm tiền và ngưỡng an toàn.
 - **"An toàn để chi" 7 ngày tới**: tổng phần dư an toàn của từng ví, chỉ rõ ví nào đang căng.
 - **Nhập sao kê CSV**: định dạng Phần Lan (`pvm;saaja;määrä`), xem trước, chống trùng khi nhập lại.
-- **Nhiều thành viên**: quyền ngang nhau; chủ nhà không thể bị lưu trữ; mọi thứ xóa đều là lưu trữ, trừ khi xóa cả nhà.
+- **Nhiều thành viên**: quyền ngang nhau; chủ nhà không thể bị lưu trữ; mọi thứ xóa đều là lưu trữ, trừ khi xóa cả nhà. Khi thêm thành viên, **tên đăng nhập được tự sinh bỏ dấu** (Tuyết Minh → `tuyet_minh`), sửa được và hiện rõ để đăng nhập.
 - **Mời bằng link + QR**: mỗi thành viên có link mời dùng một lần, hết hạn sau 7 ngày. Người nhận mở link, tự đặt PIN 4–8 số là vào; không phải nhớ mã nhà hay tên đăng nhập.
 - **Đăng nhập 1 chạm**: sau lần đầu, thiết bị được ghi nhớ 1 năm và tự vào lại khi phiên hết hạn. Trong Cài đặt có danh sách thiết bị và nút thu hồi từng máy; đăng xuất sẽ thu hồi thiết bị hiện tại.
 - **Không nhớ mã nhà**: chỉ cần tên đăng nhập + PIN, app tự tìm đúng nhà. Nếu hai nhà trùng cả tên lẫn PIN, app mới hỏi thêm mã nhà.

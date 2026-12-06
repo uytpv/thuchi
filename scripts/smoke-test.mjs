@@ -286,6 +286,47 @@ if (forecastEvent) {
   ok("Lưu trữ thành viên", del.data.success, del.data.error ?? "");
 }
 
+// 11b. Tên đăng nhập tự sinh từ tên tiếng Việt
+{
+  const created = await api("/api/members", {
+    method: "POST",
+    body: JSON.stringify({ name: "Tuyết Minh", role: "CHILD" }),
+  });
+  ok(
+    "Tự sinh tên đăng nhập bỏ dấu",
+    created.data.success && created.data.data?.username === "tuyet_minh",
+    created.data.data?.username ?? created.data.error
+  );
+
+  const duplicate = await api("/api/members", {
+    method: "POST",
+    body: JSON.stringify({ name: "Tuyết Minh", role: "CHILD" }),
+  });
+  ok("Chặn trùng tên đăng nhập", duplicate.status === 400, duplicate.data.error ?? "");
+
+  const short = await api("/api/members", {
+    method: "POST",
+    body: JSON.stringify({ name: "Đức", username: "x", role: "CHILD" }),
+  });
+  ok("Chặn tên đăng nhập quá ngắn", short.status === 400, short.data.error ?? "");
+
+  const duc = await api("/api/members", {
+    method: "POST",
+    body: JSON.stringify({ name: "Đức", role: "CHILD" }),
+  });
+  ok(
+    "Chữ Đ được chuyển thành d",
+    duc.data.success && duc.data.data?.username === "duc",
+    duc.data.data?.username ?? duc.data.error
+  );
+  if (duc.data.data?.id) {
+    await api(`/api/members?id=${duc.data.data.id}`, { method: "DELETE" });
+  }
+  if (created.data.data?.id) {
+    await api(`/api/members?id=${created.data.data.id}`, { method: "DELETE" });
+  }
+}
+
 // 12. Chuyển tiền giữa hai ví khác tiền tệ
 {
   const created = await api("/api/accounts", {

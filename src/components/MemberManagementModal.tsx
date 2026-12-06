@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { Check, CheckCircle2, UserPlus, X } from "lucide-react";
 import { InviteLinkPanel } from "./InviteLinkPanel";
+import { normalizeUsername, slugifyUsername, USERNAME_MAX } from "@/lib/username";
 
 interface MemberManagementModalProps {
   isOpen: boolean;
@@ -24,6 +25,7 @@ export const MemberManagementModal: React.FC<MemberManagementModalProps> = ({
 }) => {
   const [name, setName] = useState("");
   const [username, setUsername] = useState("");
+  const [usernameTouched, setUsernameTouched] = useState(false);
   const [role, setRole] = useState("CHILD");
   const [avatar, setAvatar] = useState("👦");
   const [loading, setLoading] = useState(false);
@@ -37,6 +39,7 @@ export const MemberManagementModal: React.FC<MemberManagementModalProps> = ({
   const resetAndClose = () => {
     setName("");
     setUsername("");
+    setUsernameTouched(false);
     setRole("CHILD");
     setAvatar("👦");
     setError("");
@@ -46,22 +49,14 @@ export const MemberManagementModal: React.FC<MemberManagementModalProps> = ({
 
   const handleNameChange = (val: string) => {
     setName(val);
-    // Tự sinh username không dấu
-    const autoUsername = val
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .replace(/đ/g, "d")
-      .replace(/Đ/g, "d")
-      .toLowerCase()
-      .replace(/[^a-z0-9]/g, "_")
-      .replace(/_+/g, "_");
-    setUsername(autoUsername);
+    // Tự sinh username không dấu, trừ khi người dùng đã tự sửa.
+    if (!usernameTouched) setUsername(slugifyUsername(val));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name || !username) {
-      setError("Vui lòng nhập họ tên thành viên");
+      setError("Vui lòng nhập tên và tên đăng nhập");
       return;
     }
 
@@ -119,14 +114,28 @@ export const MemberManagementModal: React.FC<MemberManagementModalProps> = ({
               <span className="font-bold text-zinc-900 dark:text-zinc-50">
                 {created.avatar} {created.name}
               </span>{" "}
-              đã có tài khoản. Gửi link dưới đây để họ tự đặt PIN và vào nhà — không cần nhớ mã nhà.
+              đã có tài khoản với tên đăng nhập{" "}
+              <code className="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-xs font-bold text-zinc-800 dark:bg-zinc-800 dark:text-zinc-100">
+                @{created.username}
+              </code>
+              . Gửi link dưới đây để họ tự đặt PIN và vào nhà — không cần nhớ mã nhà.
             </p>
 
             <InviteLinkPanel
               memberId={created.id}
               memberName={created.name}
+              memberUsername={created.username}
               memberAvatar={created.avatar}
             />
+
+            <p className="text-[11px] leading-relaxed text-zinc-500 dark:text-zinc-400">
+              Nếu không mở được link: họ mở link một lần để đặt PIN, sau đó có thể đăng nhập bằng
+              mã nhà + tên đăng nhập{" "}
+              <strong className="font-semibold text-zinc-700 dark:text-zinc-200">
+                @{created.username}
+              </strong>{" "}
+              + PIN. Tên đăng nhập cũng hiện trong mục “Thành viên &amp; lời mời”.
+            </p>
 
             <button
               type="button"
@@ -180,6 +189,32 @@ export const MemberManagementModal: React.FC<MemberManagementModalProps> = ({
                 placeholder="VD: Bé An, Bé Minh, Con trai lớn..."
                 className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-2.5 text-sm font-semibold outline-none focus:ring-2 focus:ring-blue-500 dark:border-zinc-700 dark:bg-zinc-800"
               />
+            </div>
+
+            {/* Tên đăng nhập */}
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-zinc-600 dark:text-zinc-400">
+                Tên đăng nhập
+              </label>
+              <div className="flex items-center rounded-xl border border-zinc-200 bg-zinc-50 focus-within:ring-2 focus-within:ring-blue-500 dark:border-zinc-700 dark:bg-zinc-800">
+                <span className="pl-4 pr-1 font-mono text-sm font-bold text-zinc-400">@</span>
+                <input
+                  type="text"
+                  required
+                  value={username}
+                  onChange={(e) => {
+                    setUsernameTouched(true);
+                    setUsername(normalizeUsername(e.target.value));
+                  }}
+                  placeholder="tuyet_minh"
+                  maxLength={USERNAME_MAX}
+                  className="w-full bg-transparent py-2.5 pr-4 font-mono text-sm font-semibold outline-none"
+                />
+              </div>
+              <p className="mt-1 text-[10px] leading-relaxed text-zinc-400">
+                Tự sinh từ tên, bỏ dấu tiếng Việt. Dùng để đăng nhập khi không mở link mời — chỉ
+                chữ thường, số và dấu _, 2–20 ký tự.
+              </p>
             </div>
 
             {/* Vai trò */}

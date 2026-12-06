@@ -15,6 +15,7 @@ import {
 interface InviteLinkPanelProps {
   memberId: string;
   memberName: string;
+  memberUsername?: string | null;
   memberAvatar?: string | null;
 }
 
@@ -32,6 +33,7 @@ type InviteData = {
 export const InviteLinkPanel: React.FC<InviteLinkPanelProps> = ({
   memberId,
   memberName,
+  memberUsername,
   memberAvatar,
 }) => {
   const [invite, setInvite] = useState<InviteData | null>(null);
@@ -120,7 +122,10 @@ export const InviteLinkPanel: React.FC<InviteLinkPanelProps> = ({
             Link mời cho {memberName}
           </p>
           <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-            Chỉ dùng một lần · hết hạn {expiry || "sau 7 ngày"}
+            <span className="font-mono font-semibold text-zinc-600 dark:text-zinc-300">
+              @{memberUsername || invite?.member.username || "…"}
+            </span>{" "}
+            · Chỉ dùng một lần · hết hạn {expiry || "sau 7 ngày"}
           </p>
         </div>
       </div>

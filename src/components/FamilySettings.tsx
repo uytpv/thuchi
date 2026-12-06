@@ -314,6 +314,7 @@ export const FamilySettings: React.FC<FamilySettingsProps> = ({
               key={inviteMember.id}
               memberId={inviteMember.id}
               memberName={inviteMember.name}
+              memberUsername={inviteMember.username}
               memberAvatar={inviteMember.avatar}
             />
           </div>
