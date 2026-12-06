@@ -36,6 +36,8 @@ model Family {
   importBatches   ImportBatch[]
   occurrenceEdits OccurrenceOverride[]
   transactionAudits TransactionAudit[]
+  inviteTokens    InviteToken[]
+  trustedDevices  TrustedDevice[]
 }
 
 model User {
@@ -59,6 +61,9 @@ model User {
   receivedScheduled ScheduledItem[]  @relation("ScheduledBeneficiary")
   importBatches     ImportBatch[]
   transactionAudits TransactionAudit[]
+  invitesReceived   InviteToken[]      @relation("InviteMember")
+  invitesCreated    InviteToken[]      @relation("InviteCreator")
+  trustedDevices    TrustedDevice[]
 
   @@unique([familyId, username])
   @@index([familyId])
@@ -298,4 +303,43 @@ model ImportBatch {
   transactions Transaction[]
 
   @@index([familyId])
+}
+
+/// Link mời dùng một lần cho từng thành viên: mở link là đặt PIN và vào luôn.
+/// Chỉ lưu hash của token; token gốc nằm trong link gửi cho thành viên.
+model InviteToken {
+  id          String   @id @default(cuid())
+  familyId    String
+  family      Family   @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User     @relation("InviteMember", fields: [userId], references: [id], onDelete: Cascade)
+  createdById String?
+  createdBy   User?    @relation("InviteCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  tokenHash   String   @unique
+  expiresAt   DateTime
+  usedAt      DateTime?
+  createdAt   DateTime @default(now())
+
+  @@index([familyId, createdAt])
+  @@index([userId])
+}
+
+/// Thiết bị tin cậy: sau lần đăng nhập đầu, thiết bị giữ token dài hạn
+/// để vào thẳng bằng một chạm. Có thể thu hồi từng thiết bị.
+model TrustedDevice {
+  id         String   @id @default(cuid())
+  familyId   String
+  family     Family   @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash  String   @unique
+  label      String?
+  userAgent  String?
+  createdAt  DateTime @default(now())
+  lastUsedAt DateTime @default(now())
+  expiresAt  DateTime
+  revokedAt  DateTime?
+
+  @@index([familyId])
+  @@index([userId, lastUsedAt])
 }

@@ -1,7 +1,8 @@
 # THU CHI
 
 Ứng dụng quản lý thu chi và dự báo dòng tiền, chạy trên web (Next.js + PostgreSQL).
-Mỗi nhà là một không gian dữ liệu riêng; người thân vào chung bằng **mã mời + tên đăng nhập + PIN**.
+Mỗi nhà là một không gian dữ liệu riêng; người thân vào chung bằng **link mời một lần** (kèm mã QR),
+hoặc bằng **mã nhà + tên đăng nhập + PIN** khi không mở được link.
 
 - Tiền lưu bằng số nguyên (cent / đồng), không dùng số thực.
 - Ngày lưu dạng `YYYY-MM-DD` theo múi giờ của nhà (mặc định `Europe/Helsinki`), không lệch ngày vì UTC.
@@ -17,6 +18,8 @@ Mỗi nhà là một không gian dữ liệu riêng; người thân vào chung b
 - **"An toàn để chi" 7 ngày tới**: tổng phần dư an toàn của từng ví, chỉ rõ ví nào đang căng.
 - **Nhập sao kê CSV**: định dạng Phần Lan (`pvm;saaja;määrä`), xem trước, chống trùng khi nhập lại.
 - **Nhiều thành viên**: quyền ngang nhau; chủ nhà không thể bị lưu trữ; mọi thứ xóa đều là lưu trữ, trừ khi xóa cả nhà.
+- **Mời bằng link + QR**: mỗi thành viên có link mời dùng một lần, hết hạn sau 7 ngày. Người nhận mở link, tự đặt PIN 4–8 số là vào; không phải nhớ mã nhà hay tên đăng nhập.
+- **Đăng nhập 1 chạm**: sau lần đầu, thiết bị được ghi nhớ 1 năm và tự vào lại khi phiên hết hạn. Trong Cài đặt có danh sách thiết bị và nút thu hồi từng máy; đăng xuất sẽ thu hồi thiết bị hiện tại.
 - **Quyền riêng tư**: tải toàn bộ dữ liệu nhà dạng JSON, xóa vĩnh viễn cả nhà khi có xác nhận kép.
 
 ## Chạy trên máy
@@ -54,7 +57,7 @@ node scripts/smoke-test.mjs
 ```
 
 Script tự tạo một nhà tạm, thử đăng nhập, định kỳ, dự báo, chống trùng, CSV, thành viên,
-xuất dữ liệu và xóa nhà, rồi dọn sạch.
+link mời + thiết bị tin cậy, xuất dữ liệu và xóa nhà, rồi dọn sạch.
 
 ## Triển khai
 

@@ -1,7 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { createSessionToken, hashPin, setSessionCookie, verifyPin } from "@/lib/auth";
+import {
+  createSessionToken,
+  getDeviceToken,
+  hashPin,
+  setDeviceCookie,
+  setSessionCookie,
+  verifyPin,
+} from "@/lib/auth";
 import { clearLoginFailures, loginRateLimit, recordLoginFailure } from "@/lib/api";
+import { memberDTO } from "@/lib/device-auth";
+import { issueTrustedDevice } from "@/lib/trusted-device";
 
 export async function POST(req: NextRequest) {
   try {
@@ -49,25 +58,18 @@ export async function POST(req: NextRequest) {
     }
 
     const token = createSessionToken(member.id, family.id);
-    const response = NextResponse.json({
-      success: true,
-      data: {
-        id: member.id,
-        username: member.username,
-        name: member.name,
-        role: member.role,
-        avatar: member.avatar,
-        color: member.color,
-        family: {
-          id: family.id,
-          name: family.name,
-          inviteCode: family.inviteCode,
-          currency: family.currency,
-          eurVndRate: family.eurVndRate,
-        },
-      },
+    const response = NextResponse.json({ success: true, data: memberDTO(member, family) });
+
+    // Thiết bị tin cậy: lần sau hết session chỉ cần mở app là vào.
+    const deviceToken = await issueTrustedDevice({
+      familyId: family.id,
+      userId: member.id,
+      userAgent: req.headers.get("user-agent"),
+      previousToken: await getDeviceToken(),
     });
+
     setSessionCookie(response, token);
+    setDeviceCookie(response, deviceToken);
     return response;
   } catch (error) {
     console.error("Login error:", error);

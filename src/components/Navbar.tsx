@@ -62,7 +62,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             {currentUser && (
               <button
                 onClick={onSwitchUser}
-                title="Bấm để đổi tài khoản người dùng"
+                title="Đăng xuất khỏi thiết bị này (lần sau cần link mời hoặc mã nhà + PIN)"
                 className="flex items-center gap-2 px-3 py-1.5 bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 rounded-xl text-xs sm:text-sm font-semibold transition-all border border-zinc-200 dark:border-zinc-700"
               >
                 <span className="text-base">{currentUser.avatar || "👤"}</span>
@@ -70,7 +70,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   {currentUser.name}
                 </span>
                 <span className="text-[10px] text-blue-600 dark:text-blue-400 font-normal">
-                  Đổi
+                  Thoát
                 </span>
               </button>
             )}

@@ -1,30 +1,28 @@
 import { NextResponse } from "next/server";
 import { getAuth } from "@/lib/api";
+import { memberDTO, resolveDeviceAuth } from "@/lib/device-auth";
+import { clearDeviceCookie, getDeviceToken, setSessionCookie } from "@/lib/auth";
 
 export async function GET() {
-  const auth = await getAuth();
+  let auth = await getAuth();
+  let newSessionToken: string | null = null;
+
+  // Không có session nhưng thiết bị đã tin cậy: tự đăng nhập lại (1 chạm).
   if (!auth) {
-    return NextResponse.json({ success: true, data: null });
+    const device = await resolveDeviceAuth();
+    if (device) {
+      auth = device.auth;
+      newSessionToken = device.sessionToken;
+    }
   }
 
-  return NextResponse.json({
+  const response = NextResponse.json({
     success: true,
-    data: {
-      id: auth.user.id,
-      username: auth.user.username,
-      name: auth.user.name,
-      role: auth.user.role,
-      avatar: auth.user.avatar,
-      color: auth.user.color,
-      family: {
-        id: auth.family.id,
-        name: auth.family.name,
-        inviteCode: auth.family.inviteCode,
-        currency: auth.family.currency,
-        eurVndRate: auth.family.eurVndRate,
-        warningThreshold: auth.family.warningThresholdMinor / 100,
-        timezone: auth.family.timezone,
-      },
-    },
+    data: auth ? memberDTO(auth.user, auth.family) : null,
   });
+
+  if (newSessionToken) setSessionCookie(response, newSessionToken);
+  if (!auth && (await getDeviceToken())) clearDeviceCookie(response);
+
+  return response;
 }

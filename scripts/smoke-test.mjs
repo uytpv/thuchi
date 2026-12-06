@@ -24,7 +24,7 @@ async function api(path, options = {}, useCookie = true) {
   const setCookie = res.headers.getSetCookie?.() ?? [];
   if (setCookie.length > 0) cookie = setCookie.map((c) => c.split(";")[0]).join("; ");
   const data = await res.json().catch(() => ({}));
-  return { status: res.status, data };
+  return { status: res.status, data, setCookie };
 }
 
 const today = new Date().toISOString().slice(0, 10);
@@ -522,6 +522,98 @@ let partialScheduledId = "";
       data.transactions.length >= 2 &&
       !JSON.stringify(data).includes("pinHash")
   );
+}
+
+// 16b. Link mời dùng một lần + thiết bị tin cậy
+{
+  const ownerCookie = cookie;
+
+  const created = await api("/api/members", {
+    method: "POST",
+    body: JSON.stringify({ name: "Người được mời", username: "invited", role: "ADULT" }),
+  });
+  const invitedId = created.data.data?.id ?? "";
+  ok(
+    "Tạo thành viên chưa cần PIN",
+    created.data.success && Boolean(invitedId),
+    created.data.error ?? ""
+  );
+
+  const invite = await api("/api/family/invites", {
+    method: "POST",
+    body: JSON.stringify({ userId: invitedId }),
+  });
+  const inviteUrl = invite.data.data?.url ?? "";
+  const token = inviteUrl.split("/join/")[1] ?? "";
+  ok("Tạo link mời dùng một lần", invite.data.success && token.length > 20);
+  ok(
+    "Link mời dùng đúng địa chỉ đang mở",
+    inviteUrl.startsWith(BASE),
+    inviteUrl.replace(token, `${token.slice(0, 8)}…`)
+  );
+
+  const preview = await api(`/api/join/${token}`, {}, false);
+  ok(
+    "Xem trước link mời",
+    preview.data.success && preview.data.data?.memberName === "Người được mời",
+    preview.data.error ?? ""
+  );
+
+  cookie = "";
+  const join = await api(
+    `/api/join/${token}`,
+    { method: "POST", body: JSON.stringify({ pin: "2468" }) },
+    false
+  );
+  ok(
+    "Mở link, đặt PIN và vào nhà",
+    join.data.success && join.data.data?.username === "invited",
+    join.data.error ?? ""
+  );
+
+  const deviceOnly = join.setCookie.find((c) => c.startsWith("thuchi_device="))?.split(";")[0] ?? "";
+  ok("Thiết bị sau khi vào được ghi nhớ", Boolean(deviceOnly));
+
+  cookie = "";
+  const oneTap = await api("/api/auth/me", { headers: { Cookie: deviceOnly } }, false);
+  ok(
+    "1 chạm: chỉ cookie thiết bị vẫn vào được",
+    oneTap.data.success && oneTap.data.data?.username === "invited"
+  );
+
+  const reuse = await api(`/api/join/${token}`, {}, false);
+  ok("Link mời đã dùng bị từ chối", reuse.status === 410);
+
+  cookie = ownerCookie;
+  const ownerLogin = await api("/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ inviteCode, username: "tester", pin: "4321" }),
+  });
+  ok("Chủ nhà đăng nhập lại trên thiết bị", ownerLogin.data.success, ownerLogin.data.error ?? "");
+
+  const devices = await api("/api/auth/devices");
+  ok(
+    "Danh sách thiết bị có máy hiện tại",
+    devices.data.success && devices.data.data?.some((d) => d.current),
+    `${devices.data.data?.length ?? 0} thiết bị`
+  );
+
+  const inviteeDevice = devices.data.data?.find((d) => d.user?.username === "invited");
+  ok("Thiết bị của người được mời cũng hiện", Boolean(inviteeDevice));
+
+  if (inviteeDevice) {
+    const revoke = await api(`/api/auth/devices?id=${inviteeDevice.id}`, { method: "DELETE" });
+    ok("Thu hồi thiết bị người được mời", revoke.data.success, revoke.data.error ?? "");
+
+    const after = await api("/api/auth/devices");
+    ok(
+      "Thiết bị đã thu hồi biến mất khỏi danh sách",
+      !after.data.data?.some((d) => d.id === inviteeDevice.id)
+    );
+  }
+
+  const archived = await api(`/api/members?id=${invitedId}`, { method: "DELETE" });
+  ok("Lưu trữ thành viên được mời", archived.data.success, archived.data.error ?? "");
 }
 
 // 17. Xoá vĩnh viễn dữ liệu nhà (phải gõ đúng tên)

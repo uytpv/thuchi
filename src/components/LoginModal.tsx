@@ -1,7 +1,16 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Lock, ArrowRight, KeyRound, User, Home, PlusCircle } from "lucide-react";
+import {
+  ArrowRight,
+  Home,
+  KeyRound,
+  Link2,
+  Lock,
+  Smartphone,
+  User,
+  PlusCircle,
+} from "lucide-react";
 
 export interface FamilyMember {
   id: string;
@@ -73,19 +82,36 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onLoginSuccess, 
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-zinc-950/80 backdrop-blur-md">
-      <div className="w-full max-w-md overflow-hidden rounded-3xl border border-zinc-200 bg-white p-6 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900 sm:p-8">
+    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-zinc-950/80 p-4 backdrop-blur-md">
+      <div className="my-auto w-full max-w-md overflow-hidden rounded-3xl border border-zinc-200 bg-white p-6 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900 sm:p-8">
         <div className="space-y-1 text-center">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-tr from-blue-600 to-indigo-600 text-2xl text-white shadow-lg shadow-blue-500/20">
             💶
           </div>
-          <h2 className="pt-2 text-xl font-bold text-zinc-900 dark:text-zinc-50">Đăng nhập nhà của bạn</h2>
-          <p className="text-xs text-zinc-500 dark:text-zinc-400">
-            Nhập mã nhà và PIN. Thiết bị này sẽ ghi nhớ mã nhà.
+          <h2 className="pt-2 text-xl font-bold text-zinc-900 dark:text-zinc-50">Chào mừng đến THU CHI</h2>
+          <p className="text-xs text-zinc-500 dark:text-zinc-400">Quản lý dòng tiền thông minh</p>
+        </div>
+
+        {/* Cách vào dễ nhất: link mời */}
+        <div className="mt-5 rounded-2xl border border-emerald-200 bg-emerald-50 p-3.5 dark:border-emerald-900/50 dark:bg-emerald-950/20">
+          <p className="flex items-start gap-2 text-xs leading-relaxed text-emerald-800 dark:text-emerald-300">
+            <Link2 className="mt-0.5 h-4 w-4 shrink-0" />
+            <span>
+              <strong className="font-bold">Được mời vào nhà?</strong> Mở link người nhà gửi qua
+              Zalo/Messenger. Link tự đặt PIN và đưa bạn vào luôn — không cần mã nhà.
+            </span>
           </p>
         </div>
 
-        <form onSubmit={handleLogin} className="mt-6 space-y-3">
+        <div className="mt-5 flex items-center gap-2">
+          <div className="h-px flex-1 bg-zinc-200 dark:bg-zinc-800" />
+          <span className="text-[10px] font-semibold uppercase tracking-wide text-zinc-400">
+            Hoặc đăng nhập bằng mã nhà
+          </span>
+          <div className="h-px flex-1 bg-zinc-200 dark:bg-zinc-800" />
+        </div>
+
+        <form onSubmit={handleLogin} className="mt-4 space-y-3">
           <Field icon={<Home className="h-4 w-4" />} label="Mã nhà">
             <input
               required
@@ -93,7 +119,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onLoginSuccess, 
               onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
               placeholder="VD: Y6H9Y9V8"
               maxLength={12}
-              className="w-full bg-transparent text-sm font-mono font-bold uppercase tracking-widest text-zinc-900 outline-none dark:text-zinc-50"
+              className="w-full bg-transparent font-mono text-sm font-bold uppercase tracking-widest text-zinc-900 outline-none dark:text-zinc-50"
             />
           </Field>
 
@@ -132,7 +158,12 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onLoginSuccess, 
           </button>
         </form>
 
-        <div className="mt-5 border-t border-zinc-100 pt-4 text-center dark:border-zinc-800">
+        <p className="mt-3 flex items-center justify-center gap-1.5 text-center text-[10px] text-zinc-400">
+          <Smartphone className="h-3 w-3 shrink-0" />
+          Thiết bị này được ghi nhớ 1 năm — lần sau mở app là vào thẳng.
+        </p>
+
+        <div className="mt-4 border-t border-zinc-100 pt-4 text-center dark:border-zinc-800">
           <button
             onClick={onCreateFamily}
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 hover:underline dark:text-blue-400"

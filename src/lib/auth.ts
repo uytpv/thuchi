@@ -1,11 +1,14 @@
 // Xác thực: PIN băm bằng scrypt, session là token ký HMAC (không cần thư viện ngoài).
 
-import { createHmac, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import type { NextResponse } from "next/server";
 
 export const SESSION_COOKIE = "thuchi_session";
 export const SESSION_MAX_AGE = 60 * 60 * 24 * 30; // 30 ngày
+
+export const DEVICE_COOKIE = "thuchi_device";
+export const DEVICE_MAX_AGE = 60 * 60 * 24 * 365; // 1 năm — thiết bị tin cậy
 
 export type SessionPayload = {
   userId: string;
@@ -96,13 +99,13 @@ export async function getSession(): Promise<SessionPayload | null> {
   return readSessionToken(store.get(SESSION_COOKIE)?.value);
 }
 
-function cookieOptions() {
+function cookieOptions(maxAge: number = SESSION_MAX_AGE) {
   return {
     httpOnly: true,
     sameSite: "lax" as const,
     secure: process.env.NODE_ENV === "production",
     path: "/",
-    maxAge: SESSION_MAX_AGE,
+    maxAge,
   };
 }
 
@@ -112,6 +115,65 @@ export function setSessionCookie(response: NextResponse, token: string) {
 
 export function clearSessionCookie(response: NextResponse) {
   response.cookies.set(SESSION_COOKIE, "", { ...cookieOptions(), maxAge: 0 });
+}
+
+// ---------------------------------------------------------------------------
+// Thiết bị tin cậy (đăng nhập 1 chạm)
+// ---------------------------------------------------------------------------
+
+/** Token ngẫu nhiên 256-bit, chỉ trả về một lần cho client. */
+export function generateOpaqueToken(bytes = 32): string {
+  return randomBytes(bytes).toString("base64url");
+}
+
+/** Chỉ lưu hash SHA-256 của token trong DB. */
+export function hashToken(token: string): string {
+  return createHash("sha256").update(token).digest("hex");
+}
+
+export function setDeviceCookie(response: NextResponse, token: string) {
+  response.cookies.set(DEVICE_COOKIE, token, cookieOptions(DEVICE_MAX_AGE));
+}
+
+export function clearDeviceCookie(response: NextResponse) {
+  response.cookies.set(DEVICE_COOKIE, "", { ...cookieOptions(DEVICE_MAX_AGE), maxAge: 0 });
+}
+
+export async function getDeviceToken(): Promise<string | null> {
+  const store = await cookies();
+  return store.get(DEVICE_COOKIE)?.value ?? null;
+}
+
+/** Nhãn thân thiện cho danh sách thiết bị, suy ra từ User-Agent. */
+export function deviceLabelFromUserAgent(ua: string | null | undefined): string {
+  const s = ua ?? "";
+  const browser = /Edg\//.test(s)
+    ? "Edge"
+    : /OPR\//.test(s)
+    ? "Opera"
+    : /Chrome\//.test(s)
+    ? "Chrome"
+    : /Firefox\//.test(s)
+    ? "Firefox"
+    : /Safari\//.test(s)
+    ? "Safari"
+    : "Trình duyệt";
+
+  const os = /iPhone/.test(s)
+    ? "iPhone"
+    : /iPad/.test(s)
+    ? "iPad"
+    : /Android/.test(s)
+    ? "Android"
+    : /Windows/.test(s)
+    ? "Windows"
+    : /Mac OS X/.test(s)
+    ? "Mac"
+    : /Linux/.test(s)
+    ? "Linux"
+    : "Thiết bị";
+
+  return `${browser} · ${os}`;
 }
 
 /** Sinh mã mời nhà: 8 ký tự, bỏ các ký tự dễ nhầm (0/O, 1/I). */

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { hashPin } from "@/lib/auth";
+import { generateOpaqueToken, hashPin } from "@/lib/auth";
 import { badRequest, getAuth, notFound, serverError, unauthorized } from "@/lib/api";
 
 export async function GET() {
@@ -23,7 +23,8 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     const name = String(body.name ?? "").trim();
-    const pin = String(body.pin ?? "").trim();
+    const rawPin = body.pin === undefined || body.pin === null ? "" : String(body.pin).trim();
+    const pin = rawPin || null;
     const role = String(body.role ?? "ADULT");
     const avatar = body.avatar ? String(body.avatar) : "👤";
     const color = body.color ? String(body.color) : "blue";
@@ -39,7 +40,7 @@ export async function POST(req: NextRequest) {
     }
 
     if (!name || !username) return badRequest("Tên và tên đăng nhập là bắt buộc");
-    if (!/^\d{4,12}$/.test(pin)) return badRequest("PIN phải là 4-12 chữ số");
+    if (pin !== null && !/^\d{4,12}$/.test(pin)) return badRequest("PIN phải là 4-12 chữ số");
 
     const existing = await prisma.user.findFirst({
       where: { familyId: auth.family.id, username },
@@ -52,7 +53,8 @@ export async function POST(req: NextRequest) {
         username,
         name,
         role,
-        pinHash: hashPin(pin),
+        // Không có PIN: khoá tạm bằng một chuỗi ngẫu nhiên, thành viên tự đặt PIN qua link mời.
+        pinHash: hashPin(pin ?? generateOpaqueToken()),
         avatar,
         color,
       },
@@ -119,7 +121,19 @@ export async function DELETE(req: NextRequest) {
     if (!member) return notFound("Không tìm thấy thành viên");
     if (member.role === "OWNER") return badRequest("Không thể lưu trữ chủ nhà");
 
-    await prisma.user.update({ where: { id }, data: { archivedAt: new Date() } });
+    const now = new Date();
+    await prisma.$transaction([
+      prisma.user.update({ where: { id }, data: { archivedAt: now } }),
+      // Thu hồi mọi đường vào cũ của thành viên này.
+      prisma.trustedDevice.updateMany({
+        where: { userId: id, revokedAt: null },
+        data: { revokedAt: now },
+      }),
+      prisma.inviteToken.updateMany({
+        where: { userId: id, usedAt: null },
+        data: { usedAt: now },
+      }),
+    ]);
     return NextResponse.json({ success: true, message: `Đã lưu trữ "${member.name}"` });
   } catch (error) {
     return serverError("Lỗi lưu trữ thành viên", error);

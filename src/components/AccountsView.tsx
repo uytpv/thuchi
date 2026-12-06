@@ -517,7 +517,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
       {family && (
         <FamilySettings
           family={family}
-          memberCount={members.length}
+          members={members}
           isOwner={currentUserRole === "OWNER"}
           onFamilyNameSaved={onRefresh}
           onFamilyDeleted={() => onFamilyDeleted?.()}
