@@ -7,7 +7,8 @@ import {
   isoToDDMMYYYY,
   ddmmyyyyToISO,
 } from "@/lib/schedule";
-import { evaluateAmountExpression, formatMoney, isAmountExpression, parseAmountToMinor } from "@/lib/money";
+import { evaluateAmountExpression, isAmountExpression, parseAmountToMinor } from "@/lib/money";
+import { AmountInput } from "./AmountInput";
 
 export interface ConfirmableTransaction {
   id: string;
@@ -63,7 +64,11 @@ export const CompleteConfirmModal: React.FC<CompleteConfirmModalProps> = ({
       setActualDateIso(today);
       setDateDisplay(isoToDDMMYYYY(today));
       setPayAmount(String(item.amount));
-      setDeferDisplay("");
+      setDeferDisplay(
+        !item.scheduledItemId
+          ? isoToDDMMYYYY((item.expectedDate || today).slice(0, 10))
+          : ""
+      );
     }
   }, [item]);
 
@@ -77,7 +82,9 @@ export const CompleteConfirmModal: React.FC<CompleteConfirmModalProps> = ({
   const alreadyPaid =
     item.paidMinor != null ? item.paidMinor / 10 ** digits : Math.max(0, totalAmount - item.amount);
   const payValue = evaluateAmountExpression(payAmount) ?? NaN;
-  const isPartial = isScheduled && Number.isFinite(payValue) && payValue > 0 && payValue < item.amount - 0.005;
+  const payMinor = parseAmountToMinor(payAmount, item.currency);
+  const itemMinor = Math.round(item.amount * 10 ** digits);
+  const isPartial = payMinor !== null && payMinor > 0 && payMinor < itemMinor;
 
   const formatAmount = (amount: number, currency: string = "EUR") => {
     if (currency === "VND") {
@@ -116,26 +123,24 @@ export const CompleteConfirmModal: React.FC<CompleteConfirmModalProps> = ({
     }
 
     let payment: { amount: number; deferredDate?: string } | undefined;
-    if (isScheduled) {
-      if (!Number.isFinite(payValue) || payValue <= 0) {
-        alert("Số tiền trả lần này không hợp lệ");
-        return;
-      }
-      if (payValue > item.amount + 0.005) {
-        alert(`Số tiền vượt quá phần còn lại (${formatAmount(item.amount, item.currency)})`);
-        return;
-      }
-      let deferredDate: string | undefined;
-      if (isPartial && deferDisplay.trim()) {
-        const iso = ddmmyyyyToISO(deferDisplay);
-        if (!iso) {
-          alert("Ngày hẹn trả không hợp lệ theo định dạng dd/mm/yyyy");
-          return;
-        }
-        deferredDate = iso;
-      }
-      payment = { amount: payValue, deferredDate };
+    if (payMinor === null || !Number.isFinite(payValue) || payValue <= 0) {
+      alert(isExpense ? "Số tiền đã chi không hợp lệ" : "Số tiền đã thu không hợp lệ");
+      return;
     }
+    if (payMinor > itemMinor) {
+      alert(`Số tiền vượt quá phần còn lại (${formatAmount(item.amount, item.currency)})`);
+      return;
+    }
+    let deferredDate: string | undefined;
+    if (isPartial && deferDisplay.trim()) {
+      const iso = ddmmyyyyToISO(deferDisplay);
+      if (!iso) {
+        alert("Ngày hẹn trả không hợp lệ theo định dạng dd/mm/yyyy");
+        return;
+      }
+      deferredDate = iso;
+    }
+    payment = { amount: payValue, deferredDate };
 
     setLoading(true);
     try {
@@ -211,65 +216,53 @@ export const CompleteConfirmModal: React.FC<CompleteConfirmModalProps> = ({
             )}
           </div>
 
-          {isScheduled && (
-            <div className="space-y-3">
+          <div className="space-y-3">
+            <div>
+              <label className="block text-xs font-semibold text-zinc-600 dark:text-zinc-400 mb-1.5">
+                {isExpense ? `Số tiền đã chi lần này (${item.currency}) *` : `Số tiền đã thu lần này (${item.currency}) *`}
+              </label>
+              <AmountInput
+                required
+                value={payAmount}
+                onChange={setPayAmount}
+                currency={item.currency}
+                placeholder="200 hoặc 100+100"
+                inputClassName="w-full px-4 py-2.5 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-sm font-bold text-zinc-900 dark:text-zinc-50 focus:ring-2 focus:ring-emerald-500 outline-none"
+              />
+              {isPartial && Number.isFinite(payValue) && (
+                <p className="text-[11px] text-amber-600 dark:text-amber-400 mt-1.5">
+                  {isScheduled
+                    ? `Còn lại ${formatAmount(item.amount - payValue, item.currency)} sẽ vẫn nằm trong dự báo.`
+                    : `Còn lại ${formatAmount(item.amount - payValue, item.currency)} sẽ giữ ở trạng thái Dự kiến ("${item.title.endsWith(" (Còn lại)") ? item.title : `${item.title} (Còn lại)`}").`}
+                </p>
+              )}
+            </div>
+
+            {isPartial && (
               <div>
                 <label className="block text-xs font-semibold text-zinc-600 dark:text-zinc-400 mb-1.5">
-                  Số tiền trả lần này ({item.currency}) *
+                  {isScheduled
+                    ? "Hẹn trả phần còn lại (dd/mm/yyyy, không bắt buộc)"
+                    : "Ngày dự kiến phần còn lại (dd/mm/yyyy)"}
                 </label>
                 <input
                   type="text"
-                  inputMode="decimal"
-                  required
-                  value={payAmount}
+                  inputMode="numeric"
+                  placeholder="vd: 05/12/2026"
+                  value={deferDisplay}
                   onChange={(e) =>
-                    setPayAmount(e.target.value.replace(/[^\d.,+\-*/()×÷\s]/g, ""))
+                    setDeferDisplay(e.target.value.replace(/[^\d/]/g, "").slice(0, 10))
                   }
-                  placeholder="200 hoặc 100+100"
                   className="w-full px-4 py-2.5 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-sm font-bold text-zinc-900 dark:text-zinc-50 focus:ring-2 focus:ring-emerald-500 outline-none"
                 />
-                {isAmountExpression(payAmount) &&
-                  (() => {
-                    const minor = parseAmountToMinor(payAmount, item.currency);
-                    return minor !== null ? (
-                      <p className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 mt-1">
-                        = {formatMoney(minor, item.currency)}
-                      </p>
-                    ) : (
-                      <p className="text-[11px] font-semibold text-red-500 mt-1">
-                        Phép tính chưa hợp lệ
-                      </p>
-                    );
-                  })()}
-                {isPartial && (
-                  <p className="text-[11px] text-amber-600 dark:text-amber-400 mt-1.5">
-                    Còn lại {formatAmount(item.amount - payValue, item.currency)} sẽ vẫn nằm trong dự báo.
-                  </p>
-                )}
+                <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-1.5">
+                  {isScheduled
+                    ? "Dự báo sẽ dời phần còn lại sang ngày này. Bỏ trống nếu chưa biết."
+                    : "Ngày dự kiến thu/chi cho khoản còn lại."}
+                </p>
               </div>
-
-              {isPartial && (
-                <div>
-                  <label className="block text-xs font-semibold text-zinc-600 dark:text-zinc-400 mb-1.5">
-                    Hẹn trả phần còn lại (dd/mm/yyyy, không bắt buộc)
-                  </label>
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    placeholder="vd: 05/12/2026"
-                    value={deferDisplay}
-                    onChange={(e) =>
-                      setDeferDisplay(e.target.value.replace(/[^\d/]/g, "").slice(0, 10))
-                    }
-                    className="w-full px-4 py-2.5 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-sm font-bold text-zinc-900 dark:text-zinc-50 focus:ring-2 focus:ring-emerald-500 outline-none"
-                  />
-                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-1.5">
-                    Dự báo sẽ dời phần còn lại sang ngày này. Bỏ trống nếu chưa biết.
-                  </p>
-                </div>
-              )}
-            </div>
-          )}
+            )}
+          </div>
 
           <div>
             <label className="block text-xs font-semibold text-zinc-600 dark:text-zinc-400 mb-1.5">

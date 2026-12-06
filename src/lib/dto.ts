@@ -32,6 +32,8 @@ export type AccountDTO = {
   id: string;
   name: string;
   owner: string;
+  ownerName: string;
+  ownerArchived: boolean;
   ownerId: string | null;
   currency: string;
   initialBalance: number;
@@ -49,7 +51,7 @@ type AccountLike = {
   id: string;
   name: string;
   ownerId: string | null;
-  owner?: { username: string } | null;
+  owner?: { username: string; name?: string; archivedAt?: Date | null } | null;
   currency: string;
   initialBalanceMinor: number;
   reservedAmountMinor: number;
@@ -66,6 +68,8 @@ export function accountToDTO(account: AccountLike, balanceMinor?: number): Accou
     id: account.id,
     name: account.name,
     owner: account.owner?.username ?? "",
+    ownerName: account.owner?.name ?? "",
+    ownerArchived: Boolean(account.owner?.archivedAt),
     ownerId: account.ownerId,
     currency: account.currency,
     initialBalance: minorToNumber(account.initialBalanceMinor, account.currency),

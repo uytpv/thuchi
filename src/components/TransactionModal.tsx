@@ -12,7 +12,8 @@ import {
   RepeatMode,
   RepeatIntervalUnit,
 } from "@/lib/schedule";
-import { formatMoney, isAmountExpression, parseAmountToMinor } from "@/lib/money";
+import { formatMoney, parseAmountToMinor } from "@/lib/money";
+import { AmountInput } from "./AmountInput";
 
 interface Account {
   id: string;
@@ -240,17 +241,15 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
             <label className="block text-xs font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
               Số tiền
             </label>
-            <div className="flex gap-2">
-              <input
-                type="text"
-                inputMode="decimal"
+            <div className="flex gap-2 items-start">
+              <AmountInput
                 required
                 value={amount}
-                onChange={(e) =>
-                  setAmount(e.target.value.replace(/[^\d.,+\-*/()×÷\s]/g, ""))
-                }
-                placeholder="15 hoặc 10+5"
-                className="flex-1 px-4 py-2.5 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-2xl text-lg font-bold text-zinc-900 dark:text-zinc-50 focus:ring-2 focus:ring-blue-500 outline-none"
+                onChange={setAmount}
+                currency={currency}
+                placeholder="15 hoặc 10x2"
+                className="flex-1"
+                inputClassName="w-full px-4 py-2.5 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-2xl text-lg font-bold text-zinc-900 dark:text-zinc-50 focus:ring-2 focus:ring-blue-500 outline-none"
               />
               <select
                 value={currency}
@@ -261,19 +260,6 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                 <option value="VND">VND (₫)</option>
               </select>
             </div>
-            {isAmountExpression(amount) &&
-              (() => {
-                const minor = parseAmountToMinor(amount, currency);
-                return minor !== null ? (
-                  <p className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 mt-1">
-                    = {formatMoney(minor, currency)}
-                  </p>
-                ) : (
-                  <p className="text-[11px] font-semibold text-red-500 mt-1">
-                    Phép tính chưa hợp lệ
-                  </p>
-                );
-              })()}
           </div>
 
           {/* Tiêu đề & Gợi ý nhanh */}

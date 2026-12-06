@@ -18,6 +18,7 @@ hoặc bằng **tên đăng nhập + PIN** — mã nhà chỉ cần khi có nhi�
 - **"An toàn để chi" 7 ngày tới**: tổng phần dư an toàn của từng ví, chỉ rõ ví nào đang căng.
 - **Nhập sao kê CSV**: định dạng Phần Lan (`pvm;saaja;määrä`), xem trước, chống trùng khi nhập lại.
 - **Nhiều thành viên**: quyền ngang nhau; chủ nhà không thể bị lưu trữ; mọi thứ xóa đều là lưu trữ, trừ khi xóa cả nhà. Khi thêm thành viên, **tên đăng nhập được tự sinh bỏ dấu** (Tuyết Minh → `tuyet_minh`), sửa được và hiện rõ để đăng nhập.
+- **Lưu trữ thành viên**: thành viên mất quyền đăng nhập và bị thu hồi mọi thiết bị/lời mời, nhưng giao dịch cũ và ví vẫn giữ nguyên (ví vẫn ghi tên người đã lưu trữ và vẫn tính vào số dư). Trước khi lưu trữ, hộp thoại hiện rõ số giao dịch, ví và ảnh hưởng dự báo; có thể chọn **dừng các khoản định kỳ** của người đó (mặc định, để dự báo 30/90 ngày không còn tính họ) hoặc **vẫn giữ trong dự báo**. Mọi thứ khôi phục được trong mục “Đã lưu trữ”.
 - **Mời bằng link + QR**: mỗi thành viên có link mời dùng một lần, hết hạn sau 7 ngày. Người nhận mở link, tự đặt PIN 4–8 số là vào; không phải nhớ mã nhà hay tên đăng nhập.
 - **Đăng nhập 1 chạm**: sau lần đầu, thiết bị được ghi nhớ 1 năm và tự vào lại khi phiên hết hạn. Trong Cài đặt có danh sách thiết bị và nút thu hồi từng máy; đăng xuất sẽ thu hồi thiết bị hiện tại.
 - **Không nhớ mã nhà**: chỉ cần tên đăng nhập + PIN, app tự tìm đúng nhà. Nếu hai nhà trùng cả tên lẫn PIN, app mới hỏi thêm mã nhà.

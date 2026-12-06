@@ -4,7 +4,8 @@ import React, { useEffect, useState } from "react";
 import { X, Check, TrendingUp, TrendingDown, ArrowRightLeft, History } from "lucide-react";
 import { FamilyMember } from "./LoginModal";
 import { getLocalTodayISO, isoToDDMMYYYY, ddmmyyyyToISO } from "@/lib/schedule";
-import { evaluateAmountExpression, formatMoney, isAmountExpression, parseAmountToMinor } from "@/lib/money";
+import { evaluateAmountExpression } from "@/lib/money";
+import { AmountInput } from "./AmountInput";
 
 interface Account {
   id: string;
@@ -235,15 +236,15 @@ export const EditTransactionModal: React.FC<EditTransactionModalProps> = ({
 
           <div>
             <label className="block text-xs font-semibold text-zinc-600 dark:text-zinc-400 mb-1">Số tiền</label>
-            <div className="flex gap-2">
-              <input
-                type="text"
-                inputMode="decimal"
+            <div className="flex gap-2 items-start">
+              <AmountInput
                 required
                 value={amount}
-                onChange={(e) => setAmount(e.target.value.replace(/[^\d.,+\-*/()×÷\s]/g, ""))}
-                placeholder="15 hoặc 10+5"
-                className="flex-1 px-4 py-2.5 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-2xl text-lg font-bold text-zinc-900 dark:text-zinc-50 focus:ring-2 focus:ring-blue-500 outline-none"
+                onChange={setAmount}
+                currency={currency}
+                placeholder="15 hoặc 10x2"
+                className="flex-1"
+                inputClassName="w-full px-4 py-2.5 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-2xl text-lg font-bold text-zinc-900 dark:text-zinc-50 focus:ring-2 focus:ring-blue-500 outline-none"
               />
               <select
                 value={currency}
@@ -254,19 +255,6 @@ export const EditTransactionModal: React.FC<EditTransactionModalProps> = ({
                 <option value="VND">VND (₫)</option>
               </select>
             </div>
-            {isAmountExpression(amount) &&
-              (() => {
-                const minor = parseAmountToMinor(amount, currency);
-                return minor !== null ? (
-                  <p className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 mt-1">
-                    = {formatMoney(minor, currency)}
-                  </p>
-                ) : (
-                  <p className="text-[11px] font-semibold text-red-500 mt-1">
-                    Phép tính chưa hợp lệ
-                  </p>
-                );
-              })()}
           </div>
 
           <div>
@@ -379,27 +367,13 @@ export const EditTransactionModal: React.FC<EditTransactionModalProps> = ({
               <label className="block text-xs font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
                 Số tiền nhận ở ví đích (nếu khác tiền tệ)
               </label>
-              <input
-                type="text"
-                inputMode="decimal"
+              <AmountInput
                 value={toAmount}
-                onChange={(e) => setToAmount(e.target.value.replace(/[^\d.,+\-*/()×÷\s]/g, ""))}
+                onChange={setToAmount}
+                currency={accounts.find((a) => a.id === toAccountId)?.currency ?? currency}
                 placeholder="Để trống = tự quy đổi"
-                className="w-full px-4 py-2 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-sm text-zinc-900 dark:text-zinc-50 outline-none"
+                inputClassName="w-full px-4 py-2 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-sm text-zinc-900 dark:text-zinc-50 outline-none"
               />
-              {isAmountExpression(toAmount) &&
-                (() => {
-                  const minor = parseAmountToMinor(toAmount, accounts.find((a) => a.id === toAccountId)?.currency ?? currency);
-                  return minor !== null ? (
-                    <p className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 mt-1">
-                      = {formatMoney(minor, accounts.find((a) => a.id === toAccountId)?.currency ?? currency)}
-                    </p>
-                  ) : (
-                    <p className="text-[11px] font-semibold text-red-500 mt-1">
-                      Phép tính chưa hợp lệ
-                    </p>
-                  );
-                })()}
             </div>
           )}
 

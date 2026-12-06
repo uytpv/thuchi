@@ -327,6 +327,135 @@ if (forecastEvent) {
   }
 }
 
+// 11c. Lưu trữ thành viên: giữ dữ liệu, dừng dự báo, khôi phục
+{
+  const ownerCookie = cookie;
+
+  const created = await api("/api/members", {
+    method: "POST",
+    body: JSON.stringify({ name: "Người rời nhà", username: "leaver", role: "ADULT", pin: "1357" }),
+  });
+  const leaverId = created.data.data?.id ?? "";
+  ok("Tạo thành viên có PIN để thử lưu trữ", created.data.success && Boolean(leaverId));
+
+  const leaverAccount = await api("/api/accounts", {
+    method: "POST",
+    body: JSON.stringify({
+      name: "Ví của người rời",
+      owner: "leaver",
+      currency: "EUR",
+      initialBalance: 50,
+    }),
+  });
+  const leaverAccountId = leaverAccount.data.data?.id ?? "";
+  ok("Tạo ví đứng tên thành viên", leaverAccount.data.success && Boolean(leaverAccountId));
+
+  const rule = await api("/api/recurring", {
+    method: "POST",
+    body: JSON.stringify({
+      title: "Khoản của người rời",
+      type: "EXPENSE",
+      amount: 100,
+      currency: "EUR",
+      frequency: "MONTHLY",
+      dueDay: 15,
+      startDate: today,
+      payer: "leaver",
+      accountId: leaverAccountId,
+    }),
+  });
+  const leaverRuleId = rule.data.data?.id ?? "";
+  ok("Tạo khoản định kỳ của thành viên", rule.data.success && Boolean(leaverRuleId));
+
+  const tx = await api("/api/transactions", {
+    method: "POST",
+    body: JSON.stringify({
+      title: "Giao dịch của người rời",
+      type: "EXPENSE",
+      amount: 20,
+      currency: "EUR",
+      accountId: leaverAccountId,
+      payer: "leaver",
+      status: "COMPLETED",
+      actualDate: today,
+    }),
+  });
+  ok("Tạo giao dịch của thành viên", tx.data.success, tx.data.error ?? "");
+
+  const preview = await api(`/api/members?preview=${leaverId}`);
+  ok(
+    "Xem trước đúng giao dịch, ví và khoản định kỳ",
+    preview.data.success &&
+      preview.data.data?.transactionCount === 1 &&
+      preview.data.data?.accounts?.length === 1 &&
+      preview.data.data?.scheduled?.some((s) => s.id === leaverRuleId && s.active),
+    JSON.stringify(preview.data.data?.impact30 ?? {})
+  );
+
+  const del = await api(`/api/members?id=${leaverId}`, { method: "DELETE" });
+  ok(
+    "Lưu trữ thành viên + tạm dừng khoản định kỳ",
+    del.data.success && del.data.data?.pausedScheduled === 1,
+    del.data.error ?? `paused=${del.data.data?.pausedScheduled}`
+  );
+
+  cookie = "";
+  const login = await api("/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ inviteCode, username: "leaver", pin: "1357" }),
+  });
+  ok("Thành viên đã lưu trữ không đăng nhập được", login.status === 401);
+  cookie = ownerCookie;
+
+  const members = await api("/api/members");
+  ok(
+    "Thành viên đã lưu trữ rời danh sách hoạt động",
+    !members.data.data?.some((m) => m.id === leaverId)
+  );
+  ok(
+    "Thành viên hiện trong danh sách đã lưu trữ",
+    members.data.archived?.some((m) => m.id === leaverId)
+  );
+
+  const rules = await api("/api/recurring");
+  const ruleAfter = rules.data.data?.find((r) => r.id === leaverRuleId);
+  ok("Khoản định kỳ không còn trong dự báo", ruleAfter && ruleAfter.active === false);
+
+  const accounts = await api("/api/accounts");
+  const accountAfter = accounts.data.data?.accounts?.find((a) => a.id === leaverAccountId);
+  ok(
+    "Ví vẫn giữ và ghi rõ người đã lưu trữ",
+    Boolean(accountAfter) &&
+      accountAfter.ownerArchived === true &&
+      accountAfter.ownerName === "Người rời nhà",
+    accountAfter ? `${accountAfter.ownerName} archived=${accountAfter.ownerArchived}` : "mất ví"
+  );
+
+  const txs = await api("/api/transactions");
+  ok(
+    "Giao dịch cũ vẫn giữ nguyên",
+    txs.data.data?.some((t) => t.title === "Giao dịch của người rời")
+  );
+
+  const restore = await api("/api/members", {
+    method: "PATCH",
+    body: JSON.stringify({ id: leaverId, restore: true }),
+  });
+  ok(
+    "Khôi phục thành viên + khoản định kỳ",
+    restore.data.success && restore.data.data?.resumedScheduled === 1,
+    restore.data.error ?? ""
+  );
+
+  const rulesAfterRestore = await api("/api/recurring");
+  const restoredRule = rulesAfterRestore.data.data?.find((r) => r.id === leaverRuleId);
+  ok("Khoản định kỳ chạy lại sau khôi phục", restoredRule?.active === true);
+
+  const owner = members.data.data?.find((m) => m.username === ownerUsername);
+  const self = await api(`/api/members?id=${owner?.id}`, { method: "DELETE" });
+  ok("Không thể tự lưu trữ chính mình", self.status === 400, self.data.error ?? "");
+}
+
 // 12. Chuyển tiền giữa hai ví khác tiền tệ
 {
   const created = await api("/api/accounts", {

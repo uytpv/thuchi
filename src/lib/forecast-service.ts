@@ -222,13 +222,13 @@ export async function loadForecast(family: FamilyLike): Promise<LoadedForecast> 
     }
   }
 
-  // Giao dịch đã lên lịch (PLANNED) nhưng không thuộc khoản định kỳ
+  // Giao dịch đã lên lịch (PLANNED) — bao gồm cả các khoản quá hạn (expectedDate < today)
   const planned = await prisma.transaction.findMany({
     where: {
       familyId: family.id,
       status: "PLANNED",
       archivedAt: null,
-      expectedDate: { gte: today, lte: horizonEnd },
+      expectedDate: { lte: horizonEnd },
     },
     select: {
       id: true,
@@ -249,6 +249,14 @@ export async function loadForecast(family: FamilyLike): Promise<LoadedForecast> 
     if (!tx.expectedDate) continue;
     const accountId = tx.accountId ?? defaultAccountId;
     if (!accountId) continue;
+    const account = accounts.find((a) => a.id === accountId);
+
+    const dueDate = tx.expectedDate.slice(0, 10);
+    const isOverdue = compareISO(dueDate, today) < 0;
+    const eventDate = isOverdue ? today : dueDate;
+    const amountInAccount = account
+      ? convertMinor(tx.amountMinor, tx.currency, account.currency, family.eurVndRate)
+      : tx.amountMinor;
 
     const targetAccount =
       tx.type === "TRANSFER" && tx.toAccountId ? accounts.find((a) => a.id === tx.toAccountId) : undefined;
@@ -260,15 +268,17 @@ export async function loadForecast(family: FamilyLike): Promise<LoadedForecast> 
     events.push({
       id: `tx_${tx.id}`,
       label: tx.title,
-      date: tx.expectedDate.slice(0, 10),
+      date: eventDate,
       type: tx.type === "TRANSFER" ? "TRANSFER" : tx.type === "INCOME" ? "PLANNED_INCOME" : "PLANNED_EXPENSE",
-      amountMinor: tx.amountMinor,
+      amountMinor: amountInAccount,
       accountId: tx.accountId ?? accountId,
       toAccountId: tx.toAccountId,
       toAmountMinor,
       certainty: "fixed",
       source: "planned",
       categoryId: tx.categoryId,
+      displayDate: isOverdue ? dueDate : null,
+      overdue: isOverdue,
     });
   }
 

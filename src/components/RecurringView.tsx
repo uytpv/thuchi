@@ -12,7 +12,7 @@ import {
   Check,
 } from "lucide-react";
 import { FamilyMember } from "./LoginModal";
-import { formatMoney, isAmountExpression, parseAmountToMinor } from "@/lib/money";
+import { AmountInput } from "./AmountInput";
 
 interface Account {
   id: string;
@@ -33,6 +33,7 @@ interface RecurringRule {
   amount: number;
   currency: string;
   payer: string;
+  payerName?: string;
   beneficiary: string;
   frequency: string;
   dueDay?: number;
@@ -241,28 +242,14 @@ export const RecurringView: React.FC<RecurringViewProps> = ({
               <label className="block text-xs font-semibold mb-1 text-zinc-600 dark:text-zinc-400">
                 Số tiền mỗi kỳ (€)
               </label>
-              <input
-                type="text"
-                inputMode="decimal"
+              <AmountInput
                 required
                 value={amount}
-                onChange={(e) => setAmount(e.target.value.replace(/[^\d.,+\-*/()×÷\s]/g, ""))}
+                onChange={setAmount}
+                currency="EUR"
                 placeholder="1014 hoặc 1000+14"
-                className="w-full px-3 py-2 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-sm font-bold outline-none focus:ring-2 focus:ring-blue-500"
+                inputClassName="w-full px-3 py-2 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-sm font-bold outline-none focus:ring-2 focus:ring-blue-500"
               />
-              {isAmountExpression(amount) &&
-                (() => {
-                  const minor = parseAmountToMinor(amount, "EUR");
-                  return minor !== null ? (
-                    <p className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 mt-1">
-                      = {formatMoney(minor, "EUR")}
-                    </p>
-                  ) : (
-                    <p className="text-[11px] font-semibold text-red-500 mt-1">
-                      Phép tính chưa hợp lệ
-                    </p>
-                  );
-                })()}
             </div>
 
             <div>
@@ -439,7 +426,11 @@ export const RecurringView: React.FC<RecurringViewProps> = ({
           return (
             <div
               key={r.id}
-              className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl p-5 shadow-sm space-y-3 relative group"
+              className={`bg-white dark:bg-zinc-900 border rounded-3xl p-5 shadow-sm space-y-3 relative group ${
+                r.active
+                  ? "border-zinc-200 dark:border-zinc-800"
+                  : "border-amber-200 bg-amber-50/30 dark:border-amber-900/50 dark:bg-amber-950/10"
+              }`}
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-center gap-3">
@@ -458,8 +449,13 @@ export const RecurringView: React.FC<RecurringViewProps> = ({
                   </div>
 
                   <div>
-                    <h3 className="font-bold text-base text-zinc-900 dark:text-zinc-50">
+                    <h3 className="font-bold text-base text-zinc-900 dark:text-zinc-50 flex flex-wrap items-center gap-2">
                       {r.title}
+                      {!r.active && (
+                        <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-700 dark:bg-amber-950/60 dark:text-amber-300">
+                          Tạm dừng · không tính dự báo
+                        </span>
+                      )}
                     </h3>
                     <div className="flex items-center gap-2 text-xs text-zinc-500 mt-0.5">
                       <span className="flex items-center gap-1 font-semibold text-blue-600 dark:text-blue-400">
@@ -483,7 +479,11 @@ export const RecurringView: React.FC<RecurringViewProps> = ({
                       {formatCurrency(r.amount, r.currency)}
                     </span>
                     <div className="text-[11px] text-zinc-400 font-medium">
-                      {payerMember ? `${payerMember.avatar} ${payerMember.name}` : r.payer}
+                      {payerMember
+                        ? `${payerMember.avatar} ${payerMember.name}`
+                        : r.payerName
+                          ? `${r.payerName} (đã lưu trữ)`
+                          : r.payer}
                     </div>
                   </div>
 

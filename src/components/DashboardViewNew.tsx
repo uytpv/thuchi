@@ -431,6 +431,11 @@ const DashboardView: React.FC<Props> = ({ data, selectedOwner, onMarkComplete, o
                     <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate flex items-center gap-1.5">
                       {isTransfer && <ArrowRightLeft className="w-3.5 h-3.5 text-zinc-400" />}
                       {event.label}
+                      {event.overdue && (
+                        <span className="rounded-full bg-red-100 px-1.5 py-0.5 text-[10px] font-bold text-red-700 dark:bg-red-950/60 dark:text-red-300">
+                          Quá hạn
+                        </span>
+                      )}
                       {event.certainty === "estimated" && (
                         <span className="rounded bg-amber-100 px-1 py-0.5 text-[9px] font-semibold text-amber-700 dark:bg-amber-950/60 dark:text-amber-300">
                           ước tính
@@ -500,10 +505,22 @@ const DashboardView: React.FC<Props> = ({ data, selectedOwner, onMarkComplete, o
       <section className="rounded-3xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
         <h2 className="font-bold text-zinc-900 dark:text-zinc-50 mb-3">Giao dịch gần đây</h2>
         <div className="divide-y divide-zinc-100 dark:divide-zinc-800">
-          {data.recentTransactions.map((tx) => (
+          {data.recentTransactions.map((tx) => {
+            const isOverdue =
+              tx.status === "PLANNED" &&
+              Boolean(tx.expectedDate) &&
+              tx.expectedDate!.slice(0, 10) < data.today;
+            return (
             <div key={tx.id} className="py-2.5 flex items-center justify-between gap-3">
               <div className="min-w-0">
-                <p className="text-sm font-medium truncate">{tx.title}</p>
+                <p className="text-sm font-medium truncate flex items-center gap-1.5">
+                  <span className="truncate">{tx.title}</span>
+                  {isOverdue && (
+                    <span className="rounded-full bg-red-100 px-1.5 py-0.5 text-[10px] font-bold text-red-700 dark:bg-red-950/60 dark:text-red-300 shrink-0">
+                      Quá hạn
+                    </span>
+                  )}
+                </p>
                 <p className="text-[11px] text-zinc-500">
                   {formatDDMMYYYY(tx.actualDate || tx.expectedDate)} • {tx.payer || "—"}
                   {tx.beneficiary ? ` → ${tx.beneficiary}` : ""}
@@ -521,7 +538,8 @@ const DashboardView: React.FC<Props> = ({ data, selectedOwner, onMarkComplete, o
                 <p className="text-[10px] text-zinc-400">{tx.status === "COMPLETED" ? "Đã xong" : "Dự kiến"}</p>
               </div>
             </div>
-          ))}
+            );
+          })}
           {data.recentTransactions.length === 0 && <p className="text-xs text-zinc-500 py-2">Chưa có giao dịch.</p>}
         </div>
       </section>

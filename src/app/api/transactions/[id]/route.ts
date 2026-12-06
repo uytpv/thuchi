@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { badRequest, getAuth, notFound, serverError, unauthorized } from "@/lib/api";
 import { convertMinor, formatMoney, fxToEur, parseAmountToMinor, toEurMinor } from "@/lib/money";
 import { txInclude, transactionToDTO } from "@/lib/dto";
-import { todayISO } from "@/lib/dates";
+import { isValidISODate, todayISO } from "@/lib/dates";
 import { getOccurrenceForPayment } from "@/lib/occurrences";
 import { transactionSnapshot, writeTransactionAudit } from "@/lib/audit";
 
@@ -126,6 +126,113 @@ export async function PUT(req: NextRequest, context: { params: Promise<{ id: str
             ? `Kỳ này đã trả ${formatMoney(otherPaid, item.currency)}, chỉ còn ${formatMoney(allowed, item.currency)}`
             : `Số tiền vượt quá giá trị kỳ (${formatMoney(allowed, item.currency)})`
         );
+      }
+    }
+
+    // Trả/thu một phần cho giao dịch PLANNED: cập nhật phần đã trả thành COMPLETED,
+    // tạo giao dịch PLANNED mới cho phần còn lại ("... (Còn lại)").
+    if (
+      existing.status === "PLANNED" &&
+      nextStatus === "COMPLETED" &&
+      body.paidAmount !== undefined &&
+      body.paidAmount !== null &&
+      body.paidAmount !== ""
+    ) {
+      const paidMinor = parseAmountToMinor(body.paidAmount, currency);
+      if (paidMinor === null || paidMinor <= 0) {
+        return badRequest("Số tiền thực tế không hợp lệ");
+      }
+      if (paidMinor > existing.amountMinor) {
+        return badRequest(`Số tiền vượt quá giá trị giao dịch (${formatMoney(existing.amountMinor, currency)})`);
+      }
+
+      if (paidMinor < existing.amountMinor) {
+        const remainingMinor = existing.amountMinor - paidMinor;
+        const rawRemainingDate = body.remainingExpectedDate
+          ? String(body.remainingExpectedDate).slice(0, 10)
+          : existing.expectedDate ?? today;
+        const remainingExpectedDate = isValidISODate(rawRemainingDate)
+          ? rawRemainingDate
+          : existing.expectedDate ?? today;
+
+        const paidToAmountMinor =
+          existing.type === "TRANSFER" && existing.toAmountMinor != null
+            ? Math.round((existing.toAmountMinor * paidMinor) / existing.amountMinor)
+            : existing.toAmountMinor;
+        const remainingToAmountMinor =
+          existing.type === "TRANSFER" && existing.toAmountMinor != null && paidToAmountMinor != null
+            ? existing.toAmountMinor - paidToAmountMinor
+            : existing.toAmountMinor;
+
+        const fx = fxToEur(currency, auth.family.eurVndRate);
+        const remainingTitle = existing.title.endsWith(" (Còn lại)")
+          ? existing.title
+          : `${existing.title} (Còn lại)`;
+
+        const [updatedPaid, createdRemaining] = await prisma.$transaction([
+          prisma.transaction.update({
+            where: { id },
+            data: {
+              amountMinor: paidMinor,
+              fxToEur: fx,
+              amountEurMinor: toEurMinor(paidMinor, currency, auth.family.eurVndRate),
+              toAmountMinor: paidToAmountMinor,
+              actualDate: actualDate ?? today,
+              status: "COMPLETED",
+            },
+            include: txInclude,
+          }),
+          prisma.transaction.create({
+            data: {
+              familyId: auth.family.id,
+              title: remainingTitle,
+              type: existing.type,
+              amountMinor: remainingMinor,
+              currency,
+              fxToEur: fx,
+              amountEurMinor: toEurMinor(remainingMinor, currency, auth.family.eurVndRate),
+              toAmountMinor: remainingToAmountMinor,
+              accountId,
+              toAccountId,
+              payerId: existing.payerId,
+              beneficiaryId: existing.beneficiaryId,
+              categoryId,
+              expectedDate: remainingExpectedDate,
+              actualDate: null,
+              status: "PLANNED",
+              notes: existing.notes,
+              iban: existing.iban,
+              viite: existing.viite,
+              virtualBarcode: existing.virtualBarcode,
+              payeeName: existing.payeeName,
+            },
+            include: txInclude,
+          }),
+        ]);
+
+        await Promise.all([
+          writeTransactionAudit({
+            familyId: auth.family.id,
+            transactionId: updatedPaid.id,
+            action: "UPDATE",
+            actorId: auth.user.id,
+            before: transactionSnapshot(existing),
+            after: transactionSnapshot(updatedPaid),
+          }),
+          writeTransactionAudit({
+            familyId: auth.family.id,
+            transactionId: createdRemaining.id,
+            action: "CREATE",
+            actorId: auth.user.id,
+            after: transactionSnapshot(createdRemaining),
+          }),
+        ]).catch((err) => console.error("Transaction audit failed:", err));
+
+        return NextResponse.json({
+          success: true,
+          data: transactionToDTO(updatedPaid),
+          remaining: transactionToDTO(createdRemaining),
+        });
       }
     }
 

@@ -79,7 +79,17 @@ export default function HomePage() {
       if (dashJson.success) setDashboardData(dashJson.data);
       if (txJson.success) setTransactions(txJson.data);
       if (recJson.success) setRecurringRules(recJson.data);
-      if (memberJson.success) setMembers(memberJson.data);
+      if (memberJson.success) {
+        const activeMembers: FamilyMember[] = memberJson.data;
+        setMembers(activeMembers);
+        // Nếu người đang lọc vừa bị lưu trữ, quay về xem cả nhà.
+        setSelectedOwner((prev) =>
+          prev === "ALL" ||
+          activeMembers.some((m) => m.username.toLowerCase() === prev.toLowerCase())
+            ? prev
+            : "ALL"
+        );
+      }
       if (accJson.success) {
         setAccounts(accJson.data.accounts || []);
         setCategories(accJson.data.categories || []);
@@ -213,10 +223,22 @@ export default function HomePage() {
         });
       } else {
         const realId = item.id.replace(/^tx_/, "");
+        const paidAmount = payment?.amount;
+        const isPartial =
+          paidAmount !== undefined && paidAmount > 0 && paidAmount < item.amount - 0.005;
         res = await fetch(`/api/transactions/${realId}`, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ status: "COMPLETED", actualDate: actualDateIso }),
+          body: JSON.stringify({
+            status: "COMPLETED",
+            actualDate: actualDateIso,
+            ...(isPartial
+              ? {
+                  paidAmount,
+                  remainingExpectedDate: payment?.deferredDate,
+                }
+              : {}),
+          }),
         });
       }
 
@@ -335,6 +357,7 @@ export default function HomePage() {
             onDeleteAccount={handleDeleteAccount}
             family={currentUser.family}
             currentUserRole={currentUser.role}
+            currentUsername={currentUser.username}
             onFamilyDeleted={handleLogout}
           />
         )}

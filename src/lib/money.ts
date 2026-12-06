@@ -22,11 +22,11 @@ export function parseAmountToMinor(input: string | number, currency: string): nu
 export function isAmountExpression(input: string | number): boolean {
   if (typeof input !== "string") return false;
   const raw = input.replace(/[\s\u00a0€$₫]/g, "").replace(/^-/, "");
-  return /[+\-*/×÷()]/.test(raw);
+  return /[+\-*/×xX÷()]/.test(raw);
 }
 
 /**
- * Tính giá trị biểu thức số học chỉ gồm + - * / và ngoặc.
+ * Tính giá trị biểu thức số học chỉ gồm + - * x / và ngoặc.
  * Không dùng eval; mỗi con số được đọc theo đúng quy ước tiền tệ của app.
  * Trả về null nếu chuỗi rỗng, sai cú pháp hoặc chia cho 0.
  */
@@ -37,7 +37,7 @@ export function evaluateAmountExpression(input: string | number): number | null 
 
   const raw = String(input)
     .replace(/[\s\u00a0€$₫]/g, "")
-    .replace(/×/g, "*")
+    .replace(/[×xX]/g, "*")
     .replace(/÷/g, "/");
   if (!raw) return null;
   if (!/^[\d.,+\-*/()]+$/.test(raw)) return null;

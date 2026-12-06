@@ -1,13 +1,16 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import {
+  Archive,
   Check,
   Copy,
   Download,
   Home as HomeIcon,
   KeyRound,
   Link2,
+  Loader2,
+  RotateCcw,
   ShieldAlert,
   Trash2,
   UserPlus,
@@ -17,6 +20,9 @@ import {
 import type { FamilyMember } from "./LoginModal";
 import { InviteLinkPanel } from "./InviteLinkPanel";
 import { DeviceManager } from "./DeviceManager";
+import { ArchiveMemberModal } from "./ArchiveMemberModal";
+
+type ArchivedMember = FamilyMember & { archivedAt?: string | null };
 
 interface FamilySettingsProps {
   family: {
@@ -28,7 +34,9 @@ interface FamilySettingsProps {
   };
   members: FamilyMember[];
   isOwner: boolean;
+  currentUsername?: string;
   onFamilyNameSaved: () => void;
+  onMembersChanged?: () => void;
   onFamilyDeleted: () => void;
 }
 
@@ -45,7 +53,9 @@ export const FamilySettings: React.FC<FamilySettingsProps> = ({
   family,
   members,
   isOwner,
+  currentUsername,
   onFamilyNameSaved,
+  onMembersChanged,
   onFamilyDeleted,
 }) => {
   const [name, setName] = useState(family.name);
@@ -55,6 +65,51 @@ export const FamilySettings: React.FC<FamilySettingsProps> = ({
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState("");
   const [inviteMember, setInviteMember] = useState<FamilyMember | null>(null);
+  const [archiveMember, setArchiveMember] = useState<FamilyMember | null>(null);
+  const [archivedMembers, setArchivedMembers] = useState<ArchivedMember[]>([]);
+  const [restoringId, setRestoringId] = useState("");
+  const [memberError, setMemberError] = useState("");
+
+  const loadArchived = useCallback(async () => {
+    try {
+      const res = await fetch("/api/members");
+      const data = await res.json();
+      if (data.success) setArchivedMembers(data.archived ?? []);
+    } catch {
+      // Không chặn phần còn lại của cài đặt nếu tải danh sách lưu trữ lỗi.
+    }
+  }, []);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- tải danh sách thành viên đã lưu trữ từ API
+    loadArchived();
+  }, [loadArchived]);
+
+  const handleRestore = async (member: ArchivedMember) => {
+    if (restoringId) return;
+    if (!window.confirm(`Khôi phục "${member.name}"? Thành viên sẽ đăng nhập lại được.`)) return;
+
+    setRestoringId(member.id);
+    setMemberError("");
+    try {
+      const res = await fetch("/api/members", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: member.id, restore: true }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        await loadArchived();
+        onMembersChanged?.();
+      } else {
+        setMemberError(data.error || "Không khôi phục được thành viên");
+      }
+    } catch {
+      setMemberError("Lỗi kết nối");
+    } finally {
+      setRestoringId("");
+    }
+  };
 
   const handleCopyInvite = async () => {
     try {
@@ -213,9 +268,65 @@ export const FamilySettings: React.FC<FamilySettingsProps> = ({
                 <Link2 className="h-3.5 w-3.5" />
                 Link mời
               </button>
+              {member.role !== "OWNER" && member.username !== currentUsername && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMemberError("");
+                    setArchiveMember(member);
+                  }}
+                  title={`Lưu trữ ${member.name} (không xoá dữ liệu)`}
+                  aria-label={`Lưu trữ ${member.name}`}
+                  className="shrink-0 rounded-xl p-1.5 text-zinc-400 transition-colors hover:bg-amber-50 hover:text-amber-600 dark:hover:bg-amber-950/40 dark:hover:text-amber-400"
+                >
+                  <Archive className="h-4 w-4" />
+                </button>
+              )}
             </li>
           ))}
         </ul>
+
+        {memberError && <p className="mt-2 text-xs font-semibold text-red-600">{memberError}</p>}
+
+        {archivedMembers.length > 0 && (
+          <details className="mt-3 rounded-2xl border border-zinc-200 bg-zinc-50/60 p-3 dark:border-zinc-800 dark:bg-zinc-800/30">
+            <summary className="cursor-pointer select-none text-[11px] font-bold text-zinc-600 dark:text-zinc-300">
+              Đã lưu trữ ({archivedMembers.length})
+            </summary>
+            <p className="mt-2 text-[10px] leading-relaxed text-zinc-400">
+              Không đăng nhập được. Giao dịch và ví vẫn giữ nguyên; khoản định kỳ đã tạm dừng sẽ
+              chạy lại khi khôi phục.
+            </p>
+            <ul className="mt-2 divide-y divide-zinc-200/70 dark:divide-zinc-700/60">
+              {archivedMembers.map((member) => (
+                <li key={member.id} className="flex items-center gap-2 py-2">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-zinc-200/70 text-base dark:bg-zinc-700/60">
+                    {member.avatar || "🙂"}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[11px] font-bold text-zinc-600 dark:text-zinc-300">
+                      {member.name}
+                    </p>
+                    <p className="truncate font-mono text-[10px] text-zinc-400">@{member.username}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleRestore(member)}
+                    disabled={Boolean(restoringId)}
+                    className="flex shrink-0 items-center gap-1 rounded-lg bg-emerald-50 px-2 py-1 text-[10px] font-bold text-emerald-700 transition-colors hover:bg-emerald-100 disabled:opacity-50 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-900/50"
+                  >
+                    {restoringId === member.id ? (
+                      <Loader2 className="h-3 w-3 animate-spin" />
+                    ) : (
+                      <RotateCcw className="h-3 w-3" />
+                    )}
+                    Khôi phục
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
 
         <p className="mt-3 text-[11px] text-zinc-400">
           Link mời dùng một lần, hết hạn sau 7 ngày. Mở “Link mời” mỗi lần sẽ tạo link mới và làm
@@ -289,6 +400,18 @@ export const FamilySettings: React.FC<FamilySettingsProps> = ({
 
         {error && <p className="mt-2 text-xs font-semibold text-red-600">{error}</p>}
       </div>
+
+      {archiveMember && (
+        <ArchiveMemberModal
+          member={archiveMember}
+          onClose={() => setArchiveMember(null)}
+          onArchived={() => {
+            setArchiveMember(null);
+            void loadArchived();
+            onMembersChanged?.();
+          }}
+        />
+      )}
 
       {/* Hộp thoại link mời */}
       {inviteMember && (

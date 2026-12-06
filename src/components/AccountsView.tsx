@@ -16,11 +16,14 @@ import {
 import { FamilyMember } from "./LoginModal";
 import { FamilySettings } from "./FamilySettings";
 import { evaluateAmountExpression } from "@/lib/money";
+import { AmountInput } from "./AmountInput";
 
 interface Account {
   id: string;
   name: string;
   owner: string;
+  ownerName?: string;
+  ownerArchived?: boolean;
   currency: string;
   currentBalance: number;
   initialBalance: number;
@@ -41,6 +44,7 @@ interface AccountsViewProps {
   onDeleteAccount?: (id: string, name: string) => Promise<void>;
   family?: FamilyMember["family"];
   currentUserRole?: string;
+  currentUsername?: string;
   onFamilyDeleted?: () => void;
 }
 
@@ -53,6 +57,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
   onDeleteAccount,
   family,
   currentUserRole,
+  currentUsername,
   onFamilyDeleted,
 }) => {
   const [showAddForm, setShowAddForm] = useState(false);
@@ -321,15 +326,12 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                 <label className="block text-xs font-semibold mb-1 text-zinc-600 dark:text-zinc-400">
                   Số dư hiện tại
                 </label>
-                <input
-                  type="text"
-                  inputMode="decimal"
+                <AmountInput
                   value={currentBalance}
-                  onChange={(e) =>
-                    setCurrentBalance(e.target.value.replace(/[^\d.,+\-*/()×÷\s]/g, ""))
-                  }
+                  onChange={setCurrentBalance}
+                  currency={currency}
                   placeholder="0.00 hoặc 100+50"
-                  className="w-full px-3 py-2 bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-sm font-bold outline-none focus:ring-2 focus:ring-blue-500"
+                  inputClassName="w-full px-3 py-2 bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-sm font-bold outline-none focus:ring-2 focus:ring-blue-500"
                 />
               </div>
 
@@ -382,7 +384,13 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                     </span>
                     <div className="flex items-center gap-1.5">
                       <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300">
-                        {ownerMember ? `${ownerMember.avatar} ${ownerMember.name}` : `Ví: ${acc.owner}`}
+                        {ownerMember
+                          ? `${ownerMember.avatar} ${ownerMember.name}`
+                          : acc.ownerArchived
+                            ? `${acc.ownerName || acc.owner} (đã lưu trữ)`
+                            : acc.owner
+                              ? `Ví: ${acc.owner}`
+                              : "Ví chung"}
                       </span>
                       <button
                         onClick={() => handleDelete(acc)}
@@ -401,16 +409,14 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                   )}
 
                   {isEditing ? (
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="text"
-                        inputMode="decimal"
+                    <div className="flex items-start gap-2">
+                      <AmountInput
                         value={editBalance}
-                        onChange={(e) =>
-                          setEditBalance(e.target.value.replace(/[^\d.,+\-*/()×÷\s]/g, ""))
-                        }
+                        onChange={setEditBalance}
+                        currency={acc.currency}
                         placeholder="Số dư thực tế..."
-                        className="flex-1 px-3 py-1.5 bg-white dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-xl text-sm font-bold outline-none"
+                        className="flex-1"
+                        inputClassName="w-full px-3 py-1.5 bg-white dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-xl text-sm font-bold outline-none"
                       />
                       <button
                         onClick={() => handleUpdateBalance(acc.id)}
@@ -478,12 +484,13 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
             <label className="block text-xs font-semibold mb-1 text-zinc-600 dark:text-zinc-400">
               Tỷ giá quy đổi (1 EUR = bao nhiêu VND)
             </label>
-            <input
-              type="number"
+            <AmountInput
               required
               value={eurVndRate}
-              onChange={(e) => setEurVndRate(e.target.value)}
-              className="w-full px-4 py-2.5 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-sm font-bold outline-none"
+              onChange={setEurVndRate}
+              currency="VND"
+              placeholder="27000"
+              inputClassName="w-full px-4 py-2.5 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-sm font-bold outline-none"
             />
           </div>
 
@@ -491,13 +498,13 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
             <label className="block text-xs font-semibold mb-1 text-zinc-600 dark:text-zinc-400">
               Ngưỡng cảnh báo số dư an toàn tối thiểu (€)
             </label>
-            <input
-              type="text"
-              inputMode="decimal"
+            <AmountInput
               required
               value={warningThreshold}
-              onChange={(e) => setWarningThreshold(e.target.value.replace(/[^\d.,+\-*/()×÷\s]/g, ""))}
-              className="w-full px-4 py-2.5 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-sm font-bold outline-none"
+              onChange={setWarningThreshold}
+              currency="EUR"
+              placeholder="200"
+              inputClassName="w-full px-4 py-2.5 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-sm font-bold outline-none"
             />
           </div>
 
@@ -519,7 +526,9 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
           family={family}
           members={members}
           isOwner={currentUserRole === "OWNER"}
+          currentUsername={currentUsername}
           onFamilyNameSaved={onRefresh}
+          onMembersChanged={onRefresh}
           onFamilyDeleted={() => onFamilyDeleted?.()}
         />
       )}

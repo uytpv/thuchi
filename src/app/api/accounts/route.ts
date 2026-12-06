@@ -13,7 +13,7 @@ export async function GET() {
     const balances = await getBalances(auth.family.id, auth.family.eurVndRate);
     const accounts = await prisma.account.findMany({
       where: { familyId: auth.family.id, archivedAt: null },
-      include: { owner: { select: { username: true } } },
+      include: { owner: { select: { username: true, name: true, archivedAt: true } } },
       orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
     });
     const categories = await prisma.category.findMany({
@@ -75,7 +75,7 @@ export async function POST(req: NextRequest) {
         accountNumber: body.accountNumber ? String(body.accountNumber).trim() : null,
         color: body.color ? String(body.color) : currency === "VND" ? "emerald" : "blue",
       },
-      include: { owner: { select: { username: true } } },
+      include: { owner: { select: { username: true, name: true, archivedAt: true } } },
     });
 
     return NextResponse.json({ success: true, data: accountToDTO(account, initialMinor) });

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
-import { formatDateDDMMYYYY } from "@/lib/schedule";
+import { formatDateDDMMYYYY, getLocalTodayISO } from "@/lib/schedule";
 import {
   TrendingUp,
   TrendingDown,
@@ -139,6 +139,11 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
   const renderTransactionRow = (tx: Transaction) => {
     const isExpense = tx.type === "EXPENSE";
     const isCompleted = tx.status === "COMPLETED";
+    const isOverdue =
+      !isCompleted &&
+      tx.status === "PLANNED" &&
+      Boolean(tx.expectedDate) &&
+      tx.expectedDate!.slice(0, 10) < getLocalTodayISO();
     const displayDate = isCompleted
       ? tx.actualDate
         ? formatDateDDMMYYYY(tx.actualDate)
@@ -197,6 +202,11 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                   </>
                 )}
               </span>
+              {isOverdue && (
+                <span className="text-[10px] px-2 py-0.5 rounded-full font-bold bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300">
+                  Quá hạn
+                </span>
+              )}
             </div>
 
             <div className="flex items-center gap-3 text-xs text-zinc-500 dark:text-zinc-400">
