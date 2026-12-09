@@ -122,7 +122,6 @@ export const CompleteConfirmModal: React.FC<CompleteConfirmModalProps> = ({
       return;
     }
 
-    let payment: { amount: number; deferredDate?: string } | undefined;
     if (payMinor === null || !Number.isFinite(payValue) || payValue <= 0) {
       alert(isExpense ? "Số tiền đã chi không hợp lệ" : "Số tiền đã thu không hợp lệ");
       return;
@@ -140,7 +139,7 @@ export const CompleteConfirmModal: React.FC<CompleteConfirmModalProps> = ({
       }
       deferredDate = iso;
     }
-    payment = { amount: payValue, deferredDate };
+    const payment = { amount: payValue, deferredDate };
 
     setLoading(true);
     try {
