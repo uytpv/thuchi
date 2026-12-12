@@ -103,14 +103,15 @@ export const RegisterModal: React.FC<Props> = ({ isOpen, onClose, onSuccess }) =
             </Field>
           </div>
 
-          <Field icon={<Lock className="h-4 w-4" />} label="PIN (4-12 chữ số)">
+          <Field icon={<Lock className="h-4 w-4" />} label="PIN (6-12 chữ số)">
             <input
               required
               type="password"
               inputMode="numeric"
               value={pin}
-              onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))}
-              placeholder="••••"
+              onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 12))}
+              placeholder="••••••"
+              minLength={6}
               maxLength={12}
               className="w-full bg-transparent text-lg font-mono font-bold tracking-[0.3em] outline-none"
             />

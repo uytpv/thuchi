@@ -1,6 +1,17 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
+import Link from "next/link";
+import {
+  ArrowRight,
+  CalendarClock,
+  Lock,
+  PlusCircle,
+  ShieldCheck,
+  TrendingUp,
+  Users,
+  Wallet,
+} from "lucide-react";
 import { Navbar } from "@/components/Navbar";
 import DashboardView from "@/components/DashboardViewNew";
 import { TransactionsView } from "@/components/TransactionsView";
@@ -33,6 +44,7 @@ export default function HomePage() {
   const [confirmingTx, setConfirmingTx] = useState<ConfirmableTransaction | null>(null);
   const [editingTx, setEditingTx] = useState<TransactionsProps["transactions"][number] | null>(null);
   const [isRegisterModalOpen, setIsRegisterModalOpen] = useState(false);
+  const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
   const [isAddMemberModalOpen, setIsAddMemberModalOpen] = useState(false);
 
   const [currentUser, setCurrentUser] = useState<FamilyMember | null>(null);
@@ -103,7 +115,7 @@ export default function HomePage() {
   }, []);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- tải dữ liệu ban đầu từ API
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- nạp dữ liệu ban đầu từ API
     loadData();
   }, [loadData]);
 
@@ -277,14 +289,169 @@ export default function HomePage() {
     );
   }
 
-  // Chưa đăng nhập: chỉ hiện màn hình đăng nhập / tạo nhà mới
+  // Chưa đăng nhập: trang giới thiệu công khai + nút mở đăng nhập / tạo nhà mới
   if (!currentUser) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-zinc-100 to-blue-50 dark:from-zinc-950 dark:to-indigo-950">
+      <div className="flex min-h-screen flex-col bg-gradient-to-b from-zinc-50 via-white to-blue-50 dark:from-zinc-950 dark:via-zinc-950 dark:to-indigo-950">
+        <header className="mx-auto flex w-full max-w-6xl items-center justify-between px-4 py-4 sm:px-6">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 text-xl text-white shadow-md shadow-blue-500/20">
+              💶
+            </div>
+            <div>
+              <p className="text-base font-bold leading-tight text-zinc-900 dark:text-zinc-50">THU CHI</p>
+              <p className="text-[11px] text-zinc-500 dark:text-zinc-400">Sổ thu chi gia đình</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setIsLoginModalOpen(true)}
+              className="min-h-11 rounded-xl px-3 py-2 text-sm font-semibold text-zinc-700 transition-colors hover:bg-white hover:text-zinc-950 dark:text-zinc-200 dark:hover:bg-zinc-900 sm:px-4"
+            >
+              Đăng nhập
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsRegisterModalOpen(true)}
+              className="min-h-11 rounded-xl bg-blue-600 px-3 py-2 text-sm font-bold text-white shadow-md shadow-blue-500/20 transition-colors hover:bg-blue-700 sm:px-4"
+            >
+              Tạo nhà mới
+            </button>
+          </div>
+        </header>
+
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-10 pt-6 sm:px-6 sm:pt-12">
+          <section className="grid items-center gap-8 lg:grid-cols-[1.15fr_1fr]">
+            <div>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-white/70 px-3 py-1 text-[11px] font-bold text-blue-700 dark:border-blue-900/60 dark:bg-blue-950/30 dark:text-blue-300">
+                <Users className="h-3.5 w-3.5" />
+                Miễn phí trong giai đoạn beta 20–50 gia đình
+              </span>
+              <h1 className="mt-4 text-3xl font-black leading-tight tracking-tight text-zinc-900 dark:text-zinc-50 sm:text-5xl">
+                Biết trước tiền sẽ về đâu,
+                <span className="block text-blue-600 dark:text-blue-400">trước khi nó rời ví.</span>
+              </h1>
+              <p className="mt-4 max-w-xl text-sm leading-relaxed text-zinc-600 dark:text-zinc-300 sm:text-base">
+                THU CHI là sổ chung của cả nhà: ghi khoản thu chi, nhớ các hoá đơn định kỳ và dự báo
+                dòng tiền 30–90 ngày theo từng ví. Không cần bảng tính, không cần nhớ ngày.
+              </p>
+
+              <div className="mt-6 flex flex-col gap-2.5 sm:flex-row">
+                <button
+                  type="button"
+                  onClick={() => setIsRegisterModalOpen(true)}
+                  className="flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-blue-600 px-5 py-3 text-sm font-bold text-white shadow-lg shadow-blue-500/25 transition-colors hover:bg-blue-700"
+                >
+                  <PlusCircle className="h-4 w-4" />
+                  Tạo nhà miễn phí
+                  <ArrowRight className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsLoginModalOpen(true)}
+                  className="flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-zinc-200 bg-white px-5 py-3 text-sm font-bold text-zinc-800 transition-colors hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
+                >
+                  <Lock className="h-4 w-4" />
+                  Vào sổ của tôi
+                </button>
+              </div>
+              <p className="mt-3 text-[11px] text-zinc-500 dark:text-zinc-400">
+                Đã có link mời? Mở link là vào — không cần nhớ mã nhà.
+              </p>
+            </div>
+
+            <div className="grid gap-3">
+              {[
+                {
+                  icon: TrendingUp,
+                  title: "Dự báo 30 & 90 ngày",
+                  body: "Tính cả lương, hoá đơn và chi tiêu thường ngày. Thấy ngày ví có thể âm trước khi tới.",
+                },
+                {
+                  icon: Wallet,
+                  title: "Số dư suy ra từ giao dịch",
+                  body: "Không ghi tay số dư. Đối soát với app ngân hàng bất cứ lúc nào, mọi thay đổi đều có nhật ký.",
+                },
+                {
+                  icon: CalendarClock,
+                  title: "Khoản định kỳ tự nhớ",
+                  body: "Tiền nhà, điện, trả góp, lương… tự sinh kỳ, dời ngày làm việc, trả một phần vẫn giữ phần còn lại.",
+                },
+                {
+                  icon: ShieldCheck,
+                  title: "Cả nhà dùng chung, an toàn",
+                  body: "Đăng nhập bằng link mời hoặc PIN. Thiết bị tin cậy thu hồi được; dữ liệu thuộc về gia đình bạn.",
+                },
+              ].map((feature) => {
+                const Icon = feature.icon;
+                return (
+                  <div
+                    key={feature.title}
+                    className="flex items-start gap-3 rounded-2xl border border-zinc-200 bg-white/80 p-4 shadow-sm dark:border-zinc-800 dark:bg-zinc-900/70"
+                  >
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-950/50 dark:text-blue-400">
+                      <Icon className="h-5 w-5" />
+                    </span>
+                    <div>
+                      <p className="text-sm font-bold text-zinc-900 dark:text-zinc-100">{feature.title}</p>
+                      <p className="mt-0.5 text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
+                        {feature.body}
+                      </p>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+
+          <section className="mt-10 rounded-3xl border border-zinc-200 bg-white/80 p-5 dark:border-zinc-800 dark:bg-zinc-900/60 sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-bold text-zinc-900 dark:text-zinc-50">
+                  Bắt đầu trong 2 phút
+                </h2>
+                <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+                  Tạo nhà, thêm ví, rồi mời người thân bằng link một lần.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsRegisterModalOpen(true)}
+                className="flex min-h-11 items-center gap-1.5 rounded-xl bg-zinc-900 px-4 py-2 text-sm font-bold text-white hover:bg-zinc-800 dark:bg-blue-600 dark:hover:bg-blue-700"
+              >
+                Tạo nhà mới
+                <ArrowRight className="h-4 w-4" />
+              </button>
+            </div>
+          </section>
+        </main>
+
+        <footer className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 border-t border-zinc-200 px-4 py-5 text-xs text-zinc-500 dark:border-zinc-800 dark:text-zinc-400 sm:px-6">
+          <p>© {new Date().getFullYear()} THU CHI · Ứng dụng thu chi gia đình</p>
+          <nav className="flex flex-wrap gap-4">
+            <Link href="/gioi-thieu" className="font-semibold hover:text-blue-600 dark:hover:text-blue-400">
+              Giới thiệu
+            </Link>
+            <Link href="/dieu-khoan" className="font-semibold hover:text-blue-600 dark:hover:text-blue-400">
+              Điều khoản
+            </Link>
+            <Link href="/bao-mat" className="font-semibold hover:text-blue-600 dark:hover:text-blue-400">
+              Bảo mật
+            </Link>
+          </nav>
+        </footer>
+
         <LoginModal
-          isOpen={!isRegisterModalOpen}
-          onLoginSuccess={handleLoginSuccess}
-          onCreateFamily={() => setIsRegisterModalOpen(true)}
+          isOpen={isLoginModalOpen}
+          onLoginSuccess={async (user) => {
+            setIsLoginModalOpen(false);
+            await handleLoginSuccess(user);
+          }}
+          onCreateFamily={() => {
+            setIsLoginModalOpen(false);
+            setIsRegisterModalOpen(true);
+          }}
         />
         <RegisterModal
           isOpen={isRegisterModalOpen}
@@ -313,7 +480,7 @@ export default function HomePage() {
         onOpenImport={() => setIsImportModalOpen(true)}
       />
 
-      <main className="flex-1 max-w-6xl w-full mx-auto p-4 sm:p-6 lg:p-8">
+      <main className="flex-1 max-w-6xl w-full mx-auto p-4 pb-24 sm:p-6 sm:pb-8 lg:p-8">
         {activeTab === "dashboard" && dashboardData && (
           <DashboardView
             data={dashboardData}
@@ -358,6 +525,7 @@ export default function HomePage() {
             family={currentUser.family}
             currentUserRole={currentUser.role}
             currentUsername={currentUser.username}
+            currentMemberId={currentUser.id}
             onFamilyDeleted={handleLogout}
           />
         )}

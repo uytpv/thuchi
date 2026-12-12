@@ -3,12 +3,8 @@
 import React, { useState } from "react";
 import {
   CreditCard,
-  Building2,
-  Wallet,
   ArrowRightLeft,
   Check,
-  RefreshCw,
-  AlertTriangle,
   Trash2,
   PlusCircle,
   X,
@@ -45,6 +41,7 @@ interface AccountsViewProps {
   family?: FamilyMember["family"];
   currentUserRole?: string;
   currentUsername?: string;
+  currentMemberId?: string;
   onFamilyDeleted?: () => void;
 }
 
@@ -58,8 +55,10 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
   family,
   currentUserRole,
   currentUsername,
+  currentMemberId,
   onFamilyDeleted,
 }) => {
+  const isOwner = currentUserRole === "OWNER";
   const [showAddForm, setShowAddForm] = useState(false);
   const [editingAccountId, setEditingAccountId] = useState<string | null>(null);
   const [editBalance, setEditBalance] = useState("");
@@ -467,66 +466,70 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
         )}
       </div>
 
-      {/* CÀI ĐẶT TỶ GIÁ VÀ HẠN MỨC CẢNH BÁO */}
-      <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl p-5 sm:p-6 shadow-sm space-y-4">
-        <div>
-          <h3 className="font-bold text-base text-zinc-900 dark:text-zinc-50 flex items-center gap-2">
-            <ArrowRightLeft className="w-4 h-4 text-emerald-600" />
-            Cài đặt Tỷ giá EUR/VND & Hạn mức cảnh báo thắt chặt
-          </h3>
-          <p className="text-xs text-zinc-500 mt-0.5">
-            Tự động quy đổi tài khoản Việt Nam sang EUR và kích hoạt cảnh báo nguy cơ thiếu hụt.
-          </p>
+      {/* CÀI ĐẶT TỶ GIÁ VÀ HẠN MỨC CẢNH BÁO — chỉ chủ nhà */}
+      {isOwner && (
+        <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl p-5 sm:p-6 shadow-sm space-y-4">
+          <div>
+            <h3 className="font-bold text-base text-zinc-900 dark:text-zinc-50 flex items-center gap-2">
+              <ArrowRightLeft className="w-4 h-4 text-emerald-600" />
+              Cài đặt Tỷ giá EUR/VND & Hạn mức cảnh báo thắt chặt
+            </h3>
+            <p className="text-xs text-zinc-500 mt-0.5">
+              Tự động quy đổi tài khoản Việt Nam sang EUR và kích hoạt cảnh báo nguy cơ thiếu hụt.
+              Chỉ chủ nhà thay đổi được.
+            </p>
+          </div>
+
+          <form onSubmit={handleSaveSettings} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold mb-1 text-zinc-600 dark:text-zinc-400">
+                Tỷ giá quy đổi (1 EUR = bao nhiêu VND)
+              </label>
+              <AmountInput
+                required
+                value={eurVndRate}
+                onChange={setEurVndRate}
+                currency="VND"
+                placeholder="27000"
+                inputClassName="w-full px-4 py-2.5 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-sm font-bold outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold mb-1 text-zinc-600 dark:text-zinc-400">
+                Ngưỡng cảnh báo số dư an toàn tối thiểu (€)
+              </label>
+              <AmountInput
+                required
+                value={warningThreshold}
+                onChange={setWarningThreshold}
+                currency="EUR"
+                placeholder="200"
+                inputClassName="w-full px-4 py-2.5 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-sm font-bold outline-none"
+              />
+            </div>
+
+            <div className="sm:col-span-2">
+              <button
+                type="submit"
+                disabled={savingSettings}
+                className="min-h-11 px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold text-xs sm:text-sm shadow-md shadow-blue-500/20 transition-all"
+              >
+                {savingSettings ? "Đang lưu..." : "Lưu cài đặt tỷ giá & cảnh báo"}
+              </button>
+            </div>
+          </form>
         </div>
-
-        <form onSubmit={handleSaveSettings} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-xs font-semibold mb-1 text-zinc-600 dark:text-zinc-400">
-              Tỷ giá quy đổi (1 EUR = bao nhiêu VND)
-            </label>
-            <AmountInput
-              required
-              value={eurVndRate}
-              onChange={setEurVndRate}
-              currency="VND"
-              placeholder="27000"
-              inputClassName="w-full px-4 py-2.5 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-sm font-bold outline-none"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold mb-1 text-zinc-600 dark:text-zinc-400">
-              Ngưỡng cảnh báo số dư an toàn tối thiểu (€)
-            </label>
-            <AmountInput
-              required
-              value={warningThreshold}
-              onChange={setWarningThreshold}
-              currency="EUR"
-              placeholder="200"
-              inputClassName="w-full px-4 py-2.5 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-sm font-bold outline-none"
-            />
-          </div>
-
-          <div className="sm:col-span-2">
-            <button
-              type="submit"
-              disabled={savingSettings}
-              className="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold text-xs sm:text-sm shadow-md shadow-blue-500/20 transition-all"
-            >
-              {savingSettings ? "Đang lưu..." : "Lưu cài đặt tỷ giá & cảnh báo"}
-            </button>
-          </div>
-        </form>
-      </div>
+      )}
 
       {/* THÔNG TIN NHÀ & QUYỀN RIÊNG TƯ */}
       {family && (
         <FamilySettings
           family={family}
           members={members}
-          isOwner={currentUserRole === "OWNER"}
+          isOwner={isOwner}
           currentUsername={currentUsername}
+          currentMemberId={currentMemberId}
           onFamilyNameSaved={onRefresh}
           onMembersChanged={onRefresh}
           onFamilyDeleted={() => onFamilyDeleted?.()}

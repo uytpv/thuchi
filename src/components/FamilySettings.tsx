@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import {
   Archive,
   Check,
@@ -21,6 +22,7 @@ import type { FamilyMember } from "./LoginModal";
 import { InviteLinkPanel } from "./InviteLinkPanel";
 import { DeviceManager } from "./DeviceManager";
 import { ArchiveMemberModal } from "./ArchiveMemberModal";
+import { PinPromptModal, type PinPromptResult } from "./PinPromptModal";
 
 type ArchivedMember = FamilyMember & { archivedAt?: string | null };
 
@@ -35,6 +37,7 @@ interface FamilySettingsProps {
   members: FamilyMember[];
   isOwner: boolean;
   currentUsername?: string;
+  currentMemberId?: string;
   onFamilyNameSaved: () => void;
   onMembersChanged?: () => void;
   onFamilyDeleted: () => void;
@@ -49,11 +52,25 @@ const ROLE_LABELS: Record<string, string> = {
   OTHER: "Khác",
 };
 
+type PinDialog =
+  | { kind: "export" }
+  | { kind: "delete" }
+  | { kind: "restore"; member: ArchivedMember }
+  | { kind: "reset"; member: FamilyMember };
+
+type ResetLinkData = {
+  url: string;
+  expiresAt: string;
+  days: number;
+  member: { name: string; username: string };
+};
+
 export const FamilySettings: React.FC<FamilySettingsProps> = ({
   family,
   members,
   isOwner,
   currentUsername,
+  currentMemberId,
   onFamilyNameSaved,
   onMembersChanged,
   onFamilyDeleted,
@@ -62,13 +79,21 @@ export const FamilySettings: React.FC<FamilySettingsProps> = ({
   const [savingName, setSavingName] = useState(false);
   const [copied, setCopied] = useState(false);
   const [confirmName, setConfirmName] = useState("");
-  const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState("");
   const [inviteMember, setInviteMember] = useState<FamilyMember | null>(null);
   const [archiveMember, setArchiveMember] = useState<FamilyMember | null>(null);
   const [archivedMembers, setArchivedMembers] = useState<ArchivedMember[]>([]);
-  const [restoringId, setRestoringId] = useState("");
   const [memberError, setMemberError] = useState("");
+  const [pinDialog, setPinDialog] = useState<PinDialog | null>(null);
+  const [resetResult, setResetResult] = useState<ResetLinkData | null>(null);
+  const [resetCopied, setResetCopied] = useState(false);
+
+  const [currentPin, setCurrentPin] = useState("");
+  const [newPin, setNewPin] = useState("");
+  const [confirmPin, setConfirmPin] = useState("");
+  const [pinSaving, setPinSaving] = useState(false);
+  const [pinError, setPinError] = useState("");
+  const [pinMessage, setPinMessage] = useState("");
 
   const loadArchived = useCallback(async () => {
     try {
@@ -85,32 +110,6 @@ export const FamilySettings: React.FC<FamilySettingsProps> = ({
     loadArchived();
   }, [loadArchived]);
 
-  const handleRestore = async (member: ArchivedMember) => {
-    if (restoringId) return;
-    if (!window.confirm(`Khôi phục "${member.name}"? Thành viên sẽ đăng nhập lại được.`)) return;
-
-    setRestoringId(member.id);
-    setMemberError("");
-    try {
-      const res = await fetch("/api/members", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: member.id, restore: true }),
-      });
-      const data = await res.json();
-      if (data.success) {
-        await loadArchived();
-        onMembersChanged?.();
-      } else {
-        setMemberError(data.error || "Không khôi phục được thành viên");
-      }
-    } catch {
-      setMemberError("Lỗi kết nối");
-    } finally {
-      setRestoringId("");
-    }
-  };
-
   const handleCopyInvite = async () => {
     try {
       await navigator.clipboard.writeText(family.inviteCode);
@@ -123,6 +122,7 @@ export const FamilySettings: React.FC<FamilySettingsProps> = ({
 
   const handleSaveName = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!isOwner) return;
     const trimmed = name.trim();
     if (!trimmed || trimmed === family.name) return;
     setSavingName(true);
@@ -146,41 +146,138 @@ export const FamilySettings: React.FC<FamilySettingsProps> = ({
     }
   };
 
-  const handleDeleteFamily = async () => {
-    if (deleting) return;
-    const typed = confirmName.trim();
-    if (typed !== family.name) {
-      setError("Hãy gõ đúng tên nhà để xác nhận.");
-      return;
+  /** Tải JSON — máy chủ yêu cầu PIN hiện tại và ghi nhật ký. */
+  const handleExport = async (pin: string): Promise<PinPromptResult> => {
+    try {
+      const res = await fetch("/api/family/export", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pin }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        return { ok: false, error: data?.error || "Không xuất được dữ liệu" };
+      }
+      const blob = await res.blob();
+      const disposition = res.headers.get("content-disposition") ?? "";
+      const match = disposition.match(/filename="([^"]+)"/);
+      const filename = match?.[1] ?? "thuchi-du-lieu.json";
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = filename;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+      return { ok: true };
+    } catch {
+      return { ok: false, error: "Lỗi kết nối máy chủ" };
     }
-    const first = window.confirm(
-      `Xoá VĨNH VIỄN toàn bộ dữ liệu của "${family.name}"?\n\nMọi ví, giao dịch, khoản định kỳ và thành viên sẽ bị xoá và KHÔNG THỂ khôi phục.\n\nBấm OK để tiếp tục bước xác nhận cuối.`
-    );
-    if (!first) return;
+  };
 
-    const second = window.confirm(
-      "Đây là bước xác nhận cuối cùng. Bạn có chắc chắn muốn xoá toàn bộ dữ liệu?"
-    );
-    if (!second) return;
+  const handleRestore = async (member: ArchivedMember, pin: string): Promise<PinPromptResult> => {
+    try {
+      const res = await fetch("/api/members", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: member.id, restore: true, pin }),
+      });
+      const data = await res.json();
+      if (!data.success) return { ok: false, error: data.error || "Không khôi phục được thành viên" };
+      await loadArchived();
+      onMembersChanged?.();
+      return { ok: true };
+    } catch {
+      return { ok: false, error: "Lỗi kết nối" };
+    }
+  };
 
-    setDeleting(true);
-    setError("");
+  const handleResetPin = async (member: FamilyMember, pin: string): Promise<PinPromptResult> => {
+    try {
+      const res = await fetch("/api/members/reset-pin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: member.id, pin }),
+      });
+      const data = await res.json();
+      if (!data.success) return { ok: false, error: data.error || "Không tạo được link đặt lại PIN" };
+      setResetResult(data.data);
+      setResetCopied(false);
+      return { ok: true };
+    } catch {
+      return { ok: false, error: "Lỗi kết nối" };
+    }
+  };
+
+  const handleDeleteFamily = async (pin: string): Promise<PinPromptResult> => {
     try {
       const res = await fetch("/api/family", {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ confirmName: typed }),
+        body: JSON.stringify({ confirmName: confirmName.trim(), pin }),
+      });
+      const data = await res.json();
+      if (!data.success) return { ok: false, error: data.error || "Không xoá được dữ liệu" };
+      onFamilyDeleted();
+      return { ok: true };
+    } catch {
+      return { ok: false, error: "Lỗi kết nối" };
+    }
+  };
+
+  const handleChangeOwnPin = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (pinSaving || !currentMemberId) return;
+    setPinError("");
+    setPinMessage("");
+    if (!/^\d{4,12}$/.test(currentPin)) {
+      setPinError("Nhập PIN hiện tại của bạn");
+      return;
+    }
+    if (!/^\d{6,12}$/.test(newPin)) {
+      setPinError("PIN mới phải là 6–12 chữ số");
+      return;
+    }
+    if (newPin !== confirmPin) {
+      setPinError("Hai lần nhập PIN mới chưa giống nhau");
+      return;
+    }
+    if (newPin === currentPin) {
+      setPinError("PIN mới phải khác PIN hiện tại");
+      return;
+    }
+    setPinSaving(true);
+    try {
+      const res = await fetch("/api/members", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: currentMemberId, pin: newPin, currentPin }),
       });
       const data = await res.json();
       if (data.success) {
-        onFamilyDeleted();
+        setCurrentPin("");
+        setNewPin("");
+        setConfirmPin("");
+        setPinMessage("Đã đổi PIN. Lần đăng nhập sau hãy dùng PIN mới.");
       } else {
-        setError(data.error || "Không xoá được dữ liệu");
+        setPinError(data.error || "Không đổi được PIN");
       }
     } catch {
-      setError("Lỗi kết nối");
+      setPinError("Lỗi kết nối");
     } finally {
-      setDeleting(false);
+      setPinSaving(false);
+    }
+  };
+
+  const copyResetLink = async () => {
+    if (!resetResult) return;
+    try {
+      await navigator.clipboard.writeText(resetResult.url);
+      setResetCopied(true);
+      setTimeout(() => setResetCopied(false), 1800);
+    } catch {
+      // Người dùng có thể tự chọn link bên dưới.
     }
   };
 
@@ -193,28 +290,33 @@ export const FamilySettings: React.FC<FamilySettingsProps> = ({
           <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">Nhà của bạn</h3>
         </div>
 
-        <form onSubmit={handleSaveName} className="mb-4 flex flex-col gap-2 sm:flex-row">
-          <input
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            className="flex-1 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm font-semibold outline-none focus:ring-2 focus:ring-blue-500/40 dark:border-zinc-700 dark:bg-zinc-800"
-            aria-label="Tên nhà"
-          />
-          <button
-            type="submit"
-            disabled={savingName || !name.trim() || name.trim() === family.name}
-            className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-blue-700 disabled:opacity-50"
-          >
-            {savingName ? "Đang lưu…" : "Lưu tên nhà"}
-          </button>
-        </form>
+        {isOwner ? (
+          <form onSubmit={handleSaveName} className="mb-4 flex flex-col gap-2 sm:flex-row">
+            <input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              maxLength={80}
+              className="min-h-11 flex-1 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm font-semibold outline-none focus:ring-2 focus:ring-blue-500/40 dark:border-zinc-700 dark:bg-zinc-800"
+              aria-label="Tên nhà"
+            />
+            <button
+              type="submit"
+              disabled={savingName || !name.trim() || name.trim() === family.name}
+              className="min-h-11 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-blue-700 disabled:opacity-50"
+            >
+              {savingName ? "Đang lưu…" : "Lưu tên nhà"}
+            </button>
+          </form>
+        ) : (
+          <p className="mb-4 text-lg font-bold text-zinc-900 dark:text-zinc-100">{family.name}</p>
+        )}
 
         <div className="flex flex-wrap items-center gap-3 text-sm">
           <div className="flex items-center gap-2 text-zinc-500 dark:text-zinc-400">
             <Users className="h-4 w-4" />
             <span>{members.length} thành viên</span>
           </div>
-          <div className="flex items-center gap-2 text-zinc-500 dark:text-zinc-400">
+          <div className="flex flex-wrap items-center gap-2 text-zinc-500 dark:text-zinc-400">
             <KeyRound className="h-4 w-4" />
             <span>Mã nhà (dự phòng):</span>
             <code className="rounded-lg bg-zinc-100 px-2 py-0.5 font-mono font-bold tracking-wider text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100">
@@ -223,8 +325,9 @@ export const FamilySettings: React.FC<FamilySettingsProps> = ({
             <button
               type="button"
               onClick={handleCopyInvite}
-              className="rounded-lg p-1.5 text-zinc-500 transition-colors hover:text-blue-600 dark:hover:text-blue-400"
+              className="min-h-11 min-w-11 rounded-lg p-2 text-zinc-500 transition-colors hover:text-blue-600 dark:hover:text-blue-400"
               title="Sao chép mã nhà"
+              aria-label="Sao chép mã nhà"
             >
               {copied ? <Check className="h-4 w-4 text-emerald-600" /> : <Copy className="h-4 w-4" />}
             </button>
@@ -243,12 +346,14 @@ export const FamilySettings: React.FC<FamilySettingsProps> = ({
             <UserPlus className="h-4 w-4 text-blue-600" />
             Thành viên &amp; lời mời
           </h3>
-          <span className="text-[11px] text-zinc-400">Ai trong nhà cũng mời được</span>
+          <span className="text-[11px] text-zinc-400">
+            {isOwner ? "Chỉ chủ nhà quản lý" : "Chỉ chủ nhà mời/lưu trữ thành viên"}
+          </span>
         </div>
 
         <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">
           {members.map((member) => (
-            <li key={member.id} className="flex items-center gap-3 py-2.5">
+            <li key={member.id} className="flex flex-wrap items-center gap-2 py-2.5 sm:flex-nowrap sm:gap-3">
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-zinc-100 text-lg dark:bg-zinc-800">
                 {member.avatar || "🙂"}
               </span>
@@ -260,27 +365,45 @@ export const FamilySettings: React.FC<FamilySettingsProps> = ({
                   @{member.username} · {ROLE_LABELS[member.role] ?? member.role}
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => setInviteMember(member)}
-                className="flex shrink-0 items-center gap-1.5 rounded-xl bg-blue-50 px-2.5 py-1.5 text-[11px] font-bold text-blue-700 transition-colors hover:bg-blue-100 dark:bg-blue-950/40 dark:text-blue-300 dark:hover:bg-blue-900/50"
-              >
-                <Link2 className="h-3.5 w-3.5" />
-                Link mời
-              </button>
-              {member.role !== "OWNER" && member.username !== currentUsername && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMemberError("");
-                    setArchiveMember(member);
-                  }}
-                  title={`Lưu trữ ${member.name} (không xoá dữ liệu)`}
-                  aria-label={`Lưu trữ ${member.name}`}
-                  className="shrink-0 rounded-xl p-1.5 text-zinc-400 transition-colors hover:bg-amber-50 hover:text-amber-600 dark:hover:bg-amber-950/40 dark:hover:text-amber-400"
-                >
-                  <Archive className="h-4 w-4" />
-                </button>
+              {isOwner && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setInviteMember(member)}
+                    className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl bg-blue-50 px-2.5 py-1.5 text-[11px] font-bold text-blue-700 transition-colors hover:bg-blue-100 dark:bg-blue-950/40 dark:text-blue-300 dark:hover:bg-blue-900/50"
+                  >
+                    <Link2 className="h-3.5 w-3.5" />
+                    Link mời
+                  </button>
+                  {member.username !== currentUsername && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMemberError("");
+                        setPinDialog({ kind: "reset", member });
+                      }}
+                      title={`Tạo link để ${member.name} tự đặt lại PIN`}
+                      aria-label={`Đặt lại PIN cho ${member.name}`}
+                      className="shrink-0 rounded-xl p-2 text-zinc-400 transition-colors hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-blue-950/40 dark:hover:text-blue-400"
+                    >
+                      <KeyRound className="h-4 w-4" />
+                    </button>
+                  )}
+                  {member.role !== "OWNER" && member.username !== currentUsername && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMemberError("");
+                        setArchiveMember(member);
+                      }}
+                      title={`Lưu trữ ${member.name} (không xoá dữ liệu)`}
+                      aria-label={`Lưu trữ ${member.name}`}
+                      className="shrink-0 rounded-xl p-2 text-zinc-400 transition-colors hover:bg-amber-50 hover:text-amber-600 dark:hover:bg-amber-950/40 dark:hover:text-amber-400"
+                    >
+                      <Archive className="h-4 w-4" />
+                    </button>
+                  )}
+                </>
               )}
             </li>
           ))}
@@ -288,7 +411,7 @@ export const FamilySettings: React.FC<FamilySettingsProps> = ({
 
         {memberError && <p className="mt-2 text-xs font-semibold text-red-600">{memberError}</p>}
 
-        {archivedMembers.length > 0 && (
+        {isOwner && archivedMembers.length > 0 && (
           <details className="mt-3 rounded-2xl border border-zinc-200 bg-zinc-50/60 p-3 dark:border-zinc-800 dark:bg-zinc-800/30">
             <summary className="cursor-pointer select-none text-[11px] font-bold text-zinc-600 dark:text-zinc-300">
               Đã lưu trữ ({archivedMembers.length})
@@ -311,15 +434,10 @@ export const FamilySettings: React.FC<FamilySettingsProps> = ({
                   </div>
                   <button
                     type="button"
-                    onClick={() => handleRestore(member)}
-                    disabled={Boolean(restoringId)}
-                    className="flex shrink-0 items-center gap-1 rounded-lg bg-emerald-50 px-2 py-1 text-[10px] font-bold text-emerald-700 transition-colors hover:bg-emerald-100 disabled:opacity-50 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-900/50"
+                    onClick={() => setPinDialog({ kind: "restore", member })}
+                    className="flex min-h-11 shrink-0 items-center gap-1 rounded-lg bg-emerald-50 px-2.5 py-1 text-[10px] font-bold text-emerald-700 transition-colors hover:bg-emerald-100 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-900/50"
                   >
-                    {restoringId === member.id ? (
-                      <Loader2 className="h-3 w-3 animate-spin" />
-                    ) : (
-                      <RotateCcw className="h-3 w-3" />
-                    )}
+                    <RotateCcw className="h-3 w-3" />
                     Khôi phục
                   </button>
                 </li>
@@ -329,77 +447,150 @@ export const FamilySettings: React.FC<FamilySettingsProps> = ({
         )}
 
         <p className="mt-3 text-[11px] text-zinc-400">
-          Link mời dùng một lần, hết hạn sau 7 ngày. Mở “Link mời” mỗi lần sẽ tạo link mới và làm
-          link cũ hết hiệu lực. Người nhận mở link, đặt PIN là vào ngay; thiết bị đó được ghi nhớ 1
-          năm.
+          {isOwner
+            ? "Link mời dùng một lần, hết hạn sau 7 ngày. Mở “Link mời” mỗi lần sẽ tạo link mới và làm link cũ hết hiệu lực. Người nhận mở link, đặt PIN là vào ngay; thiết bị đó được ghi nhớ 1 năm."
+            : "Bạn vẫn xem được thành viên trong nhà. Việc mời, đặt lại PIN và lưu trữ thành viên do chủ nhà thực hiện."}
         </p>
       </div>
+
+      {/* Đổi PIN của chính mình */}
+      {currentMemberId && (
+        <div className="rounded-2xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 sm:p-5">
+          <h3 className="flex items-center gap-2 text-sm font-bold text-zinc-900 dark:text-zinc-100">
+            <KeyRound className="h-4 w-4 text-blue-600" />
+            Đổi PIN của tôi
+          </h3>
+          <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+            Cần nhập PIN hiện tại. PIN mới 6–12 chữ số; thiết bị đang dùng không bị đăng xuất.
+          </p>
+          <form onSubmit={handleChangeOwnPin} className="mt-3 grid gap-2 sm:grid-cols-3">
+            <input
+              type="password"
+              inputMode="numeric"
+              autoComplete="current-password"
+              value={currentPin}
+              onChange={(e) => setCurrentPin(e.target.value.replace(/\D/g, "").slice(0, 12))}
+              placeholder="PIN hiện tại"
+              aria-label="PIN hiện tại"
+              className="min-h-11 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500/40 dark:border-zinc-700 dark:bg-zinc-800"
+            />
+            <input
+              type="password"
+              inputMode="numeric"
+              autoComplete="new-password"
+              value={newPin}
+              onChange={(e) => setNewPin(e.target.value.replace(/\D/g, "").slice(0, 12))}
+              placeholder="PIN mới (6–12 số)"
+              aria-label="PIN mới"
+              className="min-h-11 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500/40 dark:border-zinc-700 dark:bg-zinc-800"
+            />
+            <input
+              type="password"
+              inputMode="numeric"
+              autoComplete="new-password"
+              value={confirmPin}
+              onChange={(e) => setConfirmPin(e.target.value.replace(/\D/g, "").slice(0, 12))}
+              placeholder="Nhập lại PIN mới"
+              aria-label="Nhập lại PIN mới"
+              className="min-h-11 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500/40 dark:border-zinc-700 dark:bg-zinc-800"
+            />
+            <div className="sm:col-span-3">
+              <button
+                type="submit"
+                disabled={pinSaving}
+                className="flex min-h-11 items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-blue-700 disabled:opacity-50"
+              >
+                {pinSaving && <Loader2 className="h-4 w-4 animate-spin" />}
+                {pinSaving ? "Đang lưu…" : "Đổi PIN"}
+              </button>
+            </div>
+          </form>
+          {pinError && <p className="mt-2 text-xs font-semibold text-red-600">{pinError}</p>}
+          {pinMessage && <p className="mt-2 text-xs font-semibold text-emerald-600">{pinMessage}</p>}
+        </div>
+      )}
 
       {/* Thiết bị đăng nhập 1 chạm */}
       <DeviceManager />
 
-      {/* Xuất dữ liệu */}
-      <div className="rounded-2xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 sm:p-5">
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <h3 className="flex items-center gap-2 text-sm font-bold text-zinc-900 dark:text-zinc-100">
-              <Download className="h-4 w-4 text-blue-600" />
-              Tải toàn bộ dữ liệu của nhà
-            </h3>
-            <p className="mt-1 max-w-md text-xs text-zinc-500 dark:text-zinc-400">
-              Tệp JSON gồm ví, giao dịch, khoản định kỳ, danh mục và thành viên. Không bao gồm mã
-              PIN. Bạn có thể dùng tệp này để sao lưu hoặc chuyển sang ứng dụng khác.
-            </p>
+      {/* Xuất dữ liệu — chỉ chủ nhà */}
+      {isOwner && (
+        <div className="rounded-2xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 sm:p-5">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <h3 className="flex items-center gap-2 text-sm font-bold text-zinc-900 dark:text-zinc-100">
+                <Download className="h-4 w-4 text-blue-600" />
+                Tải toàn bộ dữ liệu của nhà
+              </h3>
+              <p className="mt-1 max-w-md text-xs text-zinc-500 dark:text-zinc-400">
+                Tệp JSON gồm ví, giao dịch, khoản định kỳ, danh mục và thành viên. Không bao gồm mã
+                PIN. Cần nhập lại PIN; lần tải được ghi vào nhật ký của nhà.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setPinDialog({ kind: "export" })}
+              className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl bg-zinc-100 px-3 py-2 text-xs font-semibold transition-colors hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 sm:text-sm"
+            >
+              <Download className="h-4 w-4" />
+              Tải JSON
+            </button>
           </div>
-          <a
-            href="/api/family/export"
-            download
-            className="flex shrink-0 items-center gap-1.5 rounded-xl bg-zinc-100 px-3 py-2 text-xs font-semibold transition-colors hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 sm:text-sm"
-          >
-            <Download className="h-4 w-4" />
-            Tải JSON
-          </a>
         </div>
-      </div>
+      )}
 
-      {/* Vùng nguy hiểm */}
-      <div className="rounded-2xl border border-red-200 bg-red-50/60 p-4 dark:border-red-900/50 dark:bg-red-950/20 sm:p-5">
-        <h3 className="flex items-center gap-2 text-sm font-bold text-red-700 dark:text-red-300">
-          <ShieldAlert className="h-4 w-4" />
-          Xoá vĩnh viễn dữ liệu của nhà
-        </h3>
-        <p className="mt-1 max-w-xl text-xs text-red-600/80 dark:text-red-400/80">
-          Hành động này xoá toàn bộ ví, giao dịch, khoản định kỳ, cảnh báo và thành viên. Không
-          thể hoàn tác. Hãy tải bản sao lưu ở trên trước khi xoá.
-        </p>
-
-        {!isOwner ? (
-          <p className="mt-3 text-xs font-semibold text-red-700 dark:text-red-300">
-            Chỉ chủ nhà mới có thể xoá toàn bộ dữ liệu.
+      {/* Vùng nguy hiểm — chỉ chủ nhà */}
+      {isOwner && (
+        <div className="rounded-2xl border border-red-200 bg-red-50/60 p-4 dark:border-red-900/50 dark:bg-red-950/20 sm:p-5">
+          <h3 className="flex items-center gap-2 text-sm font-bold text-red-700 dark:text-red-300">
+            <ShieldAlert className="h-4 w-4" />
+            Xoá vĩnh viễn dữ liệu của nhà
+          </h3>
+          <p className="mt-1 max-w-xl text-xs text-red-600/80 dark:text-red-400/80">
+            Hành động này xoá toàn bộ ví, giao dịch, khoản định kỳ, cảnh báo và thành viên. Không
+            thể hoàn tác. Hãy tải bản sao lưu ở trên trước khi xoá. Cần gõ đúng tên nhà và nhập PIN.
           </p>
-        ) : (
+
           <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
             <input
               value={confirmName}
               onChange={(e) => setConfirmName(e.target.value)}
               placeholder={`Gõ "${family.name}" để xác nhận`}
-              className="flex-1 rounded-xl border border-red-200 bg-white px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-red-500/30 dark:border-red-900/60 dark:bg-zinc-900"
+              className="min-h-11 flex-1 rounded-xl border border-red-200 bg-white px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-red-500/30 dark:border-red-900/60 dark:bg-zinc-900"
               aria-label="Gõ tên nhà để xác nhận xoá"
             />
             <button
               type="button"
-              onClick={handleDeleteFamily}
-              disabled={deleting || confirmName.trim() !== family.name}
-              className="flex items-center justify-center gap-1.5 rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-40"
+              onClick={() => {
+                setError("");
+                setPinDialog({ kind: "delete" });
+              }}
+              disabled={confirmName.trim() !== family.name}
+              className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-40"
             >
               <Trash2 className="h-4 w-4" />
-              {deleting ? "Đang xoá…" : "Xoá toàn bộ dữ liệu"}
+              Xoá toàn bộ dữ liệu
             </button>
           </div>
-        )}
 
-        {error && <p className="mt-2 text-xs font-semibold text-red-600">{error}</p>}
-      </div>
+          {error && <p className="mt-2 text-xs font-semibold text-red-600">{error}</p>}
+        </div>
+      )}
+
+      {/* Liên kết công khai */}
+      <p className="px-1 text-[11px] text-zinc-400">
+        <Link href="/gioi-thieu" className="font-semibold text-blue-600 hover:underline dark:text-blue-400">
+          Giới thiệu
+        </Link>
+        {" · "}
+        <Link href="/dieu-khoan" className="font-semibold text-blue-600 hover:underline dark:text-blue-400">
+          Điều khoản
+        </Link>
+        {" · "}
+        <Link href="/bao-mat" className="font-semibold text-blue-600 hover:underline dark:text-blue-400">
+          Bảo mật
+        </Link>
+      </p>
 
       {archiveMember && (
         <ArchiveMemberModal
@@ -428,7 +619,8 @@ export const FamilySettings: React.FC<FamilySettingsProps> = ({
               <button
                 type="button"
                 onClick={() => setInviteMember(null)}
-                className="rounded-full p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+                className="rounded-full p-2 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+                aria-label="Đóng"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -440,6 +632,82 @@ export const FamilySettings: React.FC<FamilySettingsProps> = ({
               memberUsername={inviteMember.username}
               memberAvatar={inviteMember.avatar}
             />
+          </div>
+        </div>
+      )}
+
+      {/* Hộp thoại nhập PIN cho thao tác nhạy cảm */}
+      {pinDialog && (
+        <PinPromptModal
+          title={
+            pinDialog.kind === "export"
+              ? "Tải toàn bộ dữ liệu"
+              : pinDialog.kind === "delete"
+                ? "Xoá vĩnh viễn dữ liệu của nhà"
+                : pinDialog.kind === "restore"
+                  ? `Khôi phục ${pinDialog.member.name}`
+                  : `Đặt lại PIN cho ${pinDialog.member.name}`
+          }
+          description={
+            pinDialog.kind === "export"
+              ? "Nhập PIN hiện tại để xác nhận. Tệp chứa toàn bộ sổ của gia đình."
+              : pinDialog.kind === "delete"
+                ? `Bước cuối: nhập PIN để xoá "${family.name}". Không thể hoàn tác.`
+                : pinDialog.kind === "restore"
+                  ? "Thành viên sẽ đăng nhập lại được; khoản định kỳ đã tạm dừng sẽ chạy lại."
+                  : "Tạo link dùng một lần để thành viên tự đặt PIN mới (hết hạn sau 3 ngày)."
+          }
+          confirmLabel={pinDialog.kind === "delete" ? "Xoá vĩnh viễn" : "Xác nhận"}
+          danger={pinDialog.kind === "delete"}
+          onClose={() => setPinDialog(null)}
+          onConfirm={(pin) => {
+            if (pinDialog.kind === "export") return handleExport(pin);
+            if (pinDialog.kind === "delete") return handleDeleteFamily(pin);
+            if (pinDialog.kind === "restore") return handleRestore(pinDialog.member, pin);
+            return handleResetPin(pinDialog.member, pin);
+          }}
+        />
+      )}
+
+      {/* Link đặt lại PIN vừa tạo */}
+      {resetResult && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center overflow-y-auto bg-black/60 p-4 backdrop-blur-sm"
+          onClick={() => setResetResult(null)}
+        >
+          <div
+            className="my-auto w-full max-w-md rounded-3xl border border-zinc-200 bg-white p-5 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-3 flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-50">
+                  Link đặt lại PIN cho {resetResult.member.name}
+                </h3>
+                <p className="mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">
+                  Dùng một lần · hết hạn sau {resetResult.days} ngày · gửi riêng cho đúng người.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setResetResult(null)}
+                className="rounded-full p-2 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+                aria-label="Đóng"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <code className="block break-all rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-[11px] leading-relaxed text-zinc-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
+              {resetResult.url}
+            </code>
+            <button
+              type="button"
+              onClick={() => void copyResetLink()}
+              className="mt-3 flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-3 py-2 text-sm font-bold text-white hover:bg-blue-700"
+            >
+              {resetCopied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+              {resetCopied ? "Đã sao chép" : "Sao chép link"}
+            </button>
           </div>
         </div>
       )}

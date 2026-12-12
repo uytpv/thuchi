@@ -1,9 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { badRequest, getAuth, notFound, serverError, unauthorized } from "@/lib/api";
+import {
+  badRequest,
+  getAuth,
+  notFound,
+  requireOwner,
+  serverError,
+  unauthorized,
+} from "@/lib/api";
 import { getBalances } from "@/lib/balances";
 import { parseAmountToMinor } from "@/lib/money";
 import { accountToDTO } from "@/lib/dto";
+import { LIMITS, tooLong } from "@/lib/validation";
 
 export async function GET() {
   const auth = await getAuth();
@@ -54,10 +62,17 @@ export async function POST(req: NextRequest) {
     const ownerUsername = String(body.owner ?? "").trim().toLowerCase();
 
     if (!name) return badRequest("Tên ví là bắt buộc");
-
+    if (tooLong(name, LIMITS.accountName)) return badRequest("Tên ví quá dài");
+    const accountNumber = body.accountNumber ? String(body.accountNumber).trim() : null;
+    if (accountNumber && tooLong(accountNumber, LIMITS.accountNumber)) {
+      return badRequest("Số tài khoản quá dài");
+    }
     const owner = ownerUsername
-      ? await prisma.user.findFirst({ where: { familyId: auth.family.id, username: ownerUsername, archivedAt: null } })
+      ? await prisma.user.findFirst({
+          where: { familyId: auth.family.id, username: ownerUsername, archivedAt: null },
+        })
       : null;
+    if (ownerUsername && !owner) return badRequest("Người sở hữu ví không thuộc nhà này");
 
     const initialMinor =
       parseAmountToMinor(body.initialBalance ?? body.currentBalance ?? 0, currency) ??
@@ -71,9 +86,9 @@ export async function POST(req: NextRequest) {
         ownerId: owner?.id ?? null,
         currency,
         initialBalanceMinor: initialMinor,
-        icon: body.icon ? String(body.icon) : null,
-        accountNumber: body.accountNumber ? String(body.accountNumber).trim() : null,
-        color: body.color ? String(body.color) : currency === "VND" ? "emerald" : "blue",
+        icon: body.icon ? String(body.icon).slice(0, 40) : null,
+        accountNumber,
+        color: body.color ? String(body.color).slice(0, 20) : currency === "VND" ? "emerald" : "blue",
       },
       include: { owner: { select: { username: true, name: true, archivedAt: true } } },
     });
@@ -90,22 +105,36 @@ export async function PUT(req: NextRequest) {
 
   try {
     const body = await req.json();
+    const accountId = body.accountId ? String(body.accountId) : null;
+    const isFamilySettings =
+      !accountId && (body.eurVndRate !== undefined || body.warningThreshold !== undefined);
 
-    // Cài đặt chung của gia đình
-    if (body.eurVndRate !== undefined || body.warningThreshold !== undefined) {
+    // Cài đặt chung của gia đình: chỉ chủ nhà.
+    if (isFamilySettings) {
+      const denied = requireOwner(auth);
+      if (denied) return denied;
+
+      let eurVndRate: number | undefined;
+      if (body.eurVndRate !== undefined) {
+        const rate = Math.round(Number(body.eurVndRate));
+        if (!Number.isFinite(rate) || rate < 1 || rate > 1_000_000_000) {
+          return badRequest("Tỷ giá không hợp lệ");
+        }
+        eurVndRate = rate;
+      }
+      let warningThresholdMinor: number | undefined;
+      if (body.warningThreshold !== undefined) {
+        const minor = parseAmountToMinor(body.warningThreshold, "EUR");
+        if (minor === null || minor < 0) return badRequest("Ngưỡng an toàn không hợp lệ");
+        warningThresholdMinor = minor;
+      }
+
       await prisma.family.update({
         where: { id: auth.family.id },
-        data: {
-          eurVndRate: body.eurVndRate !== undefined ? Math.max(1, Math.round(Number(body.eurVndRate))) : undefined,
-          warningThresholdMinor:
-            body.warningThreshold !== undefined
-              ? parseAmountToMinor(body.warningThreshold, "EUR") ?? auth.family.warningThresholdMinor
-              : undefined,
-        },
+        data: { eurVndRate, warningThresholdMinor },
       });
     }
 
-    const accountId = body.accountId ? String(body.accountId) : null;
     if (!accountId) {
       return NextResponse.json({ success: true, message: "Đã lưu cài đặt" });
     }
@@ -116,29 +145,50 @@ export async function PUT(req: NextRequest) {
     if (!account) return notFound("Không tìm thấy ví");
 
     const data: Record<string, unknown> = {};
-    if (body.name !== undefined) data.name = String(body.name).trim();
-    if (body.icon !== undefined) data.icon = body.icon ? String(body.icon) : null;
-    if (body.color !== undefined) data.color = body.color ? String(body.color) : null;
-    if (body.accountNumber !== undefined) data.accountNumber = body.accountNumber ? String(body.accountNumber).trim() : null;
+    if (body.name !== undefined) {
+      const name = String(body.name).trim();
+      if (!name || tooLong(name, LIMITS.accountName)) return badRequest("Tên ví không hợp lệ");
+      data.name = name;
+    }
+    if (body.icon !== undefined) data.icon = body.icon ? String(body.icon).slice(0, 40) : null;
+    if (body.color !== undefined) data.color = body.color ? String(body.color).slice(0, 20) : null;
+    if (body.accountNumber !== undefined) {
+      const accountNumber = body.accountNumber ? String(body.accountNumber).trim() : null;
+      if (accountNumber && tooLong(accountNumber, LIMITS.accountNumber)) {
+        return badRequest("Số tài khoản quá dài");
+      }
+      data.accountNumber = accountNumber;
+    }
     if (body.owner !== undefined) {
-      const owner = await prisma.user.findFirst({
-        where: { familyId: auth.family.id, username: String(body.owner).toLowerCase(), archivedAt: null },
-      });
+      const ownerUsername = String(body.owner).trim().toLowerCase();
+      const owner = ownerUsername
+        ? await prisma.user.findFirst({
+            where: { familyId: auth.family.id, username: ownerUsername, archivedAt: null },
+          })
+        : null;
+      if (ownerUsername && !owner) return badRequest("Người sở hữu ví không thuộc nhà này");
       data.ownerId = owner?.id ?? null;
     }
     if (body.reservedAmount !== undefined) {
-      data.reservedAmountMinor = Math.max(0, parseAmountToMinor(body.reservedAmount, account.currency) ?? 0);
+      const reserved = parseAmountToMinor(body.reservedAmount, account.currency);
+      if (reserved === null || reserved < 0) return badRequest("Tiền để dành không hợp lệ");
+      data.reservedAmountMinor = reserved;
     }
     if (body.warningThreshold !== undefined) {
-      data.warningThresholdMinor =
-        body.warningThreshold === null || body.warningThreshold === ""
-          ? null
-          : parseAmountToMinor(body.warningThreshold, account.currency);
+      if (body.warningThreshold === null || body.warningThreshold === "") {
+        data.warningThresholdMinor = null;
+      } else {
+        const threshold = parseAmountToMinor(body.warningThreshold, account.currency);
+        if (threshold === null || threshold < 0) return badRequest("Ngưỡng cảnh báo không hợp lệ");
+        data.warningThresholdMinor = threshold;
+      }
     }
 
     // Số dư đầu kỳ: đặt tuyệt đối
     if (body.initialBalance !== undefined) {
-      data.initialBalanceMinor = parseAmountToMinor(body.initialBalance, account.currency) ?? account.initialBalanceMinor;
+      const initial = parseAmountToMinor(body.initialBalance, account.currency);
+      if (initial === null) return badRequest("Số dư đầu kỳ không hợp lệ");
+      data.initialBalanceMinor = initial;
     }
 
     // Đối soát theo số dư ngân hàng thực tế: điều chỉnh initialBalance
@@ -146,9 +196,8 @@ export async function PUT(req: NextRequest) {
       const balances = await getBalances(auth.family.id, auth.family.eurVndRate);
       const actual = parseAmountToMinor(body.currentBalance, account.currency);
       const computed = balances.get(account.id)?.balanceMinor ?? account.initialBalanceMinor;
-      if (actual !== null) {
-        data.initialBalanceMinor = account.initialBalanceMinor + (actual - computed);
-      }
+      if (actual === null) return badRequest("Số dư hiện tại không hợp lệ");
+      data.initialBalanceMinor = account.initialBalanceMinor + (actual - computed);
     }
 
     await prisma.account.update({ where: { id: account.id }, data });

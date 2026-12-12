@@ -1,0 +1,84 @@
+import React from "react";
+import Link from "next/link";
+
+/** Khung chung cho các trang công khai: giới thiệu, điều khoản, bảo mật. */
+export function PublicPage({
+  title,
+  subtitle,
+  updatedAt,
+  children,
+}: {
+  title: string;
+  subtitle?: string;
+  updatedAt?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex min-h-screen flex-col bg-zinc-50 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-50">
+      <header className="border-b border-zinc-200 bg-white/90 dark:border-zinc-800 dark:bg-zinc-900/90">
+        <div className="mx-auto flex w-full max-w-3xl items-center justify-between gap-3 px-4 py-4 sm:px-6">
+          <Link href="/" className="flex items-center gap-2.5">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 text-lg text-white shadow-md shadow-blue-500/20">
+              💶
+            </span>
+            <span>
+              <span className="block text-sm font-bold leading-tight">THU CHI</span>
+              <span className="block text-[10px] text-zinc-500 dark:text-zinc-400">
+                Sổ thu chi gia đình
+              </span>
+            </span>
+          </Link>
+          <nav className="flex items-center gap-3 text-xs font-semibold text-zinc-500 dark:text-zinc-400">
+            <Link href="/gioi-thieu" className="hover:text-blue-600 dark:hover:text-blue-400">
+              Giới thiệu
+            </Link>
+            <Link href="/dieu-khoan" className="hover:text-blue-600 dark:hover:text-blue-400">
+              Điều khoản
+            </Link>
+            <Link href="/bao-mat" className="hover:text-blue-600 dark:hover:text-blue-400">
+              Bảo mật
+            </Link>
+          </nav>
+        </div>
+      </header>
+
+      <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-8 sm:px-6 sm:py-12">
+        <p className="text-[11px] font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400">
+          THU CHI
+        </p>
+        <h1 className="mt-1 text-2xl font-black tracking-tight sm:text-3xl">{title}</h1>
+        {subtitle && (
+          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-zinc-600 dark:text-zinc-300">
+            {subtitle}
+          </p>
+        )}
+        {updatedAt && (
+          <p className="mt-2 text-[11px] text-zinc-400">Cập nhật lần cuối: {updatedAt}</p>
+        )}
+
+        <div className="prose-thuchi mt-6 space-y-5 text-sm leading-relaxed text-zinc-700 dark:text-zinc-300">
+          {children}
+        </div>
+
+        <div className="mt-10 rounded-2xl border border-zinc-200 bg-white p-4 text-xs text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400">
+          <p>
+            Cần hỗ trợ hoặc muốn xoá dữ liệu? Liên hệ người đã gửi lời mời cho bạn, hoặc dùng mục{" "}
+            <strong className="font-semibold text-zinc-700 dark:text-zinc-200">
+              Cài đặt → Tải dữ liệu / Xoá nhà
+            </strong>{" "}
+            trong ứng dụng.
+          </p>
+        </div>
+      </main>
+
+      <footer className="border-t border-zinc-200 py-5 dark:border-zinc-800">
+        <div className="mx-auto flex w-full max-w-3xl flex-wrap items-center justify-between gap-2 px-4 text-xs text-zinc-500 dark:text-zinc-400 sm:px-6">
+          <p>© 2026 THU CHI</p>
+          <Link href="/" className="font-semibold text-blue-600 hover:underline dark:text-blue-400">
+            Về trang chủ
+          </Link>
+        </div>
+      </footer>
+    </div>
+  );
+}

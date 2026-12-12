@@ -22,6 +22,14 @@ const daysFromNow = (n: number) => {
 };
 
 async function main() {
+  // Không bao giờ chạy seed trên production đang có dữ liệu thật.
+  if (process.env.NODE_ENV === "production" && process.env.ALLOW_PROD_SEED !== "1") {
+    console.error(
+      "Từ chối chạy seed ở production. Đặt ALLOW_PROD_SEED=1 chỉ khi bạn thật sự muốn tạo nhà demo."
+    );
+    process.exit(1);
+  }
+
   const existing = await prisma.family.findFirst({ where: { name: "Gia đình Demo" } });
   if (existing) {
     console.log("Dữ liệu demo đã tồn tại:", existing.inviteCode);

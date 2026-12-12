@@ -5,8 +5,6 @@ import {
   Calendar,
   CreditCard,
   PlusCircle,
-  Users,
-  LogOut,
   UserPlus,
   Upload,
 } from "lucide-react";
@@ -75,14 +73,17 @@ export const Navbar: React.FC<NavbarProps> = ({
               </button>
             )}
 
-            {/* Nút thêm thành viên con cái */}
-            <button
-              onClick={onOpenAddMember}
-              title="Thêm thành viên con cái mới vào gia đình"
-              className="p-2 text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200 bg-zinc-100 dark:bg-zinc-800 rounded-xl transition-all"
-            >
-              <UserPlus className="w-4 h-4" />
-            </button>
+            {/* Nút thêm thành viên — chỉ chủ nhà */}
+            {currentUser?.role === "OWNER" && (
+              <button
+                onClick={onOpenAddMember}
+                title="Thêm thành viên mới vào gia đình"
+                aria-label="Thêm thành viên"
+                className="flex min-h-11 min-w-11 items-center justify-center p-2 text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200 bg-zinc-100 dark:bg-zinc-800 rounded-xl transition-all"
+              >
+                <UserPlus className="w-4 h-4" />
+              </button>
+            )}
 
             {onOpenImport && (
               <button
@@ -170,6 +171,40 @@ export const Navbar: React.FC<NavbarProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Thanh điều hướng dưới màn hình điện thoại — vùng chạm 56px */}
+      <nav
+        aria-label="Điều hướng chính"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-zinc-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur sm:hidden dark:border-zinc-800 dark:bg-zinc-900/95"
+      >
+        <div className="grid grid-cols-4">
+          {[
+            { id: "dashboard", label: "Dự báo", icon: TrendingUp },
+            { id: "transactions", label: "Giao dịch", icon: Wallet },
+            { id: "recurring", label: "Định kỳ", icon: Calendar },
+            { id: "accounts", label: "Tài khoản", icon: CreditCard },
+          ].map((tab) => {
+            const Icon = tab.icon;
+            const isActive = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id as typeof activeTab)}
+                aria-current={isActive ? "page" : undefined}
+                className={`flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 py-2 text-[10px] font-semibold transition-colors ${
+                  isActive
+                    ? "text-blue-600 dark:text-blue-400"
+                    : "text-zinc-500 dark:text-zinc-400"
+                }`}
+              >
+                <Icon className="h-5 w-5" />
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+      </nav>
     </header>
   );
 };

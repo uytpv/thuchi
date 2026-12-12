@@ -12,7 +12,7 @@ import {
 import { memberDTO } from "@/lib/device-auth";
 import { issueTrustedDevice } from "@/lib/trusted-device";
 
-const PIN_PATTERN = /^\d{4,8}$/;
+const PIN_PATTERN = /^\d{6,12}$/;
 
 async function findUsableInvite(token: string) {
   if (!token) return null;
@@ -31,13 +31,14 @@ function gone() {
   return NextResponse.json(
     {
       success: false,
-      error: "Link mời không còn hiệu lực. Nhờ người nhà tạo link mới trong Cài đặt → Thành viên.",
+      error:
+        "Link không còn hiệu lực. Nhờ chủ nhà tạo link mới trong Cài đặt → Thành viên & lời mời.",
     },
     { status: 410 }
   );
 }
 
-/** Xem trước link mời: tên nhà + người được mời. Không lộ mã nhà hay dữ liệu khác. */
+/** Xem trước link: tên nhà + người được mời. Không lộ mã nhà hay dữ liệu khác. */
 export async function GET(_req: NextRequest, context: { params: Promise<{ token: string }> }) {
   try {
     const { token } = await context.params;
@@ -50,17 +51,19 @@ export async function GET(_req: NextRequest, context: { params: Promise<{ token:
         familyName: invite.family.name,
         memberName: invite.user.name,
         memberAvatar: invite.user.avatar,
+        purpose: invite.purpose === "RESET" ? "RESET" : "INVITE",
         expiresAt: invite.expiresAt,
       },
     });
   } catch (error) {
-    return serverError("Lỗi kiểm tra link mời", error);
+    return serverError("Lỗi kiểm tra link", error);
   }
 }
 
 /**
- * Chấp nhận link mời: đặt PIN cho thành viên, đánh dấu link đã dùng,
+ * Chấp nhận link mời / link đặt lại PIN: đặt PIN, đánh dấu link đã dùng,
  * rồi đăng nhập luôn và ghi nhớ thiết bị này.
+ * Link đặt lại PIN thu hồi các thiết bị tin cậy cũ của thành viên.
  */
 export async function POST(req: NextRequest, context: { params: Promise<{ token: string }> }) {
   try {
@@ -69,7 +72,7 @@ export async function POST(req: NextRequest, context: { params: Promise<{ token:
     const pin = String(body.pin ?? "").trim();
 
     if (!PIN_PATTERN.test(pin)) {
-      return badRequest("PIN phải là 4–8 chữ số");
+      return badRequest("PIN phải là 6–12 chữ số");
     }
 
     const invite = await findUsableInvite(token);
@@ -82,6 +85,13 @@ export async function POST(req: NextRequest, context: { params: Promise<{ token:
       data: { usedAt: now },
     });
     if (claimed.count === 0) return gone();
+
+    if (invite.purpose === "RESET") {
+      await prisma.trustedDevice.updateMany({
+        where: { userId: invite.userId, revokedAt: null },
+        data: { revokedAt: now },
+      });
+    }
 
     const [member] = await prisma.$transaction([
       prisma.user.update({
@@ -109,6 +119,6 @@ export async function POST(req: NextRequest, context: { params: Promise<{ token:
     setDeviceCookie(response, deviceToken);
     return response;
   } catch (error) {
-    return serverError("Lỗi tham gia nhà", error);
+    return serverError("Lỗi dùng link", error);
   }
 }

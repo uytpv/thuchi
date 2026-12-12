@@ -6,6 +6,15 @@ import { fxToEur, parseAmountToMinor } from "@/lib/money";
 import { scheduledInclude, scheduledToDTO } from "@/lib/dto";
 import { todayISO } from "@/lib/dates";
 import { mapFrequencyToRecurrence } from "@/lib/recurrence";
+import {
+  categoryInFamily,
+  categoryMatchesType,
+  isReasonableISODate,
+  LIMITS,
+  normalizeIban,
+  readDate,
+  tooLong,
+} from "@/lib/validation";
 
 async function resolveUsers(familyId: string, usernames: (string | undefined | null)[]) {
   const clean = Array.from(new Set(usernames.filter(Boolean).map((u) => String(u).toLowerCase())));
@@ -46,19 +55,67 @@ export async function POST(req: NextRequest) {
     const type = ["INCOME", "EXPENSE", "TRANSFER"].includes(body.type) ? body.type : "EXPENSE";
     const currency = body.currency === "VND" ? "VND" : "EUR";
     const amountMinor = parseAmountToMinor(body.amount, currency);
-    const startDate = body.startDate ? String(body.startDate).slice(0, 10) : todayISO(auth.family.timezone);
+    const startDate = body.startDate ? readDate(body.startDate) : todayISO(auth.family.timezone);
 
     if (!title) return badRequest("Tiêu đề là bắt buộc");
-    if (amountMinor === null || amountMinor <= 0) return badRequest("Số tiền không hợp lệ");
+    if (tooLong(title, LIMITS.title)) return badRequest("Tiêu đề quá dài (tối đa 160 ký tự)");
+    if (amountMinor === null || amountMinor <= 0) return badRequest("Số tiền phải lớn hơn 0");
+    if (!startDate) return badRequest("Ngày bắt đầu không hợp lệ");
+
+    const account = body.accountId
+      ? await prisma.account.findFirst({
+          where: { id: String(body.accountId), familyId: auth.family.id, archivedAt: null },
+        })
+      : null;
+    if (body.accountId && !account) return badRequest("Ví không thuộc nhà này hoặc đã lưu trữ");
+    const toAccount = body.toAccountId
+      ? await prisma.account.findFirst({
+          where: { id: String(body.toAccountId), familyId: auth.family.id, archivedAt: null },
+        })
+      : null;
+    if (body.toAccountId && !toAccount) return badRequest("Ví đích không thuộc nhà này hoặc đã lưu trữ");
+    if (type === "TRANSFER" && !toAccount) return badRequest("Chuyển tiền cần chọn ví đích");
+    if (account && toAccount && account.id === toAccount.id) {
+      return badRequest("Ví nguồn và ví đích phải khác nhau");
+    }
 
     const userIds = await resolveUsers(auth.family.id, [body.payer, body.beneficiary]);
+    if (body.payer && !userIds.has(String(body.payer).toLowerCase())) {
+      return badRequest("Người trả không thuộc nhà này");
+    }
+    if (body.beneficiary && !userIds.has(String(body.beneficiary).toLowerCase())) {
+      return badRequest("Người nhận không thuộc nhà này");
+    }
     const payerId = userIds.get(String(body.payer ?? auth.user.username).toLowerCase()) ?? auth.user.id;
     const beneficiaryId = userIds.get(String(body.beneficiary ?? "").toLowerCase()) ?? null;
 
+    let categoryId: string | null = null;
+    if (body.categoryId) {
+      const category = await categoryInFamily(auth.family.id, String(body.categoryId));
+      if (!category) return badRequest("Danh mục không thuộc nhà này");
+      if (categoryMatchesType(category.type, type)) categoryId = category.id;
+      else return badRequest("Danh mục không phù hợp với loại khoản định kỳ");
+    }
+
+    const notes = body.notes ? String(body.notes) : null;
+    const payeeName = body.payeeName ? String(body.payeeName).trim() : null;
+    const viite = body.viite ? String(body.viite).trim() : null;
+    const virtualBarcode = body.virtualBarcode ? String(body.virtualBarcode).trim() : null;
+    const iban = normalizeIban(body.iban);
+    if (notes && tooLong(notes, LIMITS.notes)) return badRequest("Ghi chú quá dài");
+    if (payeeName && tooLong(payeeName, LIMITS.payeeName)) return badRequest("Tên người nhận quá dài");
+    if (viite && !/^\d{1,20}$/.test(viite)) return badRequest("Mã viite phải là chữ số");
+    if (virtualBarcode && tooLong(virtualBarcode, LIMITS.virtualBarcode)) return badRequest("Mã vạch ảo quá dài");
+    if (body.iban && !iban) return badRequest("IBAN không hợp lệ");
+
     const mapped = mapFrequencyToRecurrence(body);
     const endCount = body.endCount ? Math.min(Math.max(Number(body.endCount), 1), 400) : null;
-    const endDate = body.endDate ? String(body.endDate).slice(0, 10) : null;
+    const endDate = body.endDate ? readDate(body.endDate) : null;
+    if (body.endDate && !endDate) return badRequest("Ngày kết thúc không hợp lệ");
     const endType = endCount ? "COUNT" : endDate ? "UNTIL_DATE" : "NEVER";
+    const rawSkipDates: unknown[] = Array.isArray(body.skipDates) ? body.skipDates : [];
+    const skipDates = rawSkipDates.map((d) => String(d).slice(0, 10));
+    if (skipDates.some((d) => !isReasonableISODate(d))) return badRequest("Có ngày bỏ kỳ không hợp lệ");
 
     const item = await prisma.scheduledItem.create({
       data: {
@@ -69,26 +126,26 @@ export async function POST(req: NextRequest) {
         amountMode: body.amountMode === "ESTIMATED" || body.amountMode === "LEARNED" ? body.amountMode : "FIXED",
         currency,
         fxToEur: fxToEur(currency, auth.family.eurVndRate),
-        accountId: body.accountId ? String(body.accountId) : null,
-        toAccountId: body.toAccountId ? String(body.toAccountId) : null,
+        accountId: account?.id ?? null,
+        toAccountId: toAccount?.id ?? null,
         payerId,
         beneficiaryId,
         recurrence: mapped.recurrence,
         daysOfMonth: mapped.daysOfMonth,
         dayOfWeek: mapped.dayOfWeek,
-        monthOfYear: body.monthOfYear ? Number(body.monthOfYear) : null,
+        monthOfYear: body.monthOfYear ? Math.min(Math.max(Math.floor(Number(body.monthOfYear)), 1), 12) : null,
         startDate,
         endType,
         endCount,
         endDate,
         shiftToBusinessDay: body.shiftToBusinessDay !== false,
-        skipDates: Array.isArray(body.skipDates) ? body.skipDates.map((d: string) => String(d).slice(0, 10)) : [],
-        categoryId: body.categoryId ? String(body.categoryId) : null,
-        notes: body.notes ? String(body.notes) : null,
-        iban: body.iban ? String(body.iban) : null,
-        viite: body.viite ? String(body.viite) : null,
-        virtualBarcode: body.virtualBarcode ? String(body.virtualBarcode) : null,
-        payeeName: body.payeeName ? String(body.payeeName) : null,
+        skipDates,
+        categoryId,
+        notes,
+        iban,
+        viite,
+        virtualBarcode,
+        payeeName,
       },
       include: scheduledInclude,
     });

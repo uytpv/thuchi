@@ -49,8 +49,8 @@ export const JoinClient: React.FC<{ token: string }> = ({ token }) => {
     e.preventDefault();
     setError("");
 
-    if (!/^\d{4,8}$/.test(pin)) {
-      setError("PIN phải là 4–8 chữ số");
+    if (!/^\d{6,12}$/.test(pin)) {
+      setError("PIN phải là 6–12 chữ số");
       return;
     }
     if (pin !== confirmPin) {
@@ -134,7 +134,7 @@ export const JoinClient: React.FC<{ token: string }> = ({ token }) => {
               <label className="block rounded-2xl border border-zinc-200 bg-zinc-50 px-3.5 py-2 dark:border-zinc-700 dark:bg-zinc-800/60">
                 <span className="mb-0.5 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-zinc-400">
                   <Lock className="h-3 w-3" />
-                  PIN mới (4–8 chữ số)
+                  PIN mới (6–12 chữ số)
                 </span>
                 <input
                   required
@@ -143,7 +143,7 @@ export const JoinClient: React.FC<{ token: string }> = ({ token }) => {
                   inputMode="numeric"
                   autoComplete="new-password"
                   value={pin}
-                  onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 8))}
+                  onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 12))}
                   placeholder="••••"
                   className="w-full bg-transparent text-lg font-mono font-bold tracking-[0.4em] text-zinc-900 outline-none dark:text-zinc-50"
                 />
@@ -160,7 +160,7 @@ export const JoinClient: React.FC<{ token: string }> = ({ token }) => {
                   inputMode="numeric"
                   autoComplete="new-password"
                   value={confirmPin}
-                  onChange={(e) => setConfirmPin(e.target.value.replace(/\D/g, "").slice(0, 8))}
+                  onChange={(e) => setConfirmPin(e.target.value.replace(/\D/g, "").slice(0, 12))}
                   placeholder="••••"
                   className="w-full bg-transparent text-lg font-mono font-bold tracking-[0.4em] text-zinc-900 outline-none dark:text-zinc-50"
                 />

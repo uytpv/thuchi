@@ -84,6 +84,10 @@ export type ForecastResult = {
     income30EurMinor: number;
     expense30EurMinor: number;
     net30EurMinor: number;
+    /** Chi tiêu thường ngày ước tính trong 30 ngày (đã nằm trong expense30). */
+    dailyBurn30EurMinor: number;
+    /** Tổng ngưỡng an toàn của các ví, quy EUR minor. */
+    thresholdEurMinor: number;
     end30EurMinor: number;
     end90EurMinor: number;
   };
@@ -111,7 +115,8 @@ export function buildForecast(input: {
   historyMonths: number;
 }): ForecastResult {
   const { today, eurVndRate, accounts, events, dailyBurnEurMinor, historyMonths } = input;
-  const dates = eachDayISO(today, addDaysISO(today, HORIZON_DAYS));
+  // 90 ngày nghĩa là hôm nay + 89 ngày tiếp theo (đúng 90 điểm, không phải 91).
+  const dates = eachDayISO(today, addDaysISO(today, HORIZON_DAYS - 1));
 
   const byDate = new Map<string, ForecastEvent[]>();
   for (const event of events) {
@@ -171,7 +176,7 @@ export function buildForecast(input: {
       const delta = isIncome ? event.amountMinor : -event.amountMinor;
       running.set(event.accountId, (running.get(event.accountId) ?? 0) + delta);
 
-      if (dayIndex <= 30) {
+      if (dayIndex < 30) {
         const eur = toEurMinor(event.amountMinor, accountCurrency(accounts, event.accountId), eurVndRate);
         if (isIncome) income30 += eur;
         else expense30 += eur;
@@ -198,7 +203,7 @@ export function buildForecast(input: {
       if (!deficitDate.get(account.id) && value < 0) deficitDate.set(account.id, date);
       if (!lowDate.get(account.id) && value < account.thresholdMinor) lowDate.set(account.id, date);
 
-      if (dayIndex <= 7) {
+      if (dayIndex < 7) {
         const headroom = value - account.reservedMinor - account.thresholdMinor;
         headroom7.set(account.id, Math.min(headroom7.get(account.id) ?? headroom, headroom));
       }
@@ -207,9 +212,9 @@ export function buildForecast(input: {
     daily.push({ date, balances, totalEurMinor });
   }
 
-  if (dailyBurnEurMinor > 0) {
-    expense30 += Math.round(dailyBurnEurMinor * Math.min(30, dates.length));
-  }
+  const dailyBurn30EurMinor =
+    dailyBurnEurMinor > 0 ? Math.round(dailyBurnEurMinor * Math.min(30, dates.length)) : 0;
+  expense30 += dailyBurn30EurMinor;
 
   // Tổng hợp theo tuần (7 ngày/kỳ) để hiển thị 90 ngày
   const weekly: WeeklyPoint[] = [];
@@ -277,7 +282,11 @@ export function buildForecast(input: {
 
   const balanceEurMinor = accounts.reduce((sum, a) => sum + toEurMinor(a.balanceMinor, a.currency, eurVndRate), 0);
   const reservedEurMinor = accounts.reduce((sum, a) => sum + toEurMinor(a.reservedMinor, a.currency, eurVndRate), 0);
-  const end30 = daily[Math.min(30, daily.length - 1)]?.totalEurMinor ?? balanceEurMinor;
+  const thresholdEurMinor = accounts.reduce(
+    (sum, a) => sum + toEurMinor(a.thresholdMinor, a.currency, eurVndRate),
+    0
+  );
+  const end30 = daily[Math.min(29, daily.length - 1)]?.totalEurMinor ?? balanceEurMinor;
   const end90 = daily[daily.length - 1]?.totalEurMinor ?? balanceEurMinor;
 
   const estimatedCount = events.filter((e) => e.certainty === "estimated").length;
@@ -303,6 +312,8 @@ export function buildForecast(input: {
       income30EurMinor: income30,
       expense30EurMinor: expense30,
       net30EurMinor: income30 - expense30,
+      dailyBurn30EurMinor,
+      thresholdEurMinor,
       end30EurMinor: end30,
       end90EurMinor: end90,
     },

@@ -56,7 +56,26 @@ export async function issueTrustedDevice(input: {
     });
   }
 
+  cleanupTrustedDevices();
   return token;
+}
+
+/**
+ * Dọn bản ghi thiết bị đã thu hồi/hết hạn quá 30 ngày để bảng không phình mãi.
+ * Gọi không chờ kết quả; lỗi dọn dẹp không ảnh hưởng đăng nhập.
+ */
+export function cleanupTrustedDevices(): void {
+  const cutoff = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+  void prisma.trustedDevice
+    .deleteMany({
+      where: {
+        OR: [
+          { revokedAt: { not: null, lt: cutoff } },
+          { expiresAt: { lt: cutoff } },
+        ],
+      },
+    })
+    .catch(() => undefined);
 }
 
 /** Thu hồi thiết bị theo token gốc trong cookie. */

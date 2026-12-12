@@ -29,6 +29,8 @@ async function api(path, options = {}, useCookie = true) {
 
 const today = new Date().toISOString().slice(0, 10);
 const ownerUsername = `tester${Date.now().toString().slice(-6)}`;
+const OWNER_PIN = "432100";
+const SECOND_PIN = "987600";
 const addDays = (n) => {
   const d = new Date();
   d.setUTCDate(d.getUTCDate() + n);
@@ -50,7 +52,7 @@ let inviteCode = "";
       familyName: "Gia đình Smoke Test",
       name: "Tester",
       username: ownerUsername,
-      pin: "4321",
+      pin: OWNER_PIN,
     }),
   });
   inviteCode = data.data?.family?.inviteCode ?? "";
@@ -62,14 +64,14 @@ let inviteCode = "";
 {
   const wrong = await api("/api/auth/login", {
     method: "POST",
-    body: JSON.stringify({ username: ownerUsername, pin: "0000" }),
+    body: JSON.stringify({ username: ownerUsername, pin: "000000" }),
   });
   ok("Quên mã nhà: sai PIN bị từ chối", wrong.status === 401);
 
   cookie = "";
   const recovered = await api("/api/auth/login", {
     method: "POST",
-    body: JSON.stringify({ username: ownerUsername, pin: "4321" }),
+    body: JSON.stringify({ username: ownerUsername, pin: OWNER_PIN }),
   });
   ok(
     "Quên mã nhà: chỉ tên + PIN vẫn vào được",
@@ -251,7 +253,7 @@ if (forecastEvent) {
 {
   const create = await api("/api/members", {
     method: "POST",
-    body: JSON.stringify({ name: "Người thứ hai", username: "second", pin: "9876", role: "ADULT" }),
+    body: JSON.stringify({ name: "Người thứ hai", username: "second", pin: SECOND_PIN, role: "ADULT" }),
   });
   ok("Thêm thành viên", create.data.success, create.data.error ?? "");
 
@@ -259,18 +261,59 @@ if (forecastEvent) {
   cookie = "";
   const login = await api("/api/auth/login", {
     method: "POST",
-    body: JSON.stringify({ inviteCode, username: "second", pin: "9876" }),
+    body: JSON.stringify({ inviteCode, username: "second", pin: SECOND_PIN }),
   });
   ok("Thành viên mới đăng nhập được", login.data.success, login.data.error ?? "");
 
   const accounts = await api("/api/accounts");
   ok("Thành viên thấy chung dữ liệu nhà", accounts.data.data?.accounts?.length === 1);
 
+  // Ma trận quyền: thành viên thường không được quản trị nhà.
+  const selfMembers = await api("/api/members");
+  const secondSelf = selfMembers.data.data?.find((m) => m.username === "second");
+  const ownerMember = selfMembers.data.data?.find((m) => m.username === ownerUsername);
+
+  const deniedCreate = await api("/api/members", {
+    method: "POST",
+    body: JSON.stringify({ name: "Người lạ", role: "ADULT" }),
+  });
+  ok("Thành viên không thêm được thành viên khác", deniedCreate.status === 403);
+
+  const deniedArchive = await api("/api/members", {
+    method: "DELETE",
+    body: JSON.stringify({ id: ownerMember?.id, pin: SECOND_PIN }),
+  });
+  ok("Thành viên không lưu trữ được người khác", deniedArchive.status === 403);
+
+  const deniedInvite = await api("/api/family/invites", {
+    method: "POST",
+    body: JSON.stringify({ userId: secondSelf?.id, pin: SECOND_PIN }),
+  });
+  ok("Thành viên không tạo được link mời", deniedInvite.status === 403);
+
+  const deniedExport = await api("/api/family/export", {
+    method: "POST",
+    body: JSON.stringify({ pin: SECOND_PIN }),
+  });
+  ok("Thành viên không xuất được dữ liệu nhà", deniedExport.status === 403);
+
+  const promoteSelf = await api("/api/members", {
+    method: "PATCH",
+    body: JSON.stringify({ id: secondSelf?.id, role: "OWNER" }),
+  });
+  ok("Không tự nâng vai trò lên chủ nhà", promoteSelf.status === 400, promoteSelf.data.error ?? "");
+
+  const changeOtherPin = await api("/api/members", {
+    method: "PATCH",
+    body: JSON.stringify({ id: ownerMember?.id, pin: "666666" }),
+  });
+  ok("Không đặt PIN hộ người khác", changeOtherPin.status === 403, changeOtherPin.data.error ?? "");
+
   const badCookie = cookie;
   cookie = "";
   const badLogin = await api("/api/auth/login", {
     method: "POST",
-    body: JSON.stringify({ inviteCode, username: "second", pin: "0000" }),
+    body: JSON.stringify({ inviteCode, username: "second", pin: "000000" }),
   });
   ok("Sai PIN bị từ chối", badLogin.status === 401);
 
@@ -282,7 +325,10 @@ if (forecastEvent) {
 {
   const members = await api("/api/members");
   const second = members.data.data?.find((m) => m.username === "second");
-  const del = await api(`/api/members?id=${second?.id}`, { method: "DELETE" });
+  const del = await api(`/api/members`, {
+    method: "DELETE",
+    body: JSON.stringify({ id: second?.id, pin: OWNER_PIN }),
+  });
   ok("Lưu trữ thành viên", del.data.success, del.data.error ?? "");
 }
 
@@ -320,10 +366,16 @@ if (forecastEvent) {
     duc.data.data?.username ?? duc.data.error
   );
   if (duc.data.data?.id) {
-    await api(`/api/members?id=${duc.data.data.id}`, { method: "DELETE" });
+    await api(`/api/members`, {
+      method: "DELETE",
+      body: JSON.stringify({ id: duc.data.data.id, pin: OWNER_PIN }),
+    });
   }
   if (created.data.data?.id) {
-    await api(`/api/members?id=${created.data.data.id}`, { method: "DELETE" });
+    await api(`/api/members`, {
+      method: "DELETE",
+      body: JSON.stringify({ id: created.data.data.id, pin: OWNER_PIN }),
+    });
   }
 }
 
@@ -333,7 +385,7 @@ if (forecastEvent) {
 
   const created = await api("/api/members", {
     method: "POST",
-    body: JSON.stringify({ name: "Người rời nhà", username: "leaver", role: "ADULT", pin: "1357" }),
+    body: JSON.stringify({ name: "Người rời nhà", username: "leaver", role: "ADULT", pin: "135700" }),
   });
   const leaverId = created.data.data?.id ?? "";
   ok("Tạo thành viên có PIN để thử lưu trữ", created.data.success && Boolean(leaverId));
@@ -392,7 +444,10 @@ if (forecastEvent) {
     JSON.stringify(preview.data.data?.impact30 ?? {})
   );
 
-  const del = await api(`/api/members?id=${leaverId}`, { method: "DELETE" });
+  const del = await api(`/api/members`, {
+    method: "DELETE",
+    body: JSON.stringify({ id: leaverId, pin: OWNER_PIN }),
+  });
   ok(
     "Lưu trữ thành viên + tạm dừng khoản định kỳ",
     del.data.success && del.data.data?.pausedScheduled === 1,
@@ -402,7 +457,7 @@ if (forecastEvent) {
   cookie = "";
   const login = await api("/api/auth/login", {
     method: "POST",
-    body: JSON.stringify({ inviteCode, username: "leaver", pin: "1357" }),
+    body: JSON.stringify({ inviteCode, username: "leaver", pin: "135700" }),
   });
   ok("Thành viên đã lưu trữ không đăng nhập được", login.status === 401);
   cookie = ownerCookie;
@@ -439,7 +494,7 @@ if (forecastEvent) {
 
   const restore = await api("/api/members", {
     method: "PATCH",
-    body: JSON.stringify({ id: leaverId, restore: true }),
+    body: JSON.stringify({ id: leaverId, restore: true, pin: OWNER_PIN }),
   });
   ok(
     "Khôi phục thành viên + khoản định kỳ",
@@ -452,7 +507,10 @@ if (forecastEvent) {
   ok("Khoản định kỳ chạy lại sau khôi phục", restoredRule?.active === true);
 
   const owner = members.data.data?.find((m) => m.username === ownerUsername);
-  const self = await api(`/api/members?id=${owner?.id}`, { method: "DELETE" });
+  const self = await api(`/api/members`, {
+    method: "DELETE",
+    body: JSON.stringify({ id: owner?.id, pin: OWNER_PIN }),
+  });
   ok("Không thể tự lưu trữ chính mình", self.status === 400, self.data.error ?? "");
 }
 
@@ -693,10 +751,15 @@ let partialScheduledId = "";
   }
 }
 
-// 16. Xuất dữ liệu (GDPR)
+// 16. Xuất dữ liệu (GDPR) — POST + nhập lại PIN
 {
   const res = await fetch(`${BASE}/api/family/export`, {
-    headers: cookie ? { Cookie: cookie } : {},
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(cookie ? { Cookie: cookie } : {}),
+    },
+    body: JSON.stringify({ pin: OWNER_PIN }),
   });
   const type = res.headers.get("content-type") ?? "";
   const disposition = res.headers.get("content-disposition") ?? "";
@@ -732,7 +795,7 @@ let partialScheduledId = "";
 
   const invite = await api("/api/family/invites", {
     method: "POST",
-    body: JSON.stringify({ userId: invitedId }),
+    body: JSON.stringify({ userId: invitedId, pin: OWNER_PIN }),
   });
   const inviteUrl = invite.data.data?.url ?? "";
   const token = inviteUrl.split("/join/")[1] ?? "";
@@ -753,7 +816,7 @@ let partialScheduledId = "";
   cookie = "";
   const join = await api(
     `/api/join/${token}`,
-    { method: "POST", body: JSON.stringify({ pin: "2468" }) },
+    { method: "POST", body: JSON.stringify({ pin: "246800" }) },
     false
   );
   ok(
@@ -778,7 +841,7 @@ let partialScheduledId = "";
   cookie = ownerCookie;
   const ownerLogin = await api("/api/auth/login", {
     method: "POST",
-    body: JSON.stringify({ inviteCode, username: ownerUsername, pin: "4321" }),
+    body: JSON.stringify({ inviteCode, username: ownerUsername, pin: OWNER_PIN }),
   });
   ok("Chủ nhà đăng nhập lại trên thiết bị", ownerLogin.data.success, ownerLogin.data.error ?? "");
 
@@ -803,7 +866,10 @@ let partialScheduledId = "";
     );
   }
 
-  const archived = await api(`/api/members?id=${invitedId}`, { method: "DELETE" });
+  const archived = await api(`/api/members`, {
+    method: "DELETE",
+    body: JSON.stringify({ id: invitedId, pin: OWNER_PIN }),
+  });
   ok("Lưu trữ thành viên được mời", archived.data.success, archived.data.error ?? "");
 }
 
@@ -811,13 +877,13 @@ let partialScheduledId = "";
 {
   const wrong = await api("/api/family", {
     method: "DELETE",
-    body: JSON.stringify({ confirmName: "sai ten" }),
+    body: JSON.stringify({ confirmName: "sai ten", pin: OWNER_PIN }),
   });
   ok("Xoá nhà với tên sai bị chặn", wrong.status === 400 && !wrong.data.success);
 
   const right = await api("/api/family", {
     method: "DELETE",
-    body: JSON.stringify({ confirmName: "Gia đình Smoke Test" }),
+    body: JSON.stringify({ confirmName: "Gia đình Smoke Test", pin: OWNER_PIN }),
   });
   ok("Xoá nhà đúng tên thành công", right.data.success, right.data.error ?? "");
 

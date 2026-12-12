@@ -112,8 +112,15 @@ export async function GET() {
             income30: forecast.totals.income30EurMinor / 100,
             expense30: forecast.totals.expense30EurMinor / 100,
             net30: forecast.totals.net30EurMinor / 100,
+            dailyBurn30: forecast.totals.dailyBurn30EurMinor / 100,
+            thresholdEur: forecast.totals.thresholdEurMinor / 100,
             end30: forecast.totals.end30EurMinor / 100,
             end90: forecast.totals.end90EurMinor / 100,
+          },
+          definitions: {
+            days7: "Hôm nay + 6 ngày tiếp theo",
+            days30: "Hôm nay + 29 ngày tiếp theo",
+            days90: "Hôm nay + 89 ngày tiếp theo",
           },
           daily: forecast.daily.map((p) => ({
             date: p.date,

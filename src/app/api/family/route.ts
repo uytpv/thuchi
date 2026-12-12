@@ -1,8 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { badRequest, forbidden, getAuth, serverError, unauthorized } from "@/lib/api";
-import { clearSessionCookie } from "@/lib/auth";
+import {
+  badRequest,
+  forbidden,
+  getAuth,
+  requireOwner,
+  serverError,
+  unauthorized,
+  verifyCurrentPin,
+} from "@/lib/api";
+import { clearDeviceCookie, clearSessionCookie } from "@/lib/auth";
 import { parseAmountToMinor } from "@/lib/money";
+import { writeFamilyAudit } from "@/lib/family-audit";
+import { LIMITS, tooLong } from "@/lib/validation";
 
 export async function GET() {
   const auth = await getAuth();
@@ -30,12 +40,14 @@ export async function GET() {
 }
 
 /**
- * Cập nhật cài đặt chung của nhà. Mọi thành viên đều có quyền như nhau.
+ * Cập nhật cài đặt chung của nhà — chỉ chủ nhà.
  * Không cho đổi mã mời tại đây (mã mời là định danh đăng nhập của cả nhà).
  */
 export async function PATCH(req: NextRequest) {
   const auth = await getAuth();
   if (!auth) return unauthorized();
+  const denied = requireOwner(auth);
+  if (denied) return denied;
 
   try {
     const body = await req.json();
@@ -43,12 +55,14 @@ export async function PATCH(req: NextRequest) {
 
     if (body.name !== undefined) {
       const name = String(body.name).trim();
-      if (!name) return badRequest("Tên nhà không được để trống");
+      if (!name || tooLong(name, LIMITS.familyName)) return badRequest("Tên nhà không hợp lệ");
       data.name = name;
     }
     if (body.eurVndRate !== undefined) {
       const rate = Math.round(Number(body.eurVndRate));
-      if (!Number.isFinite(rate) || rate < 1) return badRequest("Tỷ giá không hợp lệ");
+      if (!Number.isFinite(rate) || rate < 1 || rate > 1_000_000_000) {
+        return badRequest("Tỷ giá không hợp lệ");
+      }
       data.eurVndRate = rate;
     }
     if (body.warningThreshold !== undefined) {
@@ -69,6 +83,16 @@ export async function PATCH(req: NextRequest) {
     if (Object.keys(data).length === 0) return badRequest("Không có thay đổi nào");
 
     const family = await prisma.family.update({ where: { id: auth.family.id }, data });
+
+    await writeFamilyAudit({
+      familyId: auth.family.id,
+      actorId: auth.user.id,
+      action: "SETTINGS_UPDATE",
+      targetType: "family",
+      targetId: auth.family.id,
+      detail: { fields: Object.keys(data) },
+    });
+
     return NextResponse.json({
       success: true,
       data: {
@@ -86,7 +110,7 @@ export async function PATCH(req: NextRequest) {
 
 /**
  * Xoá vĩnh viễn toàn bộ dữ liệu của nhà (quyền được xoá dữ liệu – GDPR).
- * Chỉ chủ nhà được xoá và phải gõ đúng tên nhà để xác nhận.
+ * Chỉ chủ nhà, phải nhập lại PIN và gõ đúng tên nhà.
  */
 export async function DELETE(req: NextRequest) {
   const auth = await getAuth();
@@ -100,6 +124,14 @@ export async function DELETE(req: NextRequest) {
     if (confirmName !== auth.family.name) {
       return badRequest("Tên nhà không khớp. Dữ liệu chưa bị xoá.");
     }
+    if (!(await verifyCurrentPin(auth, body.pin))) {
+      return forbidden("PIN hiện tại không đúng. Dữ liệu chưa bị xoá.");
+    }
+
+    // Ghi log vận hành trước khi xoá; bảng audit của nhà sẽ cascade theo nhà.
+    console.warn(
+      `[family-delete] family=${auth.family.id} actor=${auth.user.id} name=${auth.family.name}`
+    );
 
     // Xoá Family; các bảng con đều có onDelete: Cascade.
     await prisma.family.delete({ where: { id: auth.family.id } });
@@ -109,6 +141,7 @@ export async function DELETE(req: NextRequest) {
       message: "Đã xoá toàn bộ dữ liệu của nhà",
     });
     clearSessionCookie(response);
+    clearDeviceCookie(response);
     return response;
   } catch (error) {
     return serverError("Lỗi xoá dữ liệu nhà", error);

@@ -2,8 +2,6 @@
 
 import React, { useMemo, useState } from "react";
 import {
-  TrendingUp,
-  TrendingDown,
   AlertTriangle,
   ShieldCheck,
   Wallet,
@@ -92,8 +90,15 @@ export interface DashboardData {
       income30: number;
       expense30: number;
       net30: number;
+      dailyBurn30: number;
+      thresholdEur: number;
       end30: number;
       end90: number;
+    };
+    definitions?: {
+      days7: string;
+      days30: string;
+      days90: string;
     };
     daily: { date: string; totalEur: number }[];
     weekly: { weekStart: string; totalEur: number; incomeEur: number; expenseEur: number; minEur: number }[];
@@ -235,6 +240,49 @@ const DashboardView: React.FC<Props> = ({ data, selectedOwner, onMarkComplete, o
                 Ngưỡng an toàn {money(data.family.warningThreshold)}
               </span>
             </div>
+
+            <details className="mt-4 rounded-2xl bg-white/5 px-3 py-2 text-[11px] leading-relaxed text-zinc-300 ring-1 ring-white/10">
+              <summary className="cursor-pointer select-none font-semibold text-zinc-200">
+                Cách tính “an toàn để chi” (7 ngày: {f.definitions?.days7 ?? "hôm nay + 6 ngày"})
+              </summary>
+              <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 rounded-xl bg-black/15 p-2.5">
+                <span>Số dư hiện tại</span>
+                <span className="text-right font-mono text-zinc-100">{money(f.totals.balanceEur)}</span>
+                <span>Tiền đã để dành (trừ ra)</span>
+                <span className="text-right font-mono text-zinc-100">−{money(f.totals.reservedEur)}</span>
+                <span>Ngưỡng an toàn (trừ ra)</span>
+                <span className="text-right font-mono text-zinc-100">−{money(f.totals.thresholdEur)}</span>
+                <span>Thu dự kiến 30 ngày</span>
+                <span className="text-right font-mono text-emerald-300">+{money(f.totals.income30)}</span>
+                <span>Chi dự kiến 30 ngày</span>
+                <span className="text-right font-mono text-red-300">−{money(f.totals.expense30)}</span>
+                <span className="pl-3 text-zinc-400">… trong đó chi thường ngày</span>
+                <span className="text-right font-mono text-zinc-400">−{money(f.totals.dailyBurn30)}</span>
+                <span>Dự kiến cuối 30 ngày</span>
+                <span className="text-right font-mono text-zinc-100">{money(f.totals.end30)}</span>
+              </div>
+              <ul className="mt-2 space-y-1">
+                <li>
+                  • Lấy số dư từng ví, trừ tiền đã để dành và ngưỡng an toàn của ví.
+                </li>
+                <li>
+                  • Trừ tiếp các khoản định kỳ đến hạn trong 7 ngày và ~
+                  {money(f.totals.dailyBurn30 / 30)} chi tiêu thường ngày mỗi ngày.
+                </li>
+                <li>
+                  • Lấy mức thấp nhất của từng ví trong 7 ngày rồi cộng lại. Ví nào xuống thấp
+                  nhất được ghi tên bên trên.
+                </li>
+                <li>
+                  • Dự báo +30 ngày tính từ hôm nay đến hết ngày thứ 30 ({f.definitions?.days30 ??
+                    "hôm nay + 29 ngày"}
+                  ); +90 ngày là {f.definitions?.days90 ?? "hôm nay + 89 ngày"}.
+                </li>
+                <li>
+                  • Độ tin cậy tăng khi có nhiều tháng lịch sử và ít khoản phải ước lượng.
+                </li>
+              </ul>
+            </details>
           </div>
 
           <div className="grid grid-cols-2 gap-3 self-center">

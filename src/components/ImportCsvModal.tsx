@@ -22,6 +22,7 @@ type Preview = {
   totalRows: number;
   duplicates: number;
   newRows: number;
+  currencyMismatches?: number;
   skipped: { line: number; reason: string }[];
   sample: { date: string; title: string; type: string; amount: number; currency: string }[];
 };
@@ -37,6 +38,7 @@ export const ImportCsvModal: React.FC<Props> = ({ isOpen, onClose, accounts, onS
   const [file, setFile] = useState<File | null>(null);
   const [accountId, setAccountId] = useState("");
   const [invertSign, setInvertSign] = useState(false);
+  const [keepDuplicates, setKeepDuplicates] = useState(false);
   const [preview, setPreview] = useState<Preview | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -50,6 +52,7 @@ export const ImportCsvModal: React.FC<Props> = ({ isOpen, onClose, accounts, onS
     setError("");
     setDone(null);
     setInvertSign(false);
+    setKeepDuplicates(false);
   };
 
   const close = () => {
@@ -69,6 +72,7 @@ export const ImportCsvModal: React.FC<Props> = ({ isOpen, onClose, accounts, onS
       form.append("file", file);
       form.append("accountId", accountId);
       if (invertSign) form.append("invertSign", "1");
+      if (keepDuplicates) form.append("keepDuplicates", "1");
       if (mode === "preview") form.append("preview", "1");
 
       const res = await fetch("/api/import/csv", { method: "POST", body: form });
@@ -152,12 +156,34 @@ export const ImportCsvModal: React.FC<Props> = ({ isOpen, onClose, accounts, onS
                 <input
                   type="checkbox"
                   checked={invertSign}
-                  onChange={(e) => setInvertSign(e.target.checked)}
+                  onChange={(e) => {
+                    setInvertSign(e.target.checked);
+                    setPreview(null);
+                  }}
                   className="accent-blue-600"
                 />
                 Đảo dấu (ngân hàng ghi chi tiêu là số dương)
               </label>
             </div>
+
+            <label className="flex items-start gap-2 rounded-2xl border border-zinc-200 bg-zinc-50 px-3.5 py-3 text-xs dark:border-zinc-700 dark:bg-zinc-800/60">
+              <input
+                type="checkbox"
+                checked={keepDuplicates}
+                onChange={(e) => {
+                  setKeepDuplicates(e.target.checked);
+                  setPreview(null);
+                }}
+                className="mt-0.5 accent-blue-600"
+              />
+              <span>
+                Giữ các dòng giống hệt nhau (cùng ngày, số tiền, mô tả)
+                <span className="mt-0.5 block text-[10px] text-zinc-500 dark:text-zinc-400">
+                  Bật khi bạn thật sự có hai giao dịch trùng khớp — mặc định app bỏ dòng trùng để
+                  tránh nhập lại cùng một khoản.
+                </span>
+              </span>
+            </label>
 
             {error && (
               <p className="flex items-start gap-2 rounded-xl bg-red-50 p-3 text-xs text-red-700 dark:bg-red-950/40 dark:text-red-300">
@@ -201,6 +227,12 @@ export const ImportCsvModal: React.FC<Props> = ({ isOpen, onClose, accounts, onS
                 {preview.skipped.length > 0 && (
                   <p className="border-t border-zinc-100 p-2 text-[10px] text-amber-600 dark:border-zinc-800">
                     Bỏ qua {preview.skipped.length} dòng không đọc được.
+                  </p>
+                )}
+                {(preview.currencyMismatches ?? 0) > 0 && (
+                  <p className="border-t border-zinc-100 p-2 text-[10px] text-amber-600 dark:border-zinc-800">
+                    {preview.currencyMismatches} dòng ghi tiền tệ khác ví đã chọn — không nhập để
+                    tránh sai số dư.
                   </p>
                 )}
               </div>

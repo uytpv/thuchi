@@ -45,6 +45,7 @@ export const ArchiveMemberModal: React.FC<ArchiveMemberModalProps> = ({
   const [preview, setPreview] = useState<PreviewData | null>(null);
   const [loading, setLoading] = useState(true);
   const [mode, setMode] = useState<ForecastMode>("pause");
+  const [pin, setPin] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -73,31 +74,25 @@ export const ArchiveMemberModal: React.FC<ArchiveMemberModalProps> = ({
 
   const handleArchive = async () => {
     if (saving) return;
-
-    const scheduledNote = hasScheduled
-      ? mode === "pause"
-        ? `\n\n${activeScheduled.length} khoản định kỳ sẽ tạm dừng và không còn trong dự báo.`
-        : `\n\n${activeScheduled.length} khoản định kỳ vẫn được giữ trong dự báo.`
-      : "";
-    const first = window.confirm(
-      `Lưu trữ "${member.name}" (@${member.username})?${scheduledNote}\n\n` +
-        "Thành viên sẽ bị đăng xuất khỏi mọi thiết bị và không thể đăng nhập nữa. " +
-        "Giao dịch và ví cũ vẫn được giữ nguyên. Có thể khôi phục lại sau."
-    );
-    if (!first) return;
+    if (!/^\d{4,12}$/.test(pin)) {
+      setError("Nhập PIN hiện tại của bạn để xác nhận");
+      return;
+    }
 
     setSaving(true);
     setError("");
     try {
-      const res = await fetch(
-        `/api/members?id=${encodeURIComponent(member.id)}&forecast=${mode}`,
-        { method: "DELETE" }
-      );
+      const res = await fetch("/api/members", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: member.id, forecast: mode, pin }),
+      });
       const data = await res.json();
       if (data.success) {
         onArchived();
       } else {
         setError(data.error || "Không lưu trữ được thành viên");
+        setPin("");
       }
     } catch {
       setError("Lỗi kết nối");
@@ -276,20 +271,36 @@ export const ArchiveMemberModal: React.FC<ArchiveMemberModalProps> = ({
 
         {error && <p className="mt-3 text-xs font-semibold text-red-600">{error}</p>}
 
+        <label className="mt-3 block rounded-2xl border border-zinc-200 bg-zinc-50 px-3.5 py-2 dark:border-zinc-700 dark:bg-zinc-800/60">
+          <span className="mb-0.5 block text-[10px] font-semibold uppercase tracking-wide text-zinc-400">
+            Nhập PIN hiện tại của bạn để xác nhận
+          </span>
+          <input
+            required
+            type="password"
+            inputMode="numeric"
+            autoComplete="current-password"
+            value={pin}
+            onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 12))}
+            placeholder="••••"
+            className="h-10 w-full bg-transparent font-mono text-lg font-bold tracking-[0.4em] text-zinc-900 outline-none dark:text-zinc-50"
+          />
+        </label>
+
         <div className="mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <button
             type="button"
             onClick={onClose}
             disabled={saving}
-            className="rounded-xl bg-zinc-100 px-4 py-2 text-sm font-semibold text-zinc-700 transition-colors hover:bg-zinc-200 disabled:opacity-50 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
+            className="min-h-11 rounded-xl bg-zinc-100 px-4 py-2 text-sm font-semibold text-zinc-700 transition-colors hover:bg-zinc-200 disabled:opacity-50 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
           >
             Huỷ
           </button>
           <button
             type="button"
             onClick={handleArchive}
-            disabled={saving || loading || !preview}
-            className="flex items-center justify-center gap-1.5 rounded-xl bg-amber-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-amber-700 disabled:cursor-not-allowed disabled:opacity-40"
+            disabled={saving || loading || !preview || pin.length < 4}
+            className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-amber-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-amber-700 disabled:cursor-not-allowed disabled:opacity-40"
           >
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Archive className="h-4 w-4" />}
             {saving ? "Đang lưu trữ…" : "Lưu trữ thành viên"}

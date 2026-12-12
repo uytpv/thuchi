@@ -38,6 +38,7 @@ model Family {
   transactionAudits TransactionAudit[]
   inviteTokens    InviteToken[]
   trustedDevices  TrustedDevice[]
+  auditLogs       FamilyAudit[]
 }
 
 model User {
@@ -64,6 +65,7 @@ model User {
   invitesReceived   InviteToken[]      @relation("InviteMember")
   invitesCreated    InviteToken[]      @relation("InviteCreator")
   trustedDevices    TrustedDevice[]
+  auditLogs         FamilyAudit[]      @relation("FamilyAuditActor")
 
   @@unique([familyId, username])
   @@index([familyId])
@@ -316,6 +318,8 @@ model InviteToken {
   createdById String?
   createdBy   User?    @relation("InviteCreator", fields: [createdById], references: [id], onDelete: SetNull)
   tokenHash   String   @unique
+  /// INVITE = đặt PIN lần đầu; RESET = chủ nhà tạo link đặt lại PIN.
+  purpose     String   @default("INVITE")
   expiresAt   DateTime
   usedAt      DateTime?
   createdAt   DateTime @default(now())
@@ -342,4 +346,34 @@ model TrustedDevice {
 
   @@index([familyId])
   @@index([userId, lastUsedAt])
+}
+
+/// Nhật ký thao tác nhạy cảm (đổi PIN, mời, lưu trữ/khôi phục, xuất dữ liệu,
+/// xoá nhà). Bị xoá theo nhà khi nhà bị xoá vĩnh viễn.
+model FamilyAudit {
+  id         String   @id @default(cuid())
+  familyId   String
+  family     Family   @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  actorId    String?
+  actor      User?    @relation("FamilyAuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+  action     String // PIN_CHANGE, PIN_RESET, INVITE, MEMBER_ARCHIVE, MEMBER_RESTORE, EXPORT, FAMILY_DELETE, SETTINGS_UPDATE
+  targetType String?
+  targetId   String?
+  detail     Json?
+  createdAt  DateTime @default(now())
+
+  @@index([familyId, createdAt])
+  @@index([actorId, createdAt])
+}
+
+/// Giới hạn tần suất dùng chung giữa các tiến trình serverless.
+/// Khoá gồm phạm vi + IP/băm tên đăng nhập; tự dọn bản ghi cũ định kỳ.
+model RateLimit {
+  key          String   @id
+  count        Int      @default(0)
+  windowStart  DateTime
+  blockedUntil DateTime?
+  updatedAt    DateTime @updatedAt
+
+  @@index([updatedAt])
 }

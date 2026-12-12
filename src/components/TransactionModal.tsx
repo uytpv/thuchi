@@ -55,9 +55,8 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
   const [accountId, setAccountId] = useState(accounts[0]?.id || "");
   const [categoryId, setCategoryId] = useState("");
   const [date, setDate] = useState(() => getLocalTodayISO());
-  const isPastDate = date < getLocalTodayISO();
-  // Mặc định theo nguyên tắc cũ: ngày quá khứ = đã thu/chi, hôm nay & tương lai = dự kiến.
-  const [isConfirmed, setIsConfirmed] = useState(isPastDate);
+  // Mặc định ngày hôm nay là đã thu/chi; chỉ ngày tương lai mới là dự kiến.
+  const [isConfirmed, setIsConfirmed] = useState(true);
   const status: "PLANNED" | "COMPLETED" = isConfirmed ? "COMPLETED" : "PLANNED";
   const [dateDisplay, setDateDisplay] = useState(() => isoToDDMMYYYY(getLocalTodayISO()));
   const datePickerRef = useRef<HTMLInputElement>(null);
@@ -78,12 +77,24 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
     }
   }, [currentUser, isOpen]);
 
+  // Mỗi lần mở form: ngày mặc định là hôm nay và ghi nhận luôn là đã thu/chi.
+  useEffect(() => {
+    if (!isOpen) return;
+    const today = getLocalTodayISO();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- đặt lại ngày mặc định khi mở form
+    setDate(today);
+    setDateDisplay(isoToDDMMYYYY(today));
+    setIsConfirmed(true);
+    const parsed = new Date(`${today}T12:00:00`);
+    if (!Number.isNaN(parsed.getTime())) setFixedDay(parsed.getDate());
+  }, [isOpen]);
+
   // Đồng bộ ngày cố định mặc định khi đổi ngày bắt đầu (từ lịch hoặc nhập tay dd/mm/yyyy)
   const handleDateChange = (newIsoDate: string) => {
     setDate(newIsoDate);
     setDateDisplay(isoToDDMMYYYY(newIsoDate));
-    // Đổi ngày thì áp lại đúng nguyên tắc mặc định: quá khứ đã thu/chi, còn lại dự kiến.
-    setIsConfirmed(newIsoDate < getLocalTodayISO());
+    // Đổi ngày thì áp lại đúng nguyên tắc mặc định: hôm nay & quá khứ đã thu/chi, tương lai dự kiến.
+    setIsConfirmed(newIsoDate <= getLocalTodayISO());
     if (newIsoDate) {
       const parsed = new Date(`${newIsoDate}T12:00:00`);
       if (!Number.isNaN(parsed.getTime())) {
@@ -99,7 +110,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
     const iso = ddmmyyyyToISO(cleaned);
     if (iso) {
       setDate(iso);
-      setIsConfirmed(iso < getLocalTodayISO());
+      setIsConfirmed(iso <= getLocalTodayISO());
       const parsed = new Date(`${iso}T12:00:00`);
       if (!Number.isNaN(parsed.getTime())) {
         setFixedDay(parsed.getDate());

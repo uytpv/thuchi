@@ -3,7 +3,13 @@
 import { NextResponse } from "next/server";
 import type { Family, User } from "@prisma/client";
 import { prisma } from "./prisma";
-import { getSession } from "./auth";
+import { getSession, verifyPin } from "./auth";
+import {
+  checkRateLimit,
+  clearRateLimit,
+  PIN_POLICY,
+  recordRateLimitFailure,
+} from "./rate-limit";
 
 export type AuthContext = {
   user: User;
@@ -47,43 +53,34 @@ export function serverError(message: string, error: unknown) {
 }
 
 // ---------------------------------------------------------------------------
-// Giới hạn số lần đăng nhập sai (in-memory, đủ cho quy mô một app gia đình)
+// Ma trận quyền tối giản
 // ---------------------------------------------------------------------------
+// OWNER : quản trị thành viên/vai trò/lời mời, sửa cài đặt nhà, xuất dữ liệu,
+//         xoá nhà. Thao tác phá huỷ luôn cần nhập lại PIN hiện tại.
+// Thành viên khác: nhập/sửa dữ liệu thu chi, xem và thu hồi thiết bị trong nhà,
+//         chỉ đổi PIN của chính mình (sau khi nhập PIN hiện tại).
 
-type Attempt = { count: number; firstAt: number; blockedUntil?: number };
-
-const attempts = new Map<string, Attempt>();
-const WINDOW_MS = 10 * 60 * 1000;
-const MAX_ATTEMPTS = 8;
-const BLOCK_MS = 15 * 60 * 1000;
-
-export function loginRateLimit(key: string): { allowed: boolean; retryAfterSec?: number } {
-  const now = Date.now();
-  const entry = attempts.get(key);
-
-  if (entry?.blockedUntil && entry.blockedUntil > now) {
-    return { allowed: false, retryAfterSec: Math.ceil((entry.blockedUntil - now) / 1000) };
-  }
-
-  if (!entry || now - entry.firstAt > WINDOW_MS) {
-    attempts.set(key, { count: 0, firstAt: now });
-    return { allowed: true };
-  }
-
-  return { allowed: entry.count < MAX_ATTEMPTS, retryAfterSec: Math.ceil((entry.firstAt + WINDOW_MS - now) / 1000) };
+export function isOwner(auth: AuthContext): boolean {
+  return auth.user.role === "OWNER";
 }
 
-export function recordLoginFailure(key: string) {
-  const now = Date.now();
-  const entry = attempts.get(key);
-  if (!entry || now - entry.firstAt > WINDOW_MS) {
-    attempts.set(key, { count: 1, firstAt: now });
-    return;
-  }
-  entry.count += 1;
-  if (entry.count >= MAX_ATTEMPTS) entry.blockedUntil = now + BLOCK_MS;
+/** Trả về response 403 nếu không phải chủ nhà, null nếu hợp lệ. */
+export function requireOwner(auth: AuthContext): NextResponse | null {
+  if (isOwner(auth)) return null;
+  return forbidden("Chỉ chủ nhà mới có thể thực hiện thao tác này");
 }
 
-export function clearLoginFailures(key: string) {
-  attempts.delete(key);
+/** Nhập lại PIN hiện tại của chính người đang đăng nhập (có giới hạn dò PIN). */
+export async function verifyCurrentPin(auth: AuthContext, pin: unknown): Promise<boolean> {
+  if (typeof pin !== "string" || !/^\d{4,12}$/.test(pin.trim())) return false;
+  const key = `pin:${auth.user.id}`;
+  const limit = await checkRateLimit(key);
+  if (!limit.allowed) return false;
+  const ok = await verifyPin(pin.trim(), auth.user.pinHash);
+  if (ok) {
+    await clearRateLimit(key);
+  } else {
+    await recordRateLimitFailure(key, PIN_POLICY);
+  }
+  return ok;
 }

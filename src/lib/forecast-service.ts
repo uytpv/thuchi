@@ -24,8 +24,16 @@ export type LoadedForecast = {
   dailyBurnEurMinor: number;
 };
 
-/** Ước lượng chi tiêu thường ngày (không nằm trong khoản định kỳ đã khai báo). */
-async function estimateDailyBurn(familyId: string, eurVndRate: number, today: string): Promise<{ burn: number; historyMonths: number }> {
+/**
+ * Ước lượng chi tiêu thường ngày (không nằm trong khoản định kỳ đã khai báo).
+ * Bỏ các khoản một lần quá lớn (lớn hơn 3 lần trung vị) để tiền mua laptop/du lịch
+ * không bị chia đều thành "chi tiêu hằng ngày" suốt 90 ngày.
+ */
+async function estimateDailyBurn(
+  familyId: string,
+  eurVndRate: number,
+  today: string
+): Promise<{ burn: number; historyMonths: number; excludedLarge: number }> {
   const from = addDaysISO(today, -90);
   const completed = await prisma.transaction.findMany({
     where: {
@@ -43,26 +51,38 @@ async function estimateDailyBurn(familyId: string, eurVndRate: number, today: st
     },
   });
 
-  let expenseEur = 0;
-  let daysWithData = 0;
   const months = new Set<string>();
+  const expenses: number[] = [];
 
   for (const tx of completed) {
     if (tx.actualDate) months.add(tx.actualDate.slice(0, 7));
     if (tx.type !== "EXPENSE") continue;
     if (tx.scheduledItemId) continue; // đã nằm trong dự báo theo lịch
-    expenseEur += toEurMinor(tx.amountMinor, tx.currency, eurVndRate);
-    daysWithData++;
+    expenses.push(toEurMinor(tx.amountMinor, tx.currency, eurVndRate));
   }
 
+  let included = expenses;
+  let excludedLarge = 0;
+  if (expenses.length >= 4) {
+    const sorted = [...expenses].sort((a, b) => a - b);
+    const mid = Math.floor(sorted.length / 2);
+    const median = sorted.length % 2 ? sorted[mid] : Math.round((sorted[mid - 1] + sorted[mid]) / 2);
+    if (median > 0) {
+      const cutoff = median * 3;
+      included = expenses.filter((amount) => amount <= cutoff);
+      excludedLarge = expenses.length - included.length;
+    }
+  }
+
+  const expenseEur = included.reduce((sum, amount) => sum + amount, 0);
   const burn = Math.round(expenseEur / 90);
   const historyMonths = Math.min(6, months.size);
-  return { burn, historyMonths };
+  return { burn, historyMonths, excludedLarge };
 }
 
 export async function loadForecast(family: FamilyLike): Promise<LoadedForecast> {
   const today = todayISO(family.timezone);
-  const horizonEnd = addDaysISO(today, HORIZON);
+  const horizonEnd = addDaysISO(today, HORIZON - 1);
 
   const balances = await getBalances(family.id, family.eurVndRate);
   const accounts = Array.from(balances.values()).map((b) => ({
@@ -130,6 +150,7 @@ export async function loadForecast(family: FamilyLike): Promise<LoadedForecast> 
     where: {
       familyId: family.id,
       status: "COMPLETED",
+      archivedAt: null,
       type: { in: ["INCOME", "EXPENSE"] },
       actualDate: { gte: addDaysISO(today, -120) },
     },
@@ -146,7 +167,13 @@ export async function loadForecast(family: FamilyLike): Promise<LoadedForecast> 
   const events: ForecastEvent[] = [];
 
   for (const item of scheduledItems) {
-    const accountId = item.accountId && balanceAccountExists(accounts, item.accountId) ? item.accountId : defaultAccountId;
+    // Khoản định kỳ gắn ví đã lưu trữ: bỏ khỏi dự báo, không dồn sang ví khác.
+    if (item.accountId && !balanceAccountExists(accounts, item.accountId)) continue;
+    if (item.type === "TRANSFER" && (!item.toAccountId || !balanceAccountExists(accounts, item.toAccountId))) {
+      continue;
+    }
+
+    const accountId = item.accountId ?? defaultAccountId;
     const account = accounts.find((a) => a.id === accountId);
 
     const overridesByDate = new Map(item.overrides.map((o) => [o.occurrenceDate, o]));
@@ -247,6 +274,11 @@ export async function loadForecast(family: FamilyLike): Promise<LoadedForecast> 
 
   for (const tx of planned) {
     if (!tx.expectedDate) continue;
+    // Giao dịch gắn ví đã lưu trữ không được ảnh hưởng dự báo hay tổng thu/chi.
+    if (tx.accountId && !balanceAccountExists(accounts, tx.accountId)) continue;
+    if (tx.type === "TRANSFER" && (!tx.toAccountId || !balanceAccountExists(accounts, tx.toAccountId))) {
+      continue;
+    }
     const accountId = tx.accountId ?? defaultAccountId;
     if (!accountId) continue;
     const account = accounts.find((a) => a.id === accountId);

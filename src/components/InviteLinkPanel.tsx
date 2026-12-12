@@ -1,12 +1,13 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useState } from "react";
 import QRCode from "qrcode";
 import {
   AlertTriangle,
   Check,
   Clock,
   Copy,
+  KeyRound,
   Loader2,
   RefreshCw,
   Share2,
@@ -26,9 +27,11 @@ type InviteData = {
   member: { id: string; name: string; username: string; avatar?: string | null };
 };
 
+type Stage = "pin" | "creating" | "ready" | "error";
+
 /**
  * Tạo và hiển thị link mời + mã QR cho một thành viên.
- * Link chỉ dùng một lần; tạo link mới sẽ vô hiệu hoá link cũ.
+ * Chủ nhà phải nhập lại PIN trước khi tạo link; link dùng một lần.
  */
 export const InviteLinkPanel: React.FC<InviteLinkPanelProps> = ({
   memberId,
@@ -36,48 +39,63 @@ export const InviteLinkPanel: React.FC<InviteLinkPanelProps> = ({
   memberUsername,
   memberAvatar,
 }) => {
+  const [stage, setStage] = useState<Stage>("pin");
+  const [pin, setPin] = useState("");
+  const [pinError, setPinError] = useState("");
   const [invite, setInvite] = useState<InviteData | null>(null);
   const [qr, setQr] = useState("");
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
-  const started = useRef(false);
 
-  const createInvite = useCallback(async () => {
-    setLoading(true);
+  const createInvite = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (stage === "creating") return;
+    if (!/^\d{4,12}$/.test(pin)) {
+      setPinError("Nhập PIN hiện tại của bạn");
+      return;
+    }
+
+    setStage("creating");
+    setPinError("");
     setError("");
     setCopied(false);
     try {
       const res = await fetch("/api/family/invites", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId: memberId }),
+        body: JSON.stringify({ userId: memberId, pin }),
       });
       const data = await res.json();
       if (!data.success) {
-        setError(data.error || "Không tạo được link mời");
+        const message = data.error || "Không tạo được link mời";
+        if (res.status === 403 || /PIN/i.test(message)) {
+          setPinError(message);
+          setPin("");
+          setStage("pin");
+        } else {
+          setError(message);
+          setStage("error");
+        }
         return;
       }
       setInvite(data.data);
-      const dataUrl = await QRCode.toDataURL(data.data.url, {
-        width: 280,
-        margin: 1,
-        errorCorrectionLevel: "M",
-        color: { dark: "#18181b", light: "#ffffff" },
-      });
-      setQr(dataUrl);
+      setStage("ready");
+      try {
+        const dataUrl = await QRCode.toDataURL(data.data.url, {
+          width: 280,
+          margin: 1,
+          errorCorrectionLevel: "M",
+          color: { dark: "#18181b", light: "#ffffff" },
+        });
+        setQr(dataUrl);
+      } catch {
+        setQr(""); // vẫn dùng được link chữ nếu QR lỗi
+      }
     } catch {
       setError("Lỗi kết nối máy chủ");
-    } finally {
-      setLoading(false);
+      setStage("error");
     }
-  }, [memberId]);
-
-  useEffect(() => {
-    if (started.current) return;
-    started.current = true;
-    void createInvite();
-  }, [createInvite]);
+  };
 
   const handleCopy = async () => {
     if (!invite) return;
@@ -130,14 +148,49 @@ export const InviteLinkPanel: React.FC<InviteLinkPanelProps> = ({
         </div>
       </div>
 
-      {loading && (
-        <div className="mt-4 flex items-center justify-center gap-2 py-8 text-xs font-semibold text-blue-700 dark:text-blue-300">
-          <Loader2 className="h-4 w-4 animate-spin" />
-          Đang tạo link mời…
-        </div>
+      {(stage === "pin" || stage === "creating") && (
+        <form onSubmit={createInvite} className="mt-4 space-y-3">
+          <p className="flex items-start gap-1.5 text-[11px] leading-relaxed text-zinc-600 dark:text-zinc-400">
+            <KeyRound className="mt-0.5 h-3.5 w-3.5 shrink-0 text-blue-600" />
+            Nhập PIN hiện tại của bạn để xác nhận. Mỗi lần tạo link mới, link cũ hết hiệu lực.
+          </p>
+          <label className="block rounded-2xl border border-blue-200 bg-white px-3.5 py-2 dark:border-blue-900/60 dark:bg-zinc-900">
+            <span className="mb-0.5 block text-[10px] font-semibold uppercase tracking-wide text-zinc-400">
+              PIN hiện tại
+            </span>
+            <input
+              required
+              autoFocus
+              type="password"
+              inputMode="numeric"
+              autoComplete="current-password"
+              value={pin}
+              onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 12))}
+              placeholder="••••"
+              className="h-10 w-full bg-transparent font-mono text-lg font-bold tracking-[0.4em] text-zinc-900 outline-none dark:text-zinc-50"
+            />
+          </label>
+          {pinError && (
+            <p className="text-xs font-semibold text-red-600 dark:text-red-400">{pinError}</p>
+          )}
+          <button
+            type="submit"
+            disabled={stage === "creating" || pin.length < 4}
+            className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-3 py-2 text-sm font-bold text-white hover:bg-blue-700 disabled:opacity-50"
+          >
+            {stage === "creating" ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Đang tạo link mời…
+              </>
+            ) : (
+              "Tạo link mời"
+            )}
+          </button>
+        </form>
       )}
 
-      {!loading && error && (
+      {stage === "error" && (
         <div className="mt-4 space-y-3">
           <p className="flex items-start gap-1.5 text-xs font-semibold text-red-600 dark:text-red-400">
             <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
@@ -145,8 +198,12 @@ export const InviteLinkPanel: React.FC<InviteLinkPanelProps> = ({
           </p>
           <button
             type="button"
-            onClick={() => void createInvite()}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3 py-2 text-xs font-bold text-white hover:bg-blue-700"
+            onClick={() => {
+              setStage("pin");
+              setPin("");
+              setPinError("");
+            }}
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-blue-600 px-3 py-2 text-xs font-bold text-white hover:bg-blue-700"
           >
             <RefreshCw className="h-3.5 w-3.5" />
             Thử lại
@@ -154,7 +211,7 @@ export const InviteLinkPanel: React.FC<InviteLinkPanelProps> = ({
         </div>
       )}
 
-      {!loading && !error && invite && (
+      {stage === "ready" && invite && (
         <div className="mt-4 space-y-3">
           <div className="flex justify-center">
             {qr ? (
@@ -165,7 +222,9 @@ export const InviteLinkPanel: React.FC<InviteLinkPanelProps> = ({
                 className="h-44 w-44 rounded-2xl border border-blue-100 bg-white p-2 shadow-sm"
               />
             ) : (
-              <div className="h-44 w-44 animate-pulse rounded-2xl bg-white/70" />
+              <div className="rounded-2xl border border-blue-100 bg-white px-4 py-3 text-xs text-zinc-500">
+                Không vẽ được mã QR — hãy sao chép link bên dưới.
+              </div>
             )}
           </div>
 
@@ -177,7 +236,7 @@ export const InviteLinkPanel: React.FC<InviteLinkPanelProps> = ({
             <button
               type="button"
               onClick={() => void handleCopy()}
-              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-3 py-2 text-xs font-bold text-white hover:bg-blue-700"
+              className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-3 py-2 text-xs font-bold text-white hover:bg-blue-700"
             >
               {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
               {copied ? "Đã sao chép" : "Sao chép link"}
@@ -185,16 +244,21 @@ export const InviteLinkPanel: React.FC<InviteLinkPanelProps> = ({
             <button
               type="button"
               onClick={() => void handleShare()}
-              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-white px-3 py-2 text-xs font-bold text-blue-700 ring-1 ring-blue-200 hover:bg-blue-50 dark:bg-zinc-900 dark:text-blue-300 dark:ring-blue-900/60 dark:hover:bg-zinc-800"
+              className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-white px-3 py-2 text-xs font-bold text-blue-700 ring-1 ring-blue-200 hover:bg-blue-50 dark:bg-zinc-900 dark:text-blue-300 dark:ring-blue-900/60 dark:hover:bg-zinc-800"
             >
               <Share2 className="h-3.5 w-3.5" />
               Chia sẻ
             </button>
             <button
               type="button"
-              onClick={() => void createInvite()}
+              onClick={() => {
+                setStage("pin");
+                setPin("");
+                setInvite(null);
+                setQr("");
+              }}
               title="Tạo link mới (link cũ hết hiệu lực)"
-              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-white px-3 py-2 text-xs font-bold text-zinc-600 ring-1 ring-zinc-200 hover:bg-zinc-50 dark:bg-zinc-900 dark:text-zinc-300 dark:ring-zinc-700 dark:hover:bg-zinc-800"
+              className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-white px-3 py-2 text-xs font-bold text-zinc-600 ring-1 ring-zinc-200 hover:bg-zinc-50 dark:bg-zinc-900 dark:text-zinc-300 dark:ring-zinc-700 dark:hover:bg-zinc-800"
             >
               <RefreshCw className="h-3.5 w-3.5" />
               Link mới
@@ -203,14 +267,14 @@ export const InviteLinkPanel: React.FC<InviteLinkPanelProps> = ({
 
           <ol className="space-y-1 text-[11px] leading-relaxed text-zinc-600 dark:text-zinc-400">
             <li>1. Gửi link qua Zalo / Messenger cho đúng người.</li>
-            <li>2. Người nhận mở link, đặt PIN 4–8 số.</li>
+            <li>2. Người nhận mở link, đặt PIN 6–12 số.</li>
             <li>3. Xong — máy đó vào thẳng, không cần nhớ mã nhà.</li>
           </ol>
 
           <p className="flex items-start gap-1.5 text-[10px] text-amber-700 dark:text-amber-400">
             <Clock className="mt-0.5 h-3 w-3 shrink-0" />
-            Mỗi lần mở “Link mời” là tạo link mới — link đã gửi trước đó sẽ hết hiệu lực. Ai có
-            link có thể đặt PIN mới, nên chỉ gửi cho đúng người.
+            Ai có link có thể đặt PIN mới, nên chỉ gửi cho đúng người. Tạo link mới sẽ vô hiệu hoá
+            link đã gửi trước đó.
           </p>
         </div>
       )}

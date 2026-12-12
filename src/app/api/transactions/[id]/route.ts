@@ -6,6 +6,14 @@ import { txInclude, transactionToDTO } from "@/lib/dto";
 import { isValidISODate, todayISO } from "@/lib/dates";
 import { getOccurrenceForPayment } from "@/lib/occurrences";
 import { transactionSnapshot, writeTransactionAudit } from "@/lib/audit";
+import {
+  categoryInFamily,
+  categoryMatchesType,
+  LIMITS,
+  normalizeIban,
+  readDate,
+  tooLong,
+} from "@/lib/validation";
 
 const TYPES = ["INCOME", "EXPENSE", "TRANSFER"];
 const STATUSES = ["PLANNED", "COMPLETED", "CANCELLED"];
@@ -27,10 +35,11 @@ export async function PUT(req: NextRequest, context: { params: Promise<{ id: str
     const currency = body.currency === "VND" ? "VND" : body.currency === "EUR" ? "EUR" : existing.currency;
     const amountMinor =
       body.amount !== undefined ? parseAmountToMinor(body.amount, currency) : existing.amountMinor;
-    if (amountMinor === null || amountMinor === 0) return badRequest("Số tiền không hợp lệ");
+    if (amountMinor === null || amountMinor <= 0) return badRequest("Số tiền phải lớn hơn 0");
 
     const title = body.title !== undefined ? String(body.title).trim() : existing.title;
     if (!title) return badRequest("Tiêu đề là bắt buộc");
+    if (tooLong(title, LIMITS.title)) return badRequest("Tiêu đề quá dài (tối đa 160 ký tự)");
 
     const type = body.type !== undefined ? String(body.type) : existing.type;
     if (!TYPES.includes(type)) return badRequest("Loại giao dịch không hợp lệ");
@@ -42,15 +51,17 @@ export async function PUT(req: NextRequest, context: { params: Promise<{ id: str
     const expectedDate =
       body.expectedDate !== undefined
         ? body.expectedDate
-          ? String(body.expectedDate).slice(0, 10)
+          ? readDate(body.expectedDate)
           : null
         : existing.expectedDate;
+    if (body.expectedDate && !expectedDate) return badRequest("Ngày dự kiến không hợp lệ");
     let actualDate =
       body.actualDate !== undefined
         ? body.actualDate
-          ? String(body.actualDate).slice(0, 10)
+          ? readDate(body.actualDate)
           : null
         : existing.actualDate;
+    if (body.actualDate && !actualDate) return badRequest("Ngày thực tế không hợp lệ");
     if (nextStatus === "COMPLETED" && !actualDate) actualDate = today;
     if (nextStatus !== "COMPLETED") actualDate = null;
 
@@ -58,7 +69,9 @@ export async function PUT(req: NextRequest, context: { params: Promise<{ id: str
     let accountId = existing.accountId;
     if (body.accountId !== undefined) {
       if (body.accountId) {
-        const account = await prisma.account.findFirst({ where: { id: String(body.accountId), familyId: auth.family.id } });
+        const account = await prisma.account.findFirst({
+          where: { id: String(body.accountId), familyId: auth.family.id, archivedAt: null },
+        });
         if (!account) return badRequest("Không tìm thấy ví nguồn");
         accountId = account.id;
       } else {
@@ -69,7 +82,9 @@ export async function PUT(req: NextRequest, context: { params: Promise<{ id: str
     let toAccountCurrency = currency;
     if (body.toAccountId !== undefined) {
       if (body.toAccountId) {
-        const toAccount = await prisma.account.findFirst({ where: { id: String(body.toAccountId), familyId: auth.family.id } });
+        const toAccount = await prisma.account.findFirst({
+          where: { id: String(body.toAccountId), familyId: auth.family.id, archivedAt: null },
+        });
         if (!toAccount) return badRequest("Không tìm thấy ví đích");
         toAccountId = toAccount.id;
         toAccountCurrency = toAccount.currency;
@@ -77,20 +92,37 @@ export async function PUT(req: NextRequest, context: { params: Promise<{ id: str
         toAccountId = null;
       }
     } else if (toAccountId) {
-      const toAccount = await prisma.account.findFirst({ where: { id: toAccountId, familyId: auth.family.id } });
-      toAccountCurrency = toAccount?.currency ?? currency;
+      const toAccount = await prisma.account.findFirst({
+        where: { id: toAccountId, familyId: auth.family.id, archivedAt: null },
+      });
+      if (!toAccount) return badRequest("Ví đích đã lưu trữ hoặc không còn tồn tại");
+      toAccountCurrency = toAccount.currency;
+    }
+
+    if (type === "TRANSFER") {
+      if (!toAccountId) return badRequest("Chuyển tiền cần chọn ví đích");
+      if (accountId && accountId === toAccountId) return badRequest("Ví nguồn và ví đích phải khác nhau");
     }
 
     let categoryId = existing.categoryId;
     if (body.categoryId !== undefined) {
       if (body.categoryId) {
-        const category = await prisma.category.findFirst({
-          where: { id: String(body.categoryId), familyId: auth.family.id },
-        });
+        const category = await categoryInFamily(auth.family.id, String(body.categoryId));
         if (!category) return badRequest("Không tìm thấy danh mục");
+        if (!categoryMatchesType(category.type, type)) {
+          return badRequest("Danh mục không phù hợp với loại giao dịch");
+        }
         categoryId = category.id;
       } else {
         categoryId = null;
+      }
+    }
+    if (type === "TRANSFER") {
+      categoryId = null;
+    } else if (categoryId && body.categoryId === undefined) {
+      const category = await categoryInFamily(auth.family.id, categoryId);
+      if (!category || !categoryMatchesType(category.type, type)) {
+        return badRequest("Danh mục hiện tại không phù hợp với loại giao dịch");
       }
     }
 
@@ -236,6 +268,32 @@ export async function PUT(req: NextRequest, context: { params: Promise<{ id: str
       }
     }
 
+    const notes = body.notes !== undefined ? (body.notes ? String(body.notes) : null) : undefined;
+    if (notes && tooLong(notes, LIMITS.notes)) return badRequest("Ghi chú quá dài");
+    const payeeName =
+      body.payeeName !== undefined ? (body.payeeName ? String(body.payeeName).trim() : null) : undefined;
+    if (payeeName && tooLong(payeeName, LIMITS.payeeName)) return badRequest("Tên người nhận quá dài");
+    const viite = body.viite !== undefined ? (body.viite ? String(body.viite).trim() : null) : undefined;
+    if (viite && !/^\d{1,20}$/.test(viite)) return badRequest("Mã viite phải là chữ số, tối đa 20 ký tự");
+    const virtualBarcode =
+      body.virtualBarcode !== undefined
+        ? body.virtualBarcode
+          ? String(body.virtualBarcode).trim()
+          : null
+        : undefined;
+    if (virtualBarcode && tooLong(virtualBarcode, LIMITS.virtualBarcode)) {
+      return badRequest("Mã vạch ảo quá dài");
+    }
+    const iban = body.iban !== undefined ? normalizeIban(body.iban) : undefined;
+    if (body.iban && !iban) return badRequest("IBAN không hợp lệ");
+
+    let toAmountMinor: number | undefined;
+    if (body.toAmount !== undefined && body.toAmount !== null && body.toAmount !== "") {
+      const parsed = parseAmountToMinor(body.toAmount, toAccountCurrency);
+      if (parsed === null || parsed <= 0) return badRequest("Số tiền nhận không hợp lệ");
+      toAmountMinor = parsed;
+    }
+
     const updated = await prisma.transaction.update({
       where: { id },
       data: {
@@ -245,22 +303,18 @@ export async function PUT(req: NextRequest, context: { params: Promise<{ id: str
         currency,
         fxToEur: fxToEur(currency, auth.family.eurVndRate),
         amountEurMinor: toEurMinor(amountMinor, currency, auth.family.eurVndRate),
-        toAmountMinor:
-          body.toAmount !== undefined && body.toAmount !== null && body.toAmount !== ""
-            ? parseAmountToMinor(body.toAmount, toAccountCurrency)
-            : undefined,
+        toAmountMinor,
         accountId,
         toAccountId,
         categoryId,
         expectedDate,
         actualDate,
         status: nextStatus,
-        notes: body.notes !== undefined ? (body.notes ? String(body.notes) : null) : undefined,
-        iban: body.iban !== undefined ? (body.iban ? String(body.iban) : null) : undefined,
-        viite: body.viite !== undefined ? (body.viite ? String(body.viite) : null) : undefined,
-        virtualBarcode:
-          body.virtualBarcode !== undefined ? (body.virtualBarcode ? String(body.virtualBarcode) : null) : undefined,
-        payeeName: body.payeeName !== undefined ? (body.payeeName ? String(body.payeeName) : null) : undefined,
+        notes,
+        iban,
+        viite,
+        virtualBarcode,
+        payeeName,
       },
       include: txInclude,
     });
