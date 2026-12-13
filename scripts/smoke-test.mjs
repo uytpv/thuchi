@@ -36,11 +36,38 @@ const addDays = (n) => {
   d.setUTCDate(d.getUTCDate() + n);
   return d.toISOString().slice(0, 10);
 };
+/** Cộng ngày vào một ngày ISO cho trước (giữ nguyên thứ trong tuần). */
+const addDaysToISO = (iso, n) => {
+  const d = new Date(`${iso}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+};
 
 // 1. Chưa đăng nhập
 {
   const { data } = await api("/api/auth/me");
   ok("Chưa đăng nhập trả về null", data.success && data.data === null);
+}
+
+// 1b. Cron fail-closed khi thiếu hoặc sai Authorization
+{
+  const noAuth = await api("/api/cron/alerts", {}, false);
+  ok(
+    "Cron từ chối khi thiếu Authorization (401/503)",
+    noAuth.status === 401 || noAuth.status === 503,
+    `status=${noAuth.status}`
+  );
+
+  const wrongAuth = await api(
+    "/api/cron/alerts",
+    { headers: { Authorization: "Bearer sai-secret" } },
+    false
+  );
+  ok(
+    "Cron từ chối khi sai bí mật",
+    wrongAuth.status === 401 || wrongAuth.status === 503,
+    `status=${wrongAuth.status}`
+  );
 }
 
 // 2. Tạo nhà mới
@@ -187,6 +214,23 @@ let forecastEvent = null;
     data.data?.forecast?.nextEvents?.find((e) => e.scheduledItemId === scheduledId) ?? null;
   ok("Dashboard dự báo có kỳ định kỳ", Boolean(forecastEvent), forecastEvent?.date);
   ok("Dashboard có số an toàn để chi", typeof data.data?.forecast?.safeToSpend?.eur === "number");
+
+  const f = data.data?.forecast;
+  ok(
+    "Dự báo có đúng 90 điểm ngày (hôm nay + 89)",
+    f?.daily?.length === 90,
+    `daily=${f?.daily?.length}`
+  );
+  ok(
+    "API giải thích đúng mốc 7/30/90 ngày",
+    f?.definitions?.days7?.includes("6") &&
+      f?.definitions?.days30?.includes("29") &&
+      f?.definitions?.days90?.includes("89")
+  );
+  ok(
+    "Tổng 30 ngày có chi thường ngày và ngưỡng an toàn",
+    typeof f?.totals?.dailyBurn30 === "number" && typeof f?.totals?.thresholdEur === "number"
+  );
 }
 
 // 7. Ghi nhận kỳ định kỳ đã xong
@@ -627,7 +671,8 @@ let partialScheduledId = "";
   ok("Có kỳ để trả một phần", Boolean(event), event?.occurrenceDate);
 
   if (event) {
-    const deferDate = addDays(15);
+    // Hẹn trả phần còn lại sau kỳ hiện tại 7 ngày (cùng thứ, tránh cuối tuần).
+    const deferDate = addDaysToISO(event.date, 7);
     const partial = await api("/api/transactions", {
       method: "POST",
       body: JSON.stringify({
@@ -837,6 +882,53 @@ let partialScheduledId = "";
 
   const reuse = await api(`/api/join/${token}`, {}, false);
   ok("Link mời đã dùng bị từ chối", reuse.status === 410);
+
+  // Link đặt lại PIN: chủ nhà tạo, người nhận tự đặt PIN mới, thiết bị cũ bị thu hồi.
+  cookie = ownerCookie;
+  const reset = await api("/api/members/reset-pin", {
+    method: "POST",
+    body: JSON.stringify({ id: invitedId, pin: OWNER_PIN }),
+  });
+  const resetToken = (reset.data.data?.url ?? "").split("/join/")[1] ?? "";
+  ok(
+    "Chủ nhà tạo được link đặt lại PIN",
+    reset.data.success && resetToken.length > 20,
+    reset.data.error ?? ""
+  );
+
+  const resetPreview = await api(`/api/join/${resetToken}`, {}, false);
+  ok(
+    "Link đặt lại PIN có mục đích RESET",
+    resetPreview.data.success && resetPreview.data.data?.purpose === "RESET"
+  );
+
+  cookie = "";
+  const resetJoin = await api(
+    `/api/join/${resetToken}`,
+    { method: "POST", body: JSON.stringify({ pin: "135790" }) },
+    false
+  );
+  ok(
+    "Link đặt lại PIN đặt được PIN mới và vào nhà",
+    resetJoin.data.success && resetJoin.data.data?.username === "invited",
+    resetJoin.data.error ?? ""
+  );
+
+  cookie = "";
+  const oldPinLogin = await api(
+    "/api/auth/login",
+    { method: "POST", body: JSON.stringify({ inviteCode, username: "invited", pin: "246800" }) },
+    false
+  );
+  ok("PIN cũ không dùng được sau khi đặt lại", oldPinLogin.status === 401);
+
+  cookie = "";
+  const newPinLogin = await api(
+    "/api/auth/login",
+    { method: "POST", body: JSON.stringify({ inviteCode, username: "invited", pin: "135790" }) },
+    false
+  );
+  ok("PIN mới đăng nhập được", newPinLogin.data.success, newPinLogin.data.error ?? "");
 
   cookie = ownerCookie;
   const ownerLogin = await api("/api/auth/login", {
