@@ -56,7 +56,6 @@ interface RecurringViewProps {
 export const RecurringView: React.FC<RecurringViewProps> = ({
   rules,
   accounts,
-  categories,
   members,
   selectedOwner,
   onRefresh,
@@ -78,7 +77,12 @@ export const RecurringView: React.FC<RecurringViewProps> = ({
   const [loading, setLoading] = useState(false);
 
   const formatCurrency = (amount: number, currency: string = "EUR") => {
-    return new Intl.NumberFormat("fi-FI", { style: "currency", currency: "EUR" }).format(amount);
+    const isVnd = currency === "VND";
+    return new Intl.NumberFormat(isVnd ? "vi-VN" : "fi-FI", {
+      style: "currency",
+      currency: isVnd ? "VND" : "EUR",
+      maximumFractionDigits: isVnd ? 0 : 2,
+    }).format(amount);
   };
 
   const handleAddRule = async (e: React.FormEvent) => {

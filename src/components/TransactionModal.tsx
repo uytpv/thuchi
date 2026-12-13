@@ -41,7 +41,6 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
   isOpen,
   onClose,
   accounts,
-  categories,
   members,
   currentUser,
   onSuccess,
@@ -53,7 +52,6 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
   const [payer, setPayer] = useState(currentUser?.username || "uy");
   const [beneficiary, setBeneficiary] = useState("chung");
   const [accountId, setAccountId] = useState(accounts[0]?.id || "");
-  const [categoryId, setCategoryId] = useState("");
   const [date, setDate] = useState(() => getLocalTodayISO());
   // Mặc định ngày hôm nay là đã thu/chi; chỉ ngày tương lai mới là dự kiến.
   const [isConfirmed, setIsConfirmed] = useState(true);
@@ -169,7 +167,6 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
           payer,
           beneficiary,
           accountId,
-          categoryId: categoryId || undefined,
           status,
           expectedDate: status === "PLANNED" || isRepeating ? date : undefined,
           actualDate: status === "COMPLETED" ? date : undefined,

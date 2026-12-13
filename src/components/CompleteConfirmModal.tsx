@@ -7,7 +7,7 @@ import {
   isoToDDMMYYYY,
   ddmmyyyyToISO,
 } from "@/lib/schedule";
-import { evaluateAmountExpression, isAmountExpression, parseAmountToMinor } from "@/lib/money";
+import { evaluateAmountExpression, parseAmountToMinor } from "@/lib/money";
 import { AmountInput } from "./AmountInput";
 
 export interface ConfirmableTransaction {

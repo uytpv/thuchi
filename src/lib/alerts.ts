@@ -6,7 +6,7 @@ import { formatMoney } from "./money";
 import { todayISO } from "./dates";
 
 export async function generateAlertsForFamily(family: FamilyLike): Promise<number> {
-  const { today, forecast } = await loadForecast(family);
+  const { forecast } = await loadForecast(family);
   const recentSince = new Date(Date.now() - 20 * 60 * 60 * 1000); // 20 giờ
 
   const existing = await prisma.alert.findMany({
