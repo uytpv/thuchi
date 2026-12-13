@@ -8,14 +8,21 @@ interface Props {
   isOpen: boolean;
   onClose: () => void;
   onSuccess: (user: FamilyMember) => void;
+  /** Mã beta đọc từ link mời tạo nhà (`?beta=` hoặc `#beta=`). */
+  initialBetaCode?: string;
 }
 
-export const RegisterModal: React.FC<Props> = ({ isOpen, onClose, onSuccess }) => {
+export const RegisterModal: React.FC<Props> = ({
+  isOpen,
+  onClose,
+  onSuccess,
+  initialBetaCode = "",
+}) => {
   const [familyName, setFamilyName] = useState("");
   const [name, setName] = useState("");
   const [username, setUsername] = useState("");
   const [pin, setPin] = useState("");
-  const [betaCode, setBetaCode] = useState("");
+  const [betaCode, setBetaCode] = useState(initialBetaCode);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -67,7 +74,7 @@ export const RegisterModal: React.FC<Props> = ({ isOpen, onClose, onSuccess }) =
         <div className="space-y-1">
           <h2 className="text-xl font-bold text-zinc-900 dark:text-zinc-50">Tạo nhà mới</h2>
           <p className="text-xs text-zinc-500 dark:text-zinc-400">
-            Bạn sẽ là chủ nhà. Sau đó mời vợ/chồng/con bằng mã nhà.
+            Bạn sẽ là chủ nhà. Sau đó mời người thân bằng link mời dùng một lần.
           </p>
         </div>
 
@@ -117,7 +124,10 @@ export const RegisterModal: React.FC<Props> = ({ isOpen, onClose, onSuccess }) =
             />
           </Field>
 
-          <Field icon={<Ticket className="h-4 w-4" />} label="Mã beta (nếu có)">
+          <Field
+            icon={<Ticket className="h-4 w-4" />}
+            label={initialBetaCode ? "Mã beta (đã điền từ link)" : "Mã beta (nếu có)"}
+          >
             <input
               value={betaCode}
               onChange={(e) => setBetaCode(e.target.value.toUpperCase())}
@@ -125,6 +135,12 @@ export const RegisterModal: React.FC<Props> = ({ isOpen, onClose, onSuccess }) =
               className="w-full bg-transparent text-sm outline-none"
             />
           </Field>
+
+          {initialBetaCode && (
+            <p className="text-[11px] leading-relaxed text-emerald-700 dark:text-emerald-400">
+              Mã mời đã được điền sẵn. Bạn chỉ cần đặt tên nhà, tên đăng nhập và PIN.
+            </p>
+          )}
 
           {error && <p className="text-center text-xs font-medium text-red-600 dark:text-red-400">{error}</p>}
 

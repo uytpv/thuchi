@@ -99,6 +99,7 @@ Thiết kế cho **Vercel + Neon Postgres** (đều có gói miễn phí):
    - `APP_URL` (ví dụ `https://ten-mien-cua-ban.vercel.app`)
    - `CRON_SECRET`
    - `BETA_CODE` — bắt buộc ở production. Để trống sẽ **đóng đăng ký nhà mới** (fail-closed); đặt một mã khó đoán để mời từng gia đình.
+   - Link mời tạo nhà: `https://<APP_URL>/?beta=<BETA_CODE>` (hoặc `#beta=<BETA_CODE>` để mã không vào log máy chủ). Mở link là form tự điền mã; gia đình chỉ đặt tên nhà, tên đăng nhập và PIN. Đổi `BETA_CODE` trên Vercel rồi deploy lại để thu hồi link cũ; các nhà đã tạo không bị ảnh hưởng.
 3. Migration trên database thật: `npm run db:deploy` (không dùng `db:push`, không reset DB production). Trên Vercel, script `vercel-build` tự chạy `prisma migrate deploy` trước khi build — migration mới được áp dụng một lần, an toàn khi deploy lại.
 4. Cấu hình cron gọi `GET /api/cron/alerts` mỗi ngày với header
    `Authorization: Bearer $CRON_SECRET` để sinh cảnh báo trong ứng dụng.

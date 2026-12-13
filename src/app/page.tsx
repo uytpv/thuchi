@@ -31,6 +31,19 @@ import { Loader2 } from "lucide-react";
 
 type Tab = "dashboard" | "transactions" | "recurring" | "accounts";
 
+/**
+ * Đọc mã beta từ link mời tạo nhà: `?beta=...` hoặc `#beta=...`.
+ * Dùng hash để mã không bị ghi vào log máy chủ; query vẫn được hỗ trợ cho tiện chia sẻ.
+ */
+function readBetaCodeFromLocation(): string {
+  if (typeof window === "undefined") return "";
+  const url = new URL(window.location.href);
+  const queryCode = url.searchParams.get("beta") ?? url.searchParams.get("ma") ?? "";
+  const hashParams = new URLSearchParams(url.hash.replace(/^#/, ""));
+  const hashCode = hashParams.get("beta") ?? hashParams.get("ma") ?? "";
+  return (queryCode || hashCode).trim().toUpperCase().slice(0, 64);
+}
+
 type DashboardProps = React.ComponentProps<typeof DashboardView>;
 type TransactionsProps = React.ComponentProps<typeof TransactionsView>;
 type RecurringProps = React.ComponentProps<typeof RecurringView>;
@@ -43,7 +56,8 @@ export default function HomePage() {
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [confirmingTx, setConfirmingTx] = useState<ConfirmableTransaction | null>(null);
   const [editingTx, setEditingTx] = useState<TransactionsProps["transactions"][number] | null>(null);
-  const [isRegisterModalOpen, setIsRegisterModalOpen] = useState(false);
+  const [betaFromLink] = useState(() => readBetaCodeFromLocation());
+  const [isRegisterModalOpen, setIsRegisterModalOpen] = useState(() => betaFromLink.length > 0);
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
   const [isAddMemberModalOpen, setIsAddMemberModalOpen] = useState(false);
 
@@ -118,6 +132,19 @@ export default function HomePage() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- nạp dữ liệu ban đầu từ API
     loadData();
   }, [loadData]);
+
+  // Xoá mã beta khỏi thanh địa chỉ sau khi đã đọc, tránh lưu vào lịch sử trình duyệt.
+  useEffect(() => {
+    if (!betaFromLink) return;
+    const url = new URL(window.location.href);
+    url.searchParams.delete("beta");
+    url.searchParams.delete("ma");
+    const hashParams = new URLSearchParams(url.hash.replace(/^#/, ""));
+    hashParams.delete("beta");
+    hashParams.delete("ma");
+    url.hash = hashParams.toString();
+    window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+  }, [betaFromLink]);
 
   const handleLoginSuccess = async (user: FamilyMember) => {
     setCurrentUser(user);
@@ -454,7 +481,9 @@ export default function HomePage() {
           }}
         />
         <RegisterModal
+          key={`register-${betaFromLink}`}
           isOpen={isRegisterModalOpen}
+          initialBetaCode={betaFromLink}
           onClose={() => setIsRegisterModalOpen(false)}
           onSuccess={async (user) => {
             setIsRegisterModalOpen(false);
