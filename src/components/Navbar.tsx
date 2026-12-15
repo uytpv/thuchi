@@ -107,67 +107,64 @@ export const Navbar: React.FC<NavbarProps> = ({
           </div>
         </div>
 
-        {/* Thanh tab lọc theo từng thành viên & các trang */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 py-1 border-t border-zinc-100 dark:border-zinc-800/80">
-          {/* Tab navigation chuyển trang */}
-          <nav className="flex space-x-1 sm:space-x-4 overflow-x-auto no-scrollbar">
-            {[
-              { id: "dashboard", label: "Dashboard Dự báo", icon: TrendingUp },
-              { id: "transactions", label: "Sổ giao dịch", icon: Wallet },
-              { id: "recurring", label: "Khoản định kỳ", icon: Calendar },
-              { id: "accounts", label: "Tài khoản & Tỷ giá", icon: CreditCard },
-            ].map((tab) => {
-              const Icon = tab.icon;
-              const isActive = activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  onClick={() => setActiveTab(tab.id as typeof activeTab)}
-                  className={`flex items-center gap-1.5 py-2 px-2.5 border-b-2 text-xs sm:text-sm font-medium whitespace-nowrap transition-colors ${
-                    isActive
-                      ? "border-blue-600 text-blue-600 dark:text-blue-400 dark:border-blue-400 font-semibold"
-                      : "border-transparent text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200"
-                  }`}
-                >
-                  <Icon className="w-3.5 h-3.5" />
-                  {tab.label}
-                </button>
-              );
-            })}
-          </nav>
-
-          {/* Lọc đối tượng linh hoạt (Uy, Huệ, Quán, Con cái...) */}
-          <div className="flex items-center gap-1 overflow-x-auto no-scrollbar py-1">
-            <span className="text-[11px] text-zinc-400 shrink-0 mr-1 hidden sm:inline">
-              Xem ví:
-            </span>
-            <div className="flex items-center bg-zinc-100 dark:bg-zinc-800 p-0.5 rounded-xl text-xs font-medium">
+        {/* Tab navigation chuyển trang */}
+        <nav className="hidden space-x-1 overflow-x-auto border-t border-zinc-100 no-scrollbar sm:flex sm:space-x-4 dark:border-zinc-800/80">
+          {[
+            { id: "dashboard", label: "Tổng quan", icon: TrendingUp },
+            { id: "transactions", label: "Sổ giao dịch", icon: Wallet },
+            { id: "recurring", label: "Khoản định kỳ", icon: Calendar },
+            { id: "accounts", label: "Ví & Cài đặt", icon: CreditCard },
+          ].map((tab) => {
+            const Icon = tab.icon;
+            const isActive = activeTab === tab.id;
+            return (
               <button
-                onClick={() => setSelectedOwner("ALL")}
-                className={`px-2 py-1 rounded-lg transition-all ${
-                  selectedOwner === "ALL"
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id as typeof activeTab)}
+                className={`flex shrink-0 items-center gap-1.5 px-2.5 py-2 border-b-2 text-xs sm:text-sm font-medium whitespace-nowrap transition-colors ${
+                  isActive
+                    ? "border-blue-600 text-blue-600 dark:text-blue-400 dark:border-blue-400 font-semibold"
+                    : "border-transparent text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200"
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                {tab.label}
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* Lọc đối tượng linh hoạt (Uy, Huệ, Quán, Con cái...) */}
+        <div className="flex items-center gap-1 overflow-x-auto no-scrollbar pb-2 pt-1">
+          <span className="mr-1 shrink-0 text-[11px] text-zinc-500 dark:text-zinc-400">
+            Xem ví:
+          </span>
+          <div className="flex items-center rounded-xl bg-zinc-100 p-0.5 text-xs font-medium dark:bg-zinc-800">
+            <button
+              onClick={() => setSelectedOwner("ALL")}
+              className={`px-2 py-1 rounded-lg transition-all ${
+                selectedOwner === "ALL"
+                  ? "bg-white dark:bg-zinc-700 text-blue-600 dark:text-blue-400 shadow-sm font-bold"
+                  : "text-zinc-600 dark:text-zinc-400"
+              }`}
+            >
+              Gộp chung
+            </button>
+
+            {members.map((m) => (
+              <button
+                key={m.id}
+                onClick={() => setSelectedOwner(m.username)}
+                className={`px-2 py-1 rounded-lg transition-all flex items-center gap-1 ${
+                  selectedOwner.toLowerCase() === m.username.toLowerCase()
                     ? "bg-white dark:bg-zinc-700 text-blue-600 dark:text-blue-400 shadow-sm font-bold"
                     : "text-zinc-600 dark:text-zinc-400"
                 }`}
               >
-                Gộp chung
+                <span>{m.avatar}</span>
+                <span>{m.name.replace("Anh ", "").replace("Chị ", "")}</span>
               </button>
-
-              {members.map((m) => (
-                <button
-                  key={m.id}
-                  onClick={() => setSelectedOwner(m.username)}
-                  className={`px-2 py-1 rounded-lg transition-all flex items-center gap-1 ${
-                    selectedOwner.toLowerCase() === m.username.toLowerCase()
-                      ? "bg-white dark:bg-zinc-700 text-blue-600 dark:text-blue-400 shadow-sm font-bold"
-                      : "text-zinc-600 dark:text-zinc-400"
-                  }`}
-                >
-                  <span>{m.avatar}</span>
-                  <span>{m.name.replace("Anh ", "").replace("Chị ", "")}</span>
-                </button>
-              ))}
-            </div>
+            ))}
           </div>
         </div>
       </div>
@@ -182,7 +179,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             { id: "dashboard", label: "Dự báo", icon: TrendingUp },
             { id: "transactions", label: "Giao dịch", icon: Wallet },
             { id: "recurring", label: "Định kỳ", icon: Calendar },
-            { id: "accounts", label: "Tài khoản", icon: CreditCard },
+            { id: "accounts", label: "Ví", icon: CreditCard },
           ].map((tab) => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;

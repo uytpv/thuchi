@@ -9,6 +9,7 @@ import {
   ArrowRightLeft,
   Bell,
   Info,
+  PlusCircle,
 } from "lucide-react";
 import { formatDDMMYYYY } from "@/lib/dates";
 
@@ -126,6 +127,7 @@ interface Props {
   onRefresh: () => void;
   onMarkComplete: (id: string, item?: Record<string, unknown>) => Promise<void>;
   onSkipOccurrence?: (scheduledItemId: string, occurrenceDate: string) => Promise<void>;
+  onAddTransaction?: () => void;
 }
 
 const CONFIDENCE_LABEL: Record<string, { text: string; className: string; hint: string }> = {
@@ -161,7 +163,13 @@ function minorToMajor(minor: number, currency = "EUR") {
   return minor / 10 ** (currency === "VND" ? 0 : 2);
 }
 
-const DashboardView: React.FC<Props> = ({ data, selectedOwner, onMarkComplete, onSkipOccurrence }) => {
+const DashboardView: React.FC<Props> = ({
+  data,
+  selectedOwner,
+  onMarkComplete,
+  onSkipOccurrence,
+  onAddTransaction,
+}) => {
   const [showAllEvents, setShowAllEvents] = useState(false);
   const f = data.forecast;
   const confidence = CONFIDENCE_LABEL[f.confidence.level] ?? CONFIDENCE_LABEL.LOW;
@@ -202,6 +210,41 @@ const DashboardView: React.FC<Props> = ({ data, selectedOwner, onMarkComplete, o
   const visibleAlerts = data.alerts
     .filter((a) => !a.readAt && a.kind !== "DEFICIT" && a.kind !== "LOW_BALANCE")
     .slice(0, 3);
+
+  // Nhà mới chưa có giao dịch nào: chỉ hiện một thẻ bắt đầu, không bày biểu đồ 0 €.
+  const isEmptyHouse = data.recentTransactions.length === 0 && f.nextEvents.length === 0;
+  if (isEmptyHouse) {
+    return (
+      <div className="mx-auto max-w-xl py-4 sm:py-8">
+        <section className="rounded-3xl border border-zinc-200 bg-white p-6 text-center shadow-sm dark:border-zinc-800 dark:bg-zinc-900 sm:p-8">
+          <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-50 text-blue-600 dark:bg-blue-950/50 dark:text-blue-400">
+            <PlusCircle className="h-7 w-7" />
+          </span>
+          <h1 className="mt-4 text-xl font-bold text-zinc-900 dark:text-zinc-50 sm:text-2xl">
+            Bắt đầu bằng khoản thu đầu tiên
+          </h1>
+          <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
+            Ghi khoản lương hoặc số tiền mặt đang có. Số dư và dự báo 30–90 ngày sẽ tự tính từ giao
+            dịch — bạn không phải nhập số dư bằng tay.
+          </p>
+          {onAddTransaction && (
+            <button
+              type="button"
+              onClick={onAddTransaction}
+              className="mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-blue-600 px-5 py-3 text-sm font-bold text-white shadow-md shadow-blue-500/20 transition-colors hover:bg-blue-700 sm:w-auto"
+            >
+              <PlusCircle className="h-4 w-4" />
+              Thêm giao dịch đầu tiên
+            </button>
+          )}
+          <p className="mt-4 text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
+            Chưa có ví? Vào tab <strong className="text-zinc-700 dark:text-zinc-200">Ví</strong> để tạo
+            ví trước, rồi quay lại đây.
+          </p>
+        </section>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-5">
@@ -286,8 +329,6 @@ const DashboardView: React.FC<Props> = ({ data, selectedOwner, onMarkComplete, o
           </div>
 
           <div className="grid grid-cols-2 gap-3 self-center">
-            <Stat label="Tổng số dư" value={money(f.totals.balanceEur)} tone="text-white" />
-            <Stat label="Đã để dành" value={money(f.totals.reservedEur)} tone="text-zinc-300" />
             <Stat label="Dự kiến +30 ngày" value={money(f.totals.end30)} tone={f.totals.end30 < 0 ? "text-red-400" : "text-emerald-300"} />
             <Stat label="Dự kiến +90 ngày" value={money(f.totals.end90)} tone={f.totals.end90 < 0 ? "text-red-400" : "text-emerald-300"} />
           </div>

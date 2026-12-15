@@ -26,7 +26,7 @@ export const MemberManagementModal: React.FC<MemberManagementModalProps> = ({
   const [name, setName] = useState("");
   const [username, setUsername] = useState("");
   const [usernameTouched, setUsernameTouched] = useState(false);
-  const [role, setRole] = useState("CHILD");
+  const [role, setRole] = useState("ADULT");
   const [avatar, setAvatar] = useState("👦");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -40,7 +40,7 @@ export const MemberManagementModal: React.FC<MemberManagementModalProps> = ({
     setName("");
     setUsername("");
     setUsernameTouched(false);
-    setRole("CHILD");
+    setRole("ADULT");
     setAvatar("👦");
     setError("");
     setCreated(null);

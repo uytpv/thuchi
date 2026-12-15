@@ -80,6 +80,7 @@ export const FamilySettings: React.FC<FamilySettingsProps> = ({
   const [copied, setCopied] = useState(false);
   const [confirmName, setConfirmName] = useState("");
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [inviteMember, setInviteMember] = useState<FamilyMember | null>(null);
   const [archiveMember, setArchiveMember] = useState<FamilyMember | null>(null);
   const [archivedMembers, setArchivedMembers] = useState<ArchivedMember[]>([]);
@@ -170,6 +171,7 @@ export const FamilySettings: React.FC<FamilySettingsProps> = ({
       anchor.click();
       anchor.remove();
       URL.revokeObjectURL(url);
+      setNotice("Đã tải bản sao lưu JSON. Hãy cất file ở nơi an toàn.");
       return { ok: true };
     } catch {
       return { ok: false, error: "Lỗi kết nối máy chủ" };
@@ -219,6 +221,14 @@ export const FamilySettings: React.FC<FamilySettingsProps> = ({
       });
       const data = await res.json();
       if (!data.success) return { ok: false, error: data.error || "Không xoá được dữ liệu" };
+      try {
+        sessionStorage.setItem(
+          "thuchi_notice",
+          "Đã xoá nhà và toàn bộ dữ liệu trên máy chủ. Cảm ơn bạn đã dùng thử THU CHI."
+        );
+      } catch {
+        // Trình duyệt chặn sessionStorage — vẫn tiếp tục xoá.
+      }
       onFamilyDeleted();
       return { ok: true };
     } catch {
@@ -283,6 +293,16 @@ export const FamilySettings: React.FC<FamilySettingsProps> = ({
 
   return (
     <div className="space-y-4">
+      {notice && (
+        <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300">
+          {notice}
+        </p>
+      )}
+      {error && (
+        <p className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm font-medium text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300">
+          {error}
+        </p>
+      )}
       {/* Thông tin nhà & mã mời dự phòng */}
       <div className="rounded-2xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 sm:p-5">
         <div className="mb-4 flex items-center gap-2">

@@ -2,15 +2,17 @@ import { NextRequest, NextResponse } from "next/server";
 import type { Family, User } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import {
+  clearDeviceCookie,
   createSessionToken,
   getDeviceToken,
   hashPin,
+  SESSION_MAX_AGE,
   setDeviceCookie,
   setSessionCookie,
   verifyPin,
 } from "@/lib/auth";
 import { memberDTO } from "@/lib/device-auth";
-import { issueTrustedDevice } from "@/lib/trusted-device";
+import { issueTrustedDevice, revokeDeviceByToken } from "@/lib/trusted-device";
 import {
   checkRateLimit,
   cleanupRateLimits,
@@ -123,19 +125,29 @@ export async function POST(req: NextRequest) {
       await prisma.user.update({ where: { id: member.id }, data: { pinHash: hashPin(pin) } });
     }
 
-    const token = createSessionToken(member.id, family.id);
+    // "Ghi nhớ thiết bị" là lựa chọn rõ ràng, mặc định tắt.
+    // Bật: thiết bị tin cậy 1 năm + phiên 30 ngày.
+    // Tắt: chỉ phiên ngắn 1 ngày; token thiết bị cũ (nếu có) bị thu hồi.
+    const rememberDevice = body.rememberDevice === true;
+    const sessionTtl = rememberDevice ? SESSION_MAX_AGE : 60 * 60 * 24;
+
+    const token = createSessionToken(member.id, family.id, sessionTtl);
     const response = NextResponse.json({ success: true, data: memberDTO(member, family) });
 
-    // Thiết bị tin cậy: lần sau hết session chỉ cần mở app là vào.
-    const deviceToken = await issueTrustedDevice({
-      familyId: family.id,
-      userId: member.id,
-      userAgent: req.headers.get("user-agent"),
-      previousToken: await getDeviceToken(),
-    });
+    if (rememberDevice) {
+      const deviceToken = await issueTrustedDevice({
+        familyId: family.id,
+        userId: member.id,
+        userAgent: req.headers.get("user-agent"),
+        previousToken: await getDeviceToken(),
+      });
+      setDeviceCookie(response, deviceToken);
+    } else {
+      await revokeDeviceByToken(await getDeviceToken());
+      clearDeviceCookie(response);
+    }
 
-    setSessionCookie(response, token);
-    setDeviceCookie(response, deviceToken);
+    setSessionCookie(response, token, sessionTtl);
     return response;
   } catch (error) {
     console.error("Login error:", error);

@@ -36,6 +36,16 @@ export function readDate(value: unknown): string | null {
   return isReasonableISODate(iso) ? iso : null;
 }
 
+/**
+ * Giá trị đặc biệt của ô "người trả / người nhận".
+ * "chung" (Gia đình chung) và chuỗi rỗng nghĩa là không gắn với một thành viên cụ thể.
+ */
+export function memberLookupName(value: unknown): string | null {
+  const normalized = String(value ?? "").trim().toLowerCase();
+  if (!normalized || normalized === "chung" || normalized === "gia_dinh_chung") return null;
+  return normalized;
+}
+
 export function tooLong(value: string, max: number): boolean {
   return value.length > max;
 }

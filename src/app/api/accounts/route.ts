@@ -11,7 +11,7 @@ import {
 import { getBalances } from "@/lib/balances";
 import { parseAmountToMinor } from "@/lib/money";
 import { accountToDTO } from "@/lib/dto";
-import { LIMITS, tooLong } from "@/lib/validation";
+import { LIMITS, memberLookupName, tooLong } from "@/lib/validation";
 
 export async function GET() {
   const auth = await getAuth();
@@ -59,7 +59,7 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const name = String(body.name ?? "").trim();
     const currency = body.currency === "VND" ? "VND" : "EUR";
-    const ownerUsername = String(body.owner ?? "").trim().toLowerCase();
+    const ownerUsername = memberLookupName(body.owner) ?? "";
 
     if (!name) return badRequest("Tên ví là bắt buộc");
     if (tooLong(name, LIMITS.accountName)) return badRequest("Tên ví quá dài");

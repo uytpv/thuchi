@@ -8,6 +8,9 @@ import {
   Trash2,
   PlusCircle,
   X,
+  Wallet,
+  Settings,
+  AlertTriangle,
 } from "lucide-react";
 import { FamilyMember } from "./LoginModal";
 import { FamilySettings } from "./FamilySettings";
@@ -59,6 +62,8 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
   onFamilyDeleted,
 }) => {
   const isOwner = currentUserRole === "OWNER";
+  const [section, setSection] = useState<"wallets" | "settings">("wallets");
+  const [error, setError] = useState("");
   const [showAddForm, setShowAddForm] = useState(false);
   const [editingAccountId, setEditingAccountId] = useState<string | null>(null);
   const [editBalance, setEditBalance] = useState("");
@@ -66,7 +71,9 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
 
   // Form states cho thêm tài khoản mới
   const [name, setName] = useState("");
-  const [owner, setOwner] = useState(selectedOwner !== "ALL" ? selectedOwner : "uy");
+  const [owner, setOwner] = useState(
+    selectedOwner !== "ALL" ? selectedOwner : currentUsername || "chung"
+  );
   const [currency, setCurrency] = useState("EUR");
   const [currentBalance, setCurrentBalance] = useState("");
   const [accountNumber, setAccountNumber] = useState("");
@@ -88,8 +95,9 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
 
   const handleCreateAccount = async (e: React.FormEvent) => {
     e.preventDefault();
+    setError("");
     if (!name || name.trim() === "") {
-      alert("Vui lòng nhập tên tài khoản");
+      setError("Vui lòng nhập tên ví");
       return;
     }
 
@@ -115,21 +123,22 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
         setShowAddForm(false);
         onRefresh();
       } else {
-        alert(data.error || "Có lỗi xảy ra");
+        setError(data.error || "Có lỗi xảy ra khi tạo ví");
       }
     } catch (err) {
       console.error(err);
-      alert("Lỗi kết nối");
+      setError("Lỗi kết nối máy chủ");
     } finally {
       setCreating(false);
     }
   };
 
   const handleUpdateBalance = async (accountId: string) => {
+    setError("");
     if (!editBalance) return;
     const value = evaluateAmountExpression(editBalance);
     if (value === null) {
-      alert("Số dư không hợp lệ");
+      setError("Số dư không hợp lệ");
       return;
     }
     try {
@@ -147,17 +156,18 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
         setEditBalance("");
         onRefresh();
       } else {
-        alert(data.error || "Có lỗi xảy ra");
+        setError(data.error || "Có lỗi xảy ra khi cập nhật số dư");
       }
     } catch (err) {
       console.error(err);
-      alert("Lỗi kết nối");
+      setError("Lỗi kết nối máy chủ");
     }
   };
 
   const handleDelete = async (acc: Account) => {
+    setError("");
     const confirmed = confirm(
-      `⚠️ Bạn có chắc muốn xóa tài khoản "${acc.name}" không?\n\nToàn bộ giao dịch liên quan đến tài khoản này cũng sẽ bị xóa theo.`
+      `Lưu trữ ví "${acc.name}"?\n\nVí sẽ không còn trong danh sách và dự báo. Các giao dịch đã ghi vẫn được giữ trong lịch sử.`
     );
     if (!confirmed) return;
 
@@ -170,21 +180,22 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
         if (data.success) {
           onRefresh();
         } else {
-          alert(data.error || "Có lỗi xảy ra");
+          setError(data.error || "Có lỗi xảy ra khi lưu trữ ví");
         }
       }
     } catch (err) {
       console.error(err);
-      alert("Lỗi xóa tài khoản");
+      setError("Lỗi kết nối máy chủ");
     }
   };
 
   const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
+    setError("");
     const rate = evaluateAmountExpression(eurVndRate);
     const warning = evaluateAmountExpression(warningThreshold);
     if (rate === null || warning === null) {
-      alert("Tỷ giá hoặc ngưỡng cảnh báo không hợp lệ");
+      setError("Tỷ giá hoặc ngưỡng cảnh báo không hợp lệ");
       return;
     }
     setSavingSettings(true);
@@ -199,12 +210,13 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
       });
       const data = await res.json();
       if (data.success) {
-        alert("Đã cập nhật tỷ giá và cài đặt thành công!");
         onRefresh();
+      } else {
+        setError(data.error || "Có lỗi xảy ra khi lưu cài đặt");
       }
     } catch (err) {
       console.error(err);
-      alert("Lỗi kết nối");
+      setError("Lỗi kết nối máy chủ");
     } finally {
       setSavingSettings(false);
     }
@@ -218,16 +230,54 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
 
   return (
     <div className="space-y-6">
+      {/* Tách rõ hai việc: quản lý ví và cài đặt của nhà. */}
+      <div className="grid grid-cols-2 gap-2 rounded-2xl border border-zinc-200 bg-white p-1.5 dark:border-zinc-800 dark:bg-zinc-900">
+        <button
+          type="button"
+          onClick={() => setSection("wallets")}
+          className={`flex min-h-11 items-center justify-center gap-2 rounded-xl text-sm font-bold transition-colors ${
+            section === "wallets"
+              ? "bg-blue-600 text-white shadow-md shadow-blue-500/20"
+              : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800"
+          }`}
+        >
+          <Wallet className="h-4 w-4" />
+          Ví ({accounts.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setSection("settings")}
+          className={`flex min-h-11 items-center justify-center gap-2 rounded-xl text-sm font-bold transition-colors ${
+            section === "settings"
+              ? "bg-blue-600 text-white shadow-md shadow-blue-500/20"
+              : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800"
+          }`}
+        >
+          <Settings className="h-4 w-4" />
+          Cài đặt nhà
+        </button>
+      </div>
+
+      {error && (
+        <p className="flex items-start gap-2 rounded-xl bg-red-50 px-3 py-2 text-sm font-medium text-red-700 dark:bg-red-950/40 dark:text-red-300">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+          {error}
+        </p>
+      )}
+
+      {section === "wallets" && (
+      <>
       {/* HEADER: DANH SÁCH TÀI KHOẢN & NÚT THÊM */}
       <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl p-5 sm:p-6 shadow-sm space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h2 className="text-lg sm:text-xl font-bold text-zinc-900 dark:text-zinc-50 flex items-center gap-2">
               <CreditCard className="w-5 h-5 text-blue-600" />
-              Tài khoản ngân hàng & Đối soát số dư ({accounts.length})
+              Ví của nhà ({accounts.length})
             </h2>
-            <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 mt-1">
-              Bạn có thể thêm tài khoản mới và cập nhật số dư thực tế theo App ngân hàng (S-Mobiili, Holvi, ACB, Nordea...) bất cứ lúc nào.
+            <p className="text-sm text-zinc-600 dark:text-zinc-400 mt-1">
+              Mỗi thẻ ngân hàng, ví Momo hay tiền mặt là một ví. Số dư suy ra từ giao dịch; ô đối
+              soát chỉ để sửa sai lệch với app ngân hàng.
             </p>
           </div>
 
@@ -465,7 +515,11 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
           </div>
         )}
       </div>
+      </>
+      )}
 
+      {section === "settings" && (
+      <>
       {/* CÀI ĐẶT TỶ GIÁ VÀ HẠN MỨC CẢNH BÁO — chỉ chủ nhà */}
       {isOwner && (
         <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl p-5 sm:p-6 shadow-sm space-y-4">
@@ -534,6 +588,8 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
           onMembersChanged={onRefresh}
           onFamilyDeleted={() => onFamilyDeleted?.()}
         />
+      )}
+      </>
       )}
     </div>
   );

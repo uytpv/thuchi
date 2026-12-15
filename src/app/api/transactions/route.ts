@@ -12,6 +12,7 @@ import {
   categoryInFamily,
   categoryMatchesType,
   LIMITS,
+  memberLookupName,
   normalizeIban,
   readDate,
   tooLong,
@@ -126,15 +127,24 @@ export async function POST(req: NextRequest) {
       if (account && account.id === toAccount.id) return badRequest("Ví nguồn và ví đích phải khác nhau");
     }
 
-    const userIds = await resolveUserIds(auth.family.id, [body.payer, body.beneficiary]);
-    if (body.payer && !userIds.has(String(body.payer).toLowerCase())) {
+    const payerKey = memberLookupName(body.payer);
+    const beneficiaryKey = memberLookupName(body.beneficiary);
+    const userIds = await resolveUserIds(auth.family.id, [payerKey, beneficiaryKey]);
+    if (payerKey && !userIds.has(payerKey)) {
       return badRequest("Người trả không thuộc nhà này");
     }
-    if (body.beneficiary && !userIds.has(String(body.beneficiary).toLowerCase())) {
+    if (beneficiaryKey && !userIds.has(beneficiaryKey)) {
       return badRequest("Người nhận không thuộc nhà này");
     }
-    const payerId = userIds.get(String(body.payer ?? auth.user.username).toLowerCase()) ?? auth.user.id;
-    const beneficiaryId = userIds.get(String(body.beneficiary ?? "").toLowerCase()) ?? null;
+    // Không gửi trường người trả = mặc định người đang đăng nhập.
+    // Gửi "chung" hoặc chuỗi rỗng = khoản của cả gia đình (không gắn thành viên).
+    const payerId =
+      body.payer === undefined
+        ? auth.user.id
+        : payerKey
+        ? userIds.get(payerKey) ?? null
+        : null;
+    const beneficiaryId = beneficiaryKey ? userIds.get(beneficiaryKey) ?? null : null;
 
     let categoryId: string | null = null;
     if (body.categoryId) {

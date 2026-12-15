@@ -7,13 +7,13 @@ import {
   TrendingDown,
   Calendar,
   Check,
-  Trash2,
   CheckCircle2,
   Clock,
   Search,
   ChevronDown,
   ChevronUp,
   Pencil,
+  Archive,
 } from "lucide-react";
 
 interface Account {
@@ -255,22 +255,24 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
             <button
               onClick={() => onEditTransaction(tx)}
               title="Sửa giao dịch (có lưu lịch sử)"
-              className="p-2 text-zinc-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/40 rounded-xl transition-all"
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-zinc-200 px-2.5 py-1.5 text-xs font-semibold text-zinc-600 transition-colors hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700 dark:border-zinc-700 dark:text-zinc-300 dark:hover:border-blue-900 dark:hover:bg-blue-950/40 dark:hover:text-blue-300"
             >
-              <Pencil className="w-4 h-4" />
+              <Pencil className="w-3.5 h-3.5" />
+              Sửa
             </button>
 
             <button
               onClick={async () => {
-                if (confirm(`Lưu trữ giao dịch "${tx.title}"? Giao dịch sẽ được ẩn nhưng vẫn giữ lịch sử.`)) {
+                if (confirm(`Lưu trữ giao dịch "${tx.title}"? Giao dịch sẽ được ẩn khỏi sổ nhưng vẫn giữ lịch sử.`)) {
                   await onDeleteTransaction(tx.id);
                   onRefresh();
                 }
               }}
               title="Lưu trữ giao dịch (không xoá cứng)"
-              className="p-2 text-zinc-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-xl transition-all"
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-zinc-200 px-2.5 py-1.5 text-xs font-semibold text-zinc-500 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-600 dark:border-zinc-700 dark:text-zinc-400 dark:hover:border-red-900 dark:hover:bg-red-950/40 dark:hover:text-red-400"
             >
-              <Trash2 className="w-4 h-4" />
+              <Archive className="w-3.5 h-3.5" />
+              Lưu trữ
             </button>
           </div>
         </div>
@@ -295,49 +297,43 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
             />
           </div>
 
-          {/* Bộ lọc loại & trạng thái */}
-          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
-            {/* Lọc Thu/Chi */}
-            <div className="flex bg-zinc-100 dark:bg-zinc-800 p-1 rounded-xl text-xs font-semibold">
-              {[
-                { id: "ALL", label: "Tất cả" },
-                { id: "INCOME", label: "Thu" },
-                { id: "EXPENSE", label: "Chi" },
-              ].map((item) => (
+          {/* Một hàng chip lọc duy nhất: loại và trạng thái không tách rời */}
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+            {[
+              { id: "ALL", label: "Tất cả", type: true, status: true },
+              { id: "INCOME", label: "Thu", type: true, status: false },
+              { id: "EXPENSE", label: "Chi", type: true, status: false },
+              { id: "PLANNED", label: `Dự kiến (${plannedList.length})`, type: false, status: true },
+              { id: "COMPLETED", label: `Đã xong (${completedList.length})`, type: false, status: true },
+            ].map((item) => {
+              const active = item.type
+                ? item.id === "ALL"
+                  ? filterType === "ALL" && filterStatus === "ALL"
+                  : filterType === item.id
+                : filterStatus === item.id;
+              return (
                 <button
                   key={item.id}
-                  onClick={() => setFilterType(item.id as typeof filterType)}
-                  className={`px-3 py-1.5 rounded-lg transition-all ${
-                    filterType === item.id
-                      ? "bg-white dark:bg-zinc-700 text-blue-600 dark:text-blue-400 shadow-sm"
-                      : "text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200"
+                  type="button"
+                  onClick={() => {
+                    if (item.type) {
+                      setFilterType(item.id as typeof filterType);
+                      setFilterStatus("ALL");
+                    } else {
+                      setFilterStatus(item.id as typeof filterStatus);
+                      setFilterType("ALL");
+                    }
+                  }}
+                  className={`min-h-9 whitespace-nowrap rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                    active
+                      ? "border-blue-500 bg-blue-600 text-white"
+                      : "border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
                   }`}
                 >
                   {item.label}
                 </button>
-              ))}
-            </div>
-
-            {/* Lọc Trạng thái */}
-            <div className="flex bg-zinc-100 dark:bg-zinc-800 p-1 rounded-xl text-xs font-semibold">
-              {[
-                { id: "ALL", label: `Toàn bộ (${baseFiltered.length})` },
-                { id: "PLANNED", label: `Chưa thực hiện (${plannedList.length})` },
-                { id: "COMPLETED", label: `Đã thực hiện (${completedList.length})` },
-              ].map((item) => (
-                <button
-                  key={item.id}
-                  onClick={() => setFilterStatus(item.id as typeof filterStatus)}
-                  className={`px-3 py-1.5 rounded-lg transition-all whitespace-nowrap ${
-                    filterStatus === item.id
-                      ? "bg-white dark:bg-zinc-700 text-blue-600 dark:text-blue-400 shadow-sm"
-                      : "text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200"
-                  }`}
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
+              );
+            })}
           </div>
         </div>
       </div>

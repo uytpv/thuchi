@@ -930,10 +930,31 @@ let partialScheduledId = "";
   );
   ok("PIN mới đăng nhập được", newPinLogin.data.success, newPinLogin.data.error ?? "");
 
+  cookie = "";
+  const noRememberLogin = await api(
+    "/api/auth/login",
+    {
+      method: "POST",
+      body: JSON.stringify({ inviteCode, username: ownerUsername, pin: OWNER_PIN }),
+    },
+    false
+  );
+  ok(
+    "Đăng nhập mặc định không ghi nhớ thiết bị",
+    noRememberLogin.data.success &&
+      !noRememberLogin.setCookie.some((c) => /^thuchi_device=[^;]+/.test(c)),
+    `${noRememberLogin.setCookie.length} cookie`
+  );
+
   cookie = ownerCookie;
   const ownerLogin = await api("/api/auth/login", {
     method: "POST",
-    body: JSON.stringify({ inviteCode, username: ownerUsername, pin: OWNER_PIN }),
+    body: JSON.stringify({
+      inviteCode,
+      username: ownerUsername,
+      pin: OWNER_PIN,
+      rememberDevice: true,
+    }),
   });
   ok("Chủ nhà đăng nhập lại trên thiết bị", ownerLogin.data.success, ownerLogin.data.error ?? "");
 

@@ -28,7 +28,7 @@ export function PublicPage({
               </span>
             </span>
           </Link>
-          <nav className="flex items-center gap-3 text-xs font-semibold text-zinc-500 dark:text-zinc-400">
+          <nav className="flex items-center gap-3 text-sm font-semibold text-zinc-600 dark:text-zinc-300">
             <Link href="/gioi-thieu" className="hover:text-blue-600 dark:hover:text-blue-400">
               Giới thiệu
             </Link>
@@ -48,19 +48,19 @@ export function PublicPage({
         </p>
         <h1 className="mt-1 text-2xl font-black tracking-tight sm:text-3xl">{title}</h1>
         {subtitle && (
-          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-zinc-600 dark:text-zinc-300">
+          <p className="mt-2 max-w-2xl text-base leading-relaxed text-zinc-700 dark:text-zinc-300">
             {subtitle}
           </p>
         )}
         {updatedAt && (
-          <p className="mt-2 text-[11px] text-zinc-400">Cập nhật lần cuối: {updatedAt}</p>
+          <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">Cập nhật lần cuối: {updatedAt}</p>
         )}
 
-        <div className="prose-thuchi mt-6 space-y-5 text-sm leading-relaxed text-zinc-700 dark:text-zinc-300">
+        <div className="prose-thuchi mt-6 space-y-5 text-base leading-relaxed text-zinc-700 dark:text-zinc-300">
           {children}
         </div>
 
-        <div className="mt-10 rounded-2xl border border-zinc-200 bg-white p-4 text-xs text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400">
+        <div className="mt-10 rounded-2xl border border-zinc-200 bg-white p-4 text-sm text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400">
           <p>
             Cần hỗ trợ hoặc muốn xoá dữ liệu? Liên hệ người đã gửi lời mời cho bạn, hoặc dùng mục{" "}
             <strong className="font-semibold text-zinc-700 dark:text-zinc-200">
@@ -72,7 +72,7 @@ export function PublicPage({
       </main>
 
       <footer className="border-t border-zinc-200 py-5 dark:border-zinc-800">
-        <div className="mx-auto flex w-full max-w-3xl flex-wrap items-center justify-between gap-2 px-4 text-xs text-zinc-500 dark:text-zinc-400 sm:px-6">
+        <div className="mx-auto flex w-full max-w-3xl flex-wrap items-center justify-between gap-2 px-4 text-sm text-zinc-600 dark:text-zinc-400 sm:px-6">
           <p>© 2026 THU CHI</p>
           <Link href="/" className="font-semibold text-blue-600 hover:underline dark:text-blue-400">
             Về trang chủ

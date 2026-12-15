@@ -10,6 +10,7 @@ import {
   categoryInFamily,
   categoryMatchesType,
   LIMITS,
+  memberLookupName,
   normalizeIban,
   readDate,
   tooLong,
@@ -287,6 +288,37 @@ export async function PUT(req: NextRequest, context: { params: Promise<{ id: str
     const iban = body.iban !== undefined ? normalizeIban(body.iban) : undefined;
     if (body.iban && !iban) return badRequest("IBAN không hợp lệ");
 
+    // Người trả / người nhận: "chung" hoặc rỗng = không gắn thành viên cụ thể.
+    let payerId: string | null | undefined;
+    if (body.payer !== undefined) {
+      const payerKey = memberLookupName(body.payer);
+      if (!payerKey) {
+        payerId = null;
+      } else {
+        const payerMember = await prisma.user.findFirst({
+          where: { familyId: auth.family.id, username: payerKey },
+          select: { id: true },
+        });
+        if (!payerMember) return badRequest("Người trả không thuộc nhà này");
+        payerId = payerMember.id;
+      }
+    }
+
+    let beneficiaryId: string | null | undefined;
+    if (body.beneficiary !== undefined) {
+      const beneficiaryKey = memberLookupName(body.beneficiary);
+      if (!beneficiaryKey) {
+        beneficiaryId = null;
+      } else {
+        const beneficiaryMember = await prisma.user.findFirst({
+          where: { familyId: auth.family.id, username: beneficiaryKey },
+          select: { id: true },
+        });
+        if (!beneficiaryMember) return badRequest("Người nhận không thuộc nhà này");
+        beneficiaryId = beneficiaryMember.id;
+      }
+    }
+
     let toAmountMinor: number | undefined;
     if (body.toAmount !== undefined && body.toAmount !== null && body.toAmount !== "") {
       const parsed = parseAmountToMinor(body.toAmount, toAccountCurrency);
@@ -315,6 +347,8 @@ export async function PUT(req: NextRequest, context: { params: Promise<{ id: str
         viite,
         virtualBarcode,
         payeeName,
+        payerId,
+        beneficiaryId,
       },
       include: txInclude,
     });

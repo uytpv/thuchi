@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { X, Check, TrendingUp, TrendingDown, ArrowRightLeft, History } from "lucide-react";
+import { X, Check, TrendingUp, TrendingDown, ArrowRightLeft, History, AlertTriangle } from "lucide-react";
 import { FamilyMember } from "./LoginModal";
 import { getLocalTodayISO, isoToDDMMYYYY, ddmmyyyyToISO } from "@/lib/schedule";
 import { evaluateAmountExpression } from "@/lib/money";
@@ -84,6 +84,7 @@ export const EditTransactionModal: React.FC<EditTransactionModalProps> = ({
   const [dateIso, setDateIso] = useState(() => getLocalTodayISO());
   const [dateDisplay, setDateDisplay] = useState(() => isoToDDMMYYYY(getLocalTodayISO()));
   const [notes, setNotes] = useState("");
+  const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [audits, setAudits] = useState<AuditEntry[]>([]);
   const [showHistory, setShowHistory] = useState(false);
@@ -109,6 +110,7 @@ export const EditTransactionModal: React.FC<EditTransactionModalProps> = ({
     setDateIso(iso);
     setDateDisplay(isoToDDMMYYYY(iso));
     setNotes(transaction.notes ?? "");
+    setError("");
     setAudits([]);
     setShowHistory(false);
 
@@ -124,6 +126,16 @@ export const EditTransactionModal: React.FC<EditTransactionModalProps> = ({
     };
   }, [transaction, accounts, members]);
 
+  // Đóng bằng Esc.
+  useEffect(() => {
+    if (!transaction) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !loading) onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [transaction, loading, onClose]);
+
   if (!transaction) return null;
 
   const handleDateTextChange = (raw: string) => {
@@ -135,18 +147,19 @@ export const EditTransactionModal: React.FC<EditTransactionModalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setError("");
     if (!title.trim()) {
-      alert("Vui lòng nhập nội dung giao dịch");
+      setError("Vui lòng nhập nội dung giao dịch");
       return;
     }
     const parsed = evaluateAmountExpression(amount);
     if (parsed === null || parsed <= 0) {
-      alert("Số tiền không hợp lệ");
+      setError("Số tiền không hợp lệ");
       return;
     }
     const validIso = ddmmyyyyToISO(dateDisplay) || dateIso;
     if (!validIso) {
-      alert("Ngày không hợp lệ theo định dạng dd/mm/yyyy");
+      setError("Ngày không hợp lệ theo định dạng dd/mm/yyyy");
       return;
     }
 
@@ -177,10 +190,10 @@ export const EditTransactionModal: React.FC<EditTransactionModalProps> = ({
         onSuccess();
         onClose();
       } else {
-        alert(data.error || "Có lỗi xảy ra");
+        setError(data.error || "Có lỗi xảy ra khi lưu giao dịch");
       }
     } catch {
-      alert("Lỗi kết nối");
+      setError("Lỗi kết nối máy chủ");
     } finally {
       setLoading(false);
     }
@@ -189,8 +202,19 @@ export const EditTransactionModal: React.FC<EditTransactionModalProps> = ({
   const filteredCategories = categories.filter((c) => c.type === type);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-      <div className="bg-white dark:bg-zinc-900 rounded-3xl w-full max-w-lg shadow-2xl border border-zinc-200 dark:border-zinc-800 overflow-hidden max-h-[90vh] flex flex-col">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+      onClick={() => {
+        if (!loading) onClose();
+      }}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Sửa giao dịch"
+    >
+      <div
+        className="flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-3xl border border-zinc-200 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-900"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="p-4 sm:p-5 border-b border-zinc-100 dark:border-zinc-800 flex items-center justify-between">
           <div>
             <h2 className="font-bold text-base sm:text-lg text-zinc-900 dark:text-zinc-50">Sửa giao dịch</h2>
@@ -450,6 +474,13 @@ export const EditTransactionModal: React.FC<EditTransactionModalProps> = ({
               </div>
             )}
           </div>
+
+          {error && (
+            <p className="flex items-start gap-2 rounded-xl bg-red-50 px-3 py-2 text-sm font-semibold text-red-700 dark:bg-red-950/40 dark:text-red-300">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+              {error}
+            </p>
+          )}
 
           <div className="flex gap-2 pt-1">
             <button

@@ -1,7 +1,16 @@
 "use client";
 
 import React, { useState, useEffect, useMemo, useRef } from "react";
-import { X, Check, TrendingUp, TrendingDown, Repeat, Calendar } from "lucide-react";
+import {
+  ChevronDown,
+  X,
+  Check,
+  TrendingUp,
+  TrendingDown,
+  Repeat,
+  Calendar,
+  AlertTriangle,
+} from "lucide-react";
 import { FamilyMember } from "./LoginModal";
 import {
   generateInstallmentDates,
@@ -49,7 +58,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
   const [title, setTitle] = useState("");
   const [amount, setAmount] = useState("");
   const [currency, setCurrency] = useState("EUR");
-  const [payer, setPayer] = useState(currentUser?.username || "uy");
+  const [payer, setPayer] = useState(currentUser?.username || "");
   const [beneficiary, setBeneficiary] = useState("chung");
   const [accountId, setAccountId] = useState(accounts[0]?.id || "");
   const [date, setDate] = useState(() => getLocalTodayISO());
@@ -65,27 +74,72 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
   const [selectedDays, setSelectedDays] = useState<number[]>([5, 20]);
   const [repeatCount, setRepeatCount] = useState("6");
   const [intervalUnit, setIntervalUnit] = useState<RepeatIntervalUnit>("MONTH");
+  const [showDetails, setShowDetails] = useState(false);
+  const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  // Khi người dùng đăng nhập thay đổi, tự động gán người chi là người đó
-  useEffect(() => {
-    if (currentUser) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- gán người chi mặc định khi mở form
-      setPayer(currentUser.username);
-    }
-  }, [currentUser, isOpen]);
-
-  // Mỗi lần mở form: ngày mặc định là hôm nay và ghi nhận luôn là đã thu/chi.
-  useEffect(() => {
-    if (!isOpen) return;
+  /** Đóng form = bỏ bản nháp, tránh lần sau mở lại thấy dữ liệu cũ. */
+  const resetDraft = () => {
     const today = getLocalTodayISO();
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- đặt lại ngày mặc định khi mở form
+    setType("EXPENSE");
+    setTitle("");
+    setAmount("");
+    setCurrency("EUR");
+    setPayer(currentUser?.username || "");
+    setBeneficiary("chung");
+    setAccountId(accounts[0]?.id || "");
     setDate(today);
     setDateDisplay(isoToDDMMYYYY(today));
     setIsConfirmed(true);
+    setNotes("");
+    setIsRepeating(false);
+    setRepeatMode("FIXED_DAY_MONTHLY");
+    setSelectedDays([5, 20]);
+    setRepeatCount("6");
+    setIntervalUnit("MONTH");
+    setShowDetails(false);
+    setError("");
     const parsed = new Date(`${today}T12:00:00`);
     if (!Number.isNaN(parsed.getTime())) setFixedDay(parsed.getDate());
-  }, [isOpen]);
+  };
+
+  const handleClose = () => {
+    if (loading) return;
+    resetDraft();
+    onClose();
+  };
+
+  // Mỗi lần mở form: đặt lại ngày và trạng thái, đồng bộ ví nếu danh sách vừa đổi.
+  useEffect(() => {
+    if (!isOpen) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- đặt lại bản nháp khi mở form
+    setDate(getLocalTodayISO());
+    setDateDisplay(isoToDDMMYYYY(getLocalTodayISO()));
+    setIsConfirmed(true);
+    setError("");
+    setShowDetails(false);
+    const parsed = new Date(`${getLocalTodayISO()}T12:00:00`);
+    if (!Number.isNaN(parsed.getTime())) setFixedDay(parsed.getDate());
+    if (currentUser) setPayer(currentUser.username);
+  }, [isOpen, currentUser]);
+
+  // Danh sách ví có thể tải xong sau khi form đã mở.
+  useEffect(() => {
+    if (!isOpen) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- chọn ví đầu tiên khi danh sách vừa tải xong
+    if (!accounts.some((a) => a.id === accountId)) setAccountId(accounts[0]?.id || "");
+  }, [isOpen, accounts, accountId]);
+
+  // Đóng bằng Esc hoặc bấm ra ngoài.
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") handleClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- handleClose dùng state hiện tại, chỉ cần theo isOpen/loading
+  }, [isOpen, loading]);
 
   // Đồng bộ ngày cố định mặc định khi đổi ngày bắt đầu (từ lịch hoặc nhập tay dd/mm/yyyy)
   const handleDateChange = (newIsoDate: string) => {
@@ -143,14 +197,15 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title || !amount) {
-      alert("Vui lòng nhập tiêu đề và số tiền");
+    setError("");
+    if (!title.trim() || !amount.trim()) {
+      setError("Vui lòng nhập nội dung và số tiền");
       return;
     }
 
     const parsedRepeatCount = parseInt(repeatCount, 10);
     if (isRepeating && (Number.isNaN(parsedRepeatCount) || parsedRepeatCount < 2)) {
-      alert("Số lần lặp phải từ 2 kỳ trở lên");
+      setError("Số lần lặp phải từ 2 kỳ trở lên");
       return;
     }
 
@@ -164,8 +219,8 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
           type,
           amount,
           currency,
-          payer,
-          beneficiary,
+          payer: payer || "chung",
+          beneficiary: beneficiary || "chung",
           accountId,
           status,
           expectedDate: status === "PLANNED" || isRepeating ? date : undefined,
@@ -185,71 +240,83 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
 
       const data = await res.json();
       if (data.success) {
+        resetDraft();
         onSuccess();
         onClose();
       } else {
-        alert(data.error || "Có lỗi xảy ra");
+        setError(data.error || "Có lỗi xảy ra khi lưu giao dịch");
       }
     } catch (err) {
       console.error(err);
-      alert("Lỗi kết nối");
+      setError("Lỗi kết nối máy chủ");
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fadeIn">
-      <div className="bg-white dark:bg-zinc-900 rounded-3xl w-full max-w-lg shadow-2xl border border-zinc-200 dark:border-zinc-800 overflow-hidden max-h-[90vh] flex flex-col">
-        {/* Header */}
-        <div className="p-4 sm:p-5 border-b border-zinc-100 dark:border-zinc-800 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <h2 className="font-bold text-base sm:text-lg text-zinc-900 dark:text-zinc-50">
-              Nhập giao dịch thu / chi
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/60 p-4 backdrop-blur-sm"
+      onClick={handleClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Nhập giao dịch thu chi"
+    >
+      <div
+        className="my-auto flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-3xl border border-zinc-200 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-900"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between border-b border-zinc-100 p-4 dark:border-zinc-800 sm:p-5">
+          <div>
+            <h2 className="text-base font-bold text-zinc-900 dark:text-zinc-50 sm:text-lg">
+              Nhập giao dịch
             </h2>
+            <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+              Chỉ cần số tiền, nội dung, ngày và ví.
+            </p>
           </div>
           <button
-            onClick={onClose}
-            className="p-1.5 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 rounded-full hover:bg-zinc-100 dark:hover:bg-zinc-800"
+            type="button"
+            onClick={handleClose}
+            aria-label="Đóng"
+            className="rounded-full p-2 text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
           >
-            <X className="w-5 h-5" />
+            <X className="h-5 w-5" />
           </button>
         </div>
 
-        {/* Form Body */}
-        <form onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-4 overflow-y-auto">
+        <form onSubmit={handleSubmit} className="space-y-4 overflow-y-auto p-4 sm:p-6">
           {/* Chọn Loại: Thu hoặc Chi */}
-          <div className="grid grid-cols-2 gap-2 bg-zinc-100 dark:bg-zinc-800 p-1 rounded-2xl">
+          <div className="grid grid-cols-2 gap-2 rounded-2xl bg-zinc-100 p-1 dark:bg-zinc-800">
             <button
               type="button"
               onClick={() => setType("EXPENSE")}
-              className={`flex items-center justify-center gap-2 py-2.5 rounded-xl font-bold text-sm transition-all ${
+              className={`flex items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-bold transition-all ${
                 type === "EXPENSE"
                   ? "bg-red-600 text-white shadow-md shadow-red-500/20"
                   : "text-zinc-600 dark:text-zinc-400"
               }`}
             >
-              <TrendingDown className="w-4 h-4" /> Khoản chi (-)
+              <TrendingDown className="h-4 w-4" /> Khoản chi
             </button>
             <button
               type="button"
               onClick={() => setType("INCOME")}
-              className={`flex items-center justify-center gap-2 py-2.5 rounded-xl font-bold text-sm transition-all ${
+              className={`flex items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-bold transition-all ${
                 type === "INCOME"
                   ? "bg-emerald-600 text-white shadow-md shadow-emerald-500/20"
                   : "text-zinc-600 dark:text-zinc-400"
               }`}
             >
-              <TrendingUp className="w-4 h-4" /> Khoản thu (+)
+              <TrendingUp className="h-4 w-4" /> Khoản thu
             </button>
           </div>
 
-          {/* Số tiền & Tiền tệ */}
           <div>
-            <label className="block text-xs font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
+            <label className="mb-1 block text-sm font-semibold text-zinc-700 dark:text-zinc-300">
               Số tiền
             </label>
-            <div className="flex gap-2 items-start">
+            <div className="flex items-start gap-2">
               <AmountInput
                 required
                 value={amount}
@@ -257,84 +324,86 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                 currency={currency}
                 placeholder="15 hoặc 10x2"
                 className="flex-1"
-                inputClassName="w-full px-4 py-2.5 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-2xl text-lg font-bold text-zinc-900 dark:text-zinc-50 focus:ring-2 focus:ring-blue-500 outline-none"
+                inputClassName="w-full rounded-2xl border border-zinc-200 bg-zinc-50 px-4 py-3 text-xl font-bold text-zinc-900 outline-none focus:ring-2 focus:ring-blue-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-50"
               />
               <select
                 value={currency}
                 onChange={(e) => setCurrency(e.target.value)}
-                className="px-3 py-2.5 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-2xl text-sm font-semibold text-zinc-900 dark:text-zinc-50 focus:ring-2 focus:ring-blue-500 outline-none"
+                className="min-h-12 rounded-2xl border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-sm font-semibold text-zinc-900 outline-none focus:ring-2 focus:ring-blue-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-50"
               >
-                <option value="EUR">EUR (€)</option>
-                <option value="VND">VND (₫)</option>
+                <option value="EUR">EUR</option>
+                <option value="VND">VND</option>
               </select>
             </div>
           </div>
 
-          {/* Tiêu đề & Gợi ý nhanh */}
           <div>
-            <label className="block text-xs font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
-              Nội dung giao dịch
+            <label className="mb-1 block text-sm font-semibold text-zinc-700 dark:text-zinc-300">
+              Nội dung
             </label>
             <input
               type="text"
               required
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="VD: Tiền nhà Hel, Wolt, Tiền điện, Đi chợ, Học phí..."
-              className="w-full px-4 py-2.5 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-2xl text-sm text-zinc-900 dark:text-zinc-50 focus:ring-2 focus:ring-blue-500 outline-none"
+              placeholder="VD: Tiền nhà, Wolt, tiền điện, đi chợ…"
+              className="w-full rounded-2xl border border-zinc-200 bg-zinc-50 px-4 py-3 text-base text-zinc-900 outline-none focus:ring-2 focus:ring-blue-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-50"
             />
           </div>
 
-          {/* Phân chia: Ai trả/thu & Chi cho ai (Linh hoạt cho tất cả thành viên) */}
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <label className="block text-xs font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
-                {type === "EXPENSE" ? "Ai trả tiền?" : "Ai nhận tiền?"}
+              <label className="mb-1 block text-sm font-semibold text-zinc-700 dark:text-zinc-300">
+                Ngày
               </label>
-              <select
-                value={payer}
-                onChange={(e) => setPayer(e.target.value)}
-                className="w-full px-3 py-2 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-50 focus:ring-2 focus:ring-blue-500 outline-none"
-              >
-                {members.map((m) => (
-                  <option key={m.id} value={m.username}>
-                    {m.avatar} {m.name}
-                  </option>
-                ))}
-                <option value="chung">🏠 Gia đình chung</option>
-              </select>
+              <div className="relative flex items-center">
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  placeholder="dd/mm/yyyy"
+                  value={dateDisplay}
+                  onChange={(e) => handleDateTextChange(e.target.value)}
+                  onBlur={() => {
+                    if (!ddmmyyyyToISO(dateDisplay)) setDateDisplay(isoToDDMMYYYY(date));
+                  }}
+                  className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-2.5 pr-10 text-base font-medium text-zinc-900 outline-none focus:ring-2 focus:ring-blue-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-50"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    const el = datePickerRef.current;
+                    if (el) {
+                      if (typeof el.showPicker === "function") el.showPicker();
+                      else el.click();
+                    }
+                  }}
+                  title="Chọn trên lịch"
+                  className="absolute right-2.5 rounded-lg p-1 text-zinc-500 hover:text-blue-600 dark:text-zinc-400 dark:hover:text-blue-400"
+                >
+                  <Calendar className="h-4 w-4" />
+                </button>
+                <input
+                  ref={datePickerRef}
+                  type="date"
+                  value={date}
+                  onChange={(e) => handleDateChange(e.target.value)}
+                  className="sr-only"
+                  tabIndex={-1}
+                  aria-hidden="true"
+                />
+              </div>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
-                Chi cho ai / Cho mục đích gì?
-              </label>
-              <select
-                value={beneficiary}
-                onChange={(e) => setBeneficiary(e.target.value)}
-                className="w-full px-3 py-2 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-50 focus:ring-2 focus:ring-blue-500 outline-none"
-              >
-                <option value="chung">🏠 Gia đình chung</option>
-                {members.map((m) => (
-                  <option key={m.id} value={m.username}>
-                    {m.avatar} {m.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          {/* Tài khoản & Trạng thái tự động theo ngày */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
-                Tài khoản ngân hàng
+              <label className="mb-1 block text-sm font-semibold text-zinc-700 dark:text-zinc-300">
+                Ví
               </label>
               <select
                 value={accountId}
                 onChange={(e) => setAccountId(e.target.value)}
-                className="w-full px-3 py-2 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-50 focus:ring-2 focus:ring-blue-500 outline-none"
+                className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-sm font-medium text-zinc-900 outline-none focus:ring-2 focus:ring-blue-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-50"
               >
+                {accounts.length === 0 && <option value="">Chưa có ví</option>}
                 {accounts.map((acc) => (
                   <option key={acc.id} value={acc.id}>
                     {acc.name} ({acc.currency})
@@ -342,323 +411,278 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                 ))}
               </select>
             </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
-                Xác nhận thu chi
-              </label>
-              {isRepeating ? (
-                <div className="px-3 py-2 rounded-xl text-xs font-semibold border bg-zinc-50 dark:bg-zinc-800/60 text-zinc-500 dark:text-zinc-400 border-zinc-200 dark:border-zinc-700">
-                  Các kỳ sẽ ở trạng thái dự kiến
-                </div>
-              ) : (
-                <label
-                  className={`flex items-start gap-2 px-3 py-2 rounded-xl border cursor-pointer transition-colors ${
-                    isConfirmed
-                      ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800"
-                      : "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800"
-                  }`}
-                >
-                  <input
-                    type="checkbox"
-                    checked={isConfirmed}
-                    onChange={(e) => setIsConfirmed(e.target.checked)}
-                    className="mt-0.5 h-4 w-4 accent-emerald-600"
-                  />
-                  <span className="min-w-0">
-                    <span className="block text-xs font-bold">
-                      {isConfirmed
-                        ? type === "INCOME"
-                          ? "✅ Đã thu tiền"
-                          : "✅ Đã chi tiền"
-                        : type === "INCOME"
-                        ? "⏳ Chưa thu (dự kiến)"
-                        : "⏳ Chưa chi (dự kiến)"}
-                    </span>
-                    <span className="block text-[10px] font-medium opacity-80">
-                      {isConfirmed ? "Cập nhật số dư ví ngay" : "Chỉ ghi vào dự báo"}
-                    </span>
-                  </span>
-                </label>
-              )}
-            </div>
           </div>
 
-          {/* Ngày thực hiện hoặc Ngày hẹn tới hạn (chuẩn dd/mm/yyyy) */}
           <div>
-            <label className="block text-xs font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
-              {isRepeating
-                ? "Ngày bắt đầu (Kỳ 1) - dd/mm/yyyy"
-                : status === "COMPLETED"
-                ? "Ngày thực hiện - dd/mm/yyyy"
-                : "Ngày dự thu / dự chi (Hạn chót) - dd/mm/yyyy"}
-            </label>
-            <div className="relative flex items-center">
-              <input
-                type="text"
-                inputMode="numeric"
-                placeholder="dd/mm/yyyy"
-                value={dateDisplay}
-                onChange={(e) => handleDateTextChange(e.target.value)}
-                onBlur={() => {
-                  if (!ddmmyyyyToISO(dateDisplay)) {
-                    setDateDisplay(isoToDDMMYYYY(date));
-                  }
-                }}
-                className="w-full px-4 py-2 pr-10 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-sm font-medium text-zinc-900 dark:text-zinc-50 focus:ring-2 focus:ring-blue-500 outline-none"
-              />
+            <span className="mb-1 block text-sm font-semibold text-zinc-700 dark:text-zinc-300">
+              Trạng thái
+            </span>
+            <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
-                onClick={() => {
-                  const el = datePickerRef.current;
-                  if (el) {
-                    if (typeof el.showPicker === "function") {
-                      el.showPicker();
-                    } else {
-                      el.click();
-                    }
-                  }
-                }}
-                title="Chọn trên lịch"
-                className="absolute right-2.5 p-1 text-zinc-500 hover:text-blue-600 dark:text-zinc-400 dark:hover:text-blue-400 rounded-lg"
+                onClick={() => setIsConfirmed(true)}
+                disabled={isRepeating}
+                className={`min-h-11 rounded-xl border px-3 py-2 text-sm font-bold transition-colors disabled:opacity-50 ${
+                  isConfirmed && !isRepeating
+                    ? "border-emerald-500 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"
+                    : "border-zinc-200 bg-white text-zinc-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-400"
+                }`}
               >
-                <Calendar className="w-4 h-4" />
+                {type === "INCOME" ? "Đã thu" : "Đã chi"}
               </button>
-              <input
-                ref={datePickerRef}
-                type="date"
-                value={date}
-                onChange={(e) => handleDateChange(e.target.value)}
-                className="sr-only"
-                tabIndex={-1}
-                aria-hidden="true"
-              />
+              <button
+                type="button"
+                onClick={() => setIsConfirmed(false)}
+                disabled={isRepeating}
+                className={`min-h-11 rounded-xl border px-3 py-2 text-sm font-bold transition-colors disabled:opacity-50 ${
+                  !isConfirmed && !isRepeating
+                    ? "border-amber-500 bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300"
+                    : "border-zinc-200 bg-white text-zinc-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-400"
+                }`}
+              >
+                Dự kiến
+              </button>
             </div>
+            <p className="mt-1 text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
+              {isRepeating
+                ? "Các kỳ lặp lại được tạo ở trạng thái dự kiến."
+                : isConfirmed
+                ? "Số dư cập nhật ngay."
+                : "Chỉ tính vào dự báo, chưa trừ số dư."}
+            </p>
           </div>
 
-          {/* Tùy chọn lặp nhiều lần / Trả góp */}
-          <div className="rounded-2xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50/80 dark:bg-zinc-800/40 p-3.5 space-y-3">
-            <label className="flex items-center justify-between cursor-pointer select-none">
-              <div className="flex items-center gap-2">
-                <Repeat className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+          <details
+            open={showDetails}
+            onToggle={(e) => setShowDetails((e.target as HTMLDetailsElement).open)}
+            className="rounded-2xl border border-zinc-200 bg-zinc-50/60 dark:border-zinc-700 dark:bg-zinc-800/30"
+          >
+            <summary className="flex cursor-pointer select-none items-center justify-between px-3.5 py-2.5 text-sm font-semibold text-zinc-700 dark:text-zinc-300">
+              <span>Thêm chi tiết</span>
+              <ChevronDown className="h-4 w-4" />
+            </summary>
+            <div className="space-y-3 border-t border-zinc-200 px-3.5 py-3 dark:border-zinc-700">
+              <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <span className="text-xs sm:text-sm font-bold text-zinc-900 dark:text-zinc-100 block">
-                    Lặp lại nhiều lần / Trả góp
-                  </span>
-                  <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                    Tự động tạo nhiều kỳ dự kiến (trả góp, nợ thuế, chia nhiều đợt)
-                  </span>
+                  <label className="mb-1 block text-xs font-semibold text-zinc-600 dark:text-zinc-400">
+                    {type === "EXPENSE" ? "Ai trả tiền?" : "Ai nhận tiền?"}
+                  </label>
+                  <select
+                    value={payer}
+                    onChange={(e) => setPayer(e.target.value)}
+                    className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm font-medium text-zinc-900 outline-none focus:ring-2 focus:ring-blue-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50"
+                  >
+                    <option value="chung">🏠 Gia đình chung</option>
+                    {members.map((m) => (
+                      <option key={m.id} value={m.username}>
+                        {m.avatar} {m.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-zinc-600 dark:text-zinc-400">
+                    Cho ai / mục đích gì?
+                  </label>
+                  <select
+                    value={beneficiary}
+                    onChange={(e) => setBeneficiary(e.target.value)}
+                    className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm font-medium text-zinc-900 outline-none focus:ring-2 focus:ring-blue-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50"
+                  >
+                    <option value="chung">🏠 Gia đình chung</option>
+                    {members.map((m) => (
+                      <option key={m.id} value={m.username}>
+                        {m.avatar} {m.name}
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
-              <input
-                type="checkbox"
-                checked={isRepeating}
-                onChange={(e) => setIsRepeating(e.target.checked)}
-                className="w-4 h-4 accent-blue-600 rounded cursor-pointer"
-              />
-            </label>
 
-            {isRepeating && (
-              <div className="pt-2 border-t border-zinc-200 dark:border-zinc-700 space-y-3">
-                {/* Chọn kiểu lặp */}
-                <div>
-                  <label className="block text-xs font-semibold text-zinc-600 dark:text-zinc-400 mb-1.5">
-                    Kiểu lặp lại
-                  </label>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => setRepeatMode("MULTI_DAYS_MONTHLY")}
-                      className={`px-2.5 py-2 rounded-xl text-xs font-semibold border transition-all text-left sm:text-center ${
-                        repeatMode === "MULTI_DAYS_MONTHLY"
-                          ? "bg-blue-600 text-white border-blue-600 shadow-sm"
-                          : "bg-white dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700"
-                      }`}
-                    >
-                      Nhiều lần/tháng (chọn ngày)
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setRepeatMode("FIXED_DAY_MONTHLY")}
-                      className={`px-2.5 py-2 rounded-xl text-xs font-semibold border transition-all text-left sm:text-center ${
-                        repeatMode === "FIXED_DAY_MONTHLY"
-                          ? "bg-blue-600 text-white border-blue-600 shadow-sm"
-                          : "bg-white dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700"
-                      }`}
-                    >
-                      Ngày cố định hàng tháng
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setRepeatMode("BY_COUNT")}
-                      className={`px-2.5 py-2 rounded-xl text-xs font-semibold border transition-all text-left sm:text-center ${
-                        repeatMode === "BY_COUNT"
-                          ? "bg-blue-600 text-white border-blue-600 shadow-sm"
-                          : "bg-white dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700"
-                      }`}
-                    >
-                      Theo số lần lặp
-                    </button>
-                  </div>
-                </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-zinc-600 dark:text-zinc-400">
+                  Ghi chú
+                </label>
+                <input
+                  type="text"
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="VD: Lương đợt 1, tiền nhà, ăn uống…"
+                  className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:ring-2 focus:ring-blue-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50"
+                />
+              </div>
 
-                {/* Chi tiết theo từng kiểu lặp */}
-                {repeatMode === "MULTI_DAYS_MONTHLY" && (
-                  <div>
-                    <div className="flex items-center justify-between mb-1.5">
-                      <span className="text-xs font-semibold text-zinc-600 dark:text-zinc-400">
-                        Chọn các ngày trong tháng ({selectedDays.join(", ")})
-                      </span>
+              <div className="rounded-xl border border-zinc-200 bg-white p-3 dark:border-zinc-700 dark:bg-zinc-900">
+                <label className="flex items-center justify-between gap-3">
+                  <span className="flex items-center gap-2 text-xs font-bold text-zinc-700 dark:text-zinc-300">
+                    <Repeat className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                    Lặp lại / trả góp
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={isRepeating}
+                    onChange={(e) => setIsRepeating(e.target.checked)}
+                    className="h-4 w-4 accent-blue-600"
+                  />
+                </label>
+
+                {isRepeating && (
+                  <div className="mt-3 space-y-3 border-t border-zinc-100 pt-3 dark:border-zinc-800">
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-zinc-600 dark:text-zinc-400">
+                        Kiểu lặp
+                      </label>
+                      <select
+                        value={repeatMode}
+                        onChange={(e) => setRepeatMode(e.target.value as RepeatMode)}
+                        className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm font-medium outline-none dark:border-zinc-700 dark:bg-zinc-800"
+                      >
+                        <option value="FIXED_DAY_MONTHLY">Ngày cố định hàng tháng</option>
+                        <option value="MULTI_DAYS_MONTHLY">Nhiều ngày trong tháng</option>
+                        <option value="BY_COUNT">Theo số lần, chọn khoảng cách</option>
+                      </select>
                     </div>
-                    <div className="grid grid-cols-7 gap-1">
-                      {Array.from({ length: 31 }, (_, idx) => idx + 1).map((d) => {
-                        const active = selectedDays.includes(d);
-                        return (
+
+                    {repeatMode === "MULTI_DAYS_MONTHLY" && (
+                      <div>
+                        <span className="mb-1.5 block text-xs font-semibold text-zinc-600 dark:text-zinc-400">
+                          Các ngày trong tháng ({selectedDays.join(", ")})
+                        </span>
+                        <div className="grid grid-cols-7 gap-1">
+                          {Array.from({ length: 31 }, (_, idx) => idx + 1).map((d) => {
+                            const active = selectedDays.includes(d);
+                            return (
+                              <button
+                                key={d}
+                                type="button"
+                                onClick={() => toggleDayInMonth(d)}
+                                className={`rounded-lg py-1.5 text-xs font-bold transition-all ${
+                                  active
+                                    ? "bg-blue-600 text-white"
+                                    : "border border-zinc-200 bg-white text-zinc-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
+                                }`}
+                              >
+                                {d}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+
+                    {repeatMode === "FIXED_DAY_MONTHLY" && (
+                      <div>
+                        <label className="mb-1 block text-xs font-semibold text-zinc-600 dark:text-zinc-400">
+                          Ngày cố định hàng tháng (1–31)
+                        </label>
+                        <input
+                          type="number"
+                          min={1}
+                          max={31}
+                          value={fixedDay}
+                          onChange={(e) =>
+                            setFixedDay(Math.min(Math.max(parseInt(e.target.value, 10) || 1, 1), 31))
+                          }
+                          className="w-28 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-center text-sm font-bold outline-none dark:border-zinc-700 dark:bg-zinc-800"
+                        />
+                      </div>
+                    )}
+
+                    {repeatMode === "BY_COUNT" && (
+                      <div>
+                        <label className="mb-1 block text-xs font-semibold text-zinc-600 dark:text-zinc-400">
+                          Khoảng cách giữa các kỳ
+                        </label>
+                        <select
+                          value={intervalUnit}
+                          onChange={(e) => setIntervalUnit(e.target.value as RepeatIntervalUnit)}
+                          className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm font-medium outline-none dark:border-zinc-700 dark:bg-zinc-800"
+                        >
+                          <option value="MONTH">Mỗi tháng 1 lần</option>
+                          <option value="BIWEEKLY">2 tuần 1 lần</option>
+                          <option value="WEEK">Mỗi tuần 1 lần</option>
+                        </select>
+                      </div>
+                    )}
+
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-zinc-600 dark:text-zinc-400">
+                        Số kỳ
+                      </label>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <input
+                          type="number"
+                          min={2}
+                          max={120}
+                          value={repeatCount}
+                          onChange={(e) => setRepeatCount(e.target.value)}
+                          className="w-24 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-center text-sm font-bold outline-none dark:border-zinc-700 dark:bg-zinc-800"
+                        />
+                        {[3, 6, 12, 24].map((preset) => (
                           <button
-                            key={d}
+                            key={preset}
                             type="button"
-                            onClick={() => toggleDayInMonth(d)}
-                            className={`py-1.5 rounded-lg text-xs font-bold transition-all ${
-                              active
-                                ? "bg-blue-600 text-white shadow-sm"
-                                : "bg-white dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 border border-zinc-200 dark:border-zinc-700 hover:border-blue-400"
+                            onClick={() => setRepeatCount(String(preset))}
+                            className={`rounded-lg border px-2.5 py-1 text-xs font-semibold ${
+                              repeatCount === String(preset)
+                                ? "border-blue-300 bg-blue-50 text-blue-700 dark:border-blue-800 dark:bg-blue-950 dark:text-blue-300"
+                                : "border-zinc-200 bg-white text-zinc-500 dark:border-zinc-700 dark:bg-zinc-800"
                             }`}
                           >
-                            {d}
+                            {preset} kỳ
                           </button>
-                        );
-                      })}
+                        ))}
+                      </div>
                     </div>
-                  </div>
-                )}
 
-                {repeatMode === "FIXED_DAY_MONTHLY" && (
-                  <div>
-                    <label className="block text-xs font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
-                      Ngày cố định hàng tháng (1 - 31)
-                    </label>
-                    <input
-                      type="number"
-                      min={1}
-                      max={31}
-                      value={fixedDay}
-                      onChange={(e) =>
-                        setFixedDay(Math.min(Math.max(parseInt(e.target.value, 10) || 1, 1), 31))
-                      }
-                      className="w-28 px-3 py-1.5 bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-sm font-bold text-center outline-none focus:ring-2 focus:ring-blue-500"
-                    />
-                  </div>
-                )}
-
-                {repeatMode === "BY_COUNT" && (
-                  <div>
-                    <label className="block text-xs font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
-                      Khoảng cách giữa các kỳ
-                    </label>
-                    <select
-                      value={intervalUnit}
-                      onChange={(e) => setIntervalUnit(e.target.value as RepeatIntervalUnit)}
-                      className="w-full px-3 py-2 bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-xs sm:text-sm font-medium outline-none focus:ring-2 focus:ring-blue-500"
-                    >
-                      <option value="MONTH">Mỗi tháng 1 lần (cùng ngày)</option>
-                      <option value="BIWEEKLY">2 tuần 1 lần (14 ngày)</option>
-                      <option value="WEEK">Mỗi tuần 1 lần (7 ngày)</option>
-                    </select>
-                  </div>
-                )}
-
-                {/* Số lần lặp / số kỳ trả góp */}
-                <div>
-                  <label className="block text-xs font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
-                    Số lần lặp (Tổng số kỳ trả góp)
-                  </label>
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <input
-                      type="number"
-                      min={2}
-                      max={120}
-                      value={repeatCount}
-                      onChange={(e) => setRepeatCount(e.target.value)}
-                      className="w-24 px-3 py-1.5 bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-sm font-bold text-center outline-none focus:ring-2 focus:ring-blue-500"
-                    />
-                    {[3, 6, 12, 24].map((preset) => (
-                      <button
-                        key={preset}
-                        type="button"
-                        onClick={() => setRepeatCount(String(preset))}
-                        className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition-all ${
-                          repeatCount === String(preset)
-                            ? "bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 border-blue-300 dark:border-blue-700"
-                            : "bg-white dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-700"
-                        }`}
-                      >
-                        {preset} kỳ
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Xem trước lịch dự kiến */}
-                {previewDates.length > 0 && (
-                  <div className="p-2.5 rounded-xl bg-blue-50/80 dark:bg-blue-950/30 border border-blue-200/80 dark:border-blue-800/60 text-xs text-blue-800 dark:text-blue-200 space-y-1">
-                    <div className="font-bold flex items-center gap-1.5">
-                      <Calendar className="w-3.5 h-3.5" />
-                      <span>
-                        Sẽ tạo {previewDates.length} kỳ
-                        {(() => {
-                          const minor = parseAmountToMinor(amount, currency);
-                          return amount && minor !== null
-                            ? ` • Tổng: ${formatMoney(minor * previewDates.length, currency)}`
-                            : "";
-                        })()}
-                      </span>
-                    </div>
-                    <div className="text-[11px] text-blue-700 dark:text-blue-300">
-                      {previewDates
-                        .slice(0, 3)
-                        .map((d, i) => `Kỳ ${i + 1}: ${formatDateDDMMYYYY(d)}`)
-                        .join(" • ")}
-                      {previewDates.length > 3 &&
-                        ` ... → Kỳ ${previewDates.length}: ${formatDateDDMMYYYY(
-                          previewDates[previewDates.length - 1]
-                        )}`}
-                    </div>
+                    {previewDates.length > 0 && (
+                      <div className="space-y-1 rounded-xl border border-blue-200 bg-blue-50/80 p-2.5 text-xs text-blue-800 dark:border-blue-800/60 dark:bg-blue-950/30 dark:text-blue-200">
+                        <p className="font-bold">
+                          Sẽ tạo {previewDates.length} kỳ
+                          {(() => {
+                            const minor = parseAmountToMinor(amount, currency);
+                            return amount && minor !== null
+                              ? ` • Tổng: ${formatMoney(minor * previewDates.length, currency)}`
+                              : "";
+                          })()}
+                        </p>
+                        <p className="text-[11px] text-blue-700 dark:text-blue-300">
+                          {previewDates
+                            .slice(0, 3)
+                            .map((d, i) => `Kỳ ${i + 1}: ${formatDateDDMMYYYY(d)}`)
+                            .join(" • ")}
+                          {previewDates.length > 3 &&
+                            ` … → ${formatDateDDMMYYYY(previewDates[previewDates.length - 1])}`}
+                        </p>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
+            </div>
+          </details>
+
+          {error && (
+            <p className="flex items-start gap-2 rounded-xl bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 dark:bg-red-950/40 dark:text-red-300">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+              {error}
+            </p>
+          )}
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-blue-600 py-3.5 text-sm font-bold text-white shadow-md shadow-blue-500/20 transition-all hover:bg-blue-700 active:scale-[0.99] disabled:opacity-60"
+          >
+            {loading ? (
+              "Đang lưu..."
+            ) : (
+              <>
+                <Check className="h-4 w-4" /> Lưu giao dịch
+              </>
             )}
-          </div>
-
-          {/* Ghi chú */}
-          <div>
-            <label className="block text-xs font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
-              Ghi chú thêm
-            </label>
-            <input
-              type="text"
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder="VD: Lương đợt 1, tiền nhà, ăn uống..."
-              className="w-full px-4 py-2 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-sm text-zinc-900 dark:text-zinc-50 focus:ring-2 focus:ring-blue-500 outline-none"
-            />
-          </div>
-
-          {/* Nút Submit */}
-          <div className="pt-2">
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full py-3 bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white rounded-2xl font-bold text-sm shadow-md shadow-blue-500/20 transition-all flex items-center justify-center gap-2"
-            >
-              {loading ? (
-                <span>Đang lưu...</span>
-              ) : (
-                <>
-                  <Check className="w-4 h-4" /> Lưu giao dịch
-                </>
-              )}
-            </button>
-          </div>
+          </button>
         </form>
       </div>
     </div>

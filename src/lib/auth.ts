@@ -109,8 +109,12 @@ function cookieOptions(maxAge: number = SESSION_MAX_AGE) {
   };
 }
 
-export function setSessionCookie(response: NextResponse, token: string) {
-  response.cookies.set(SESSION_COOKIE, token, cookieOptions());
+export function setSessionCookie(
+  response: NextResponse,
+  token: string,
+  maxAge: number = SESSION_MAX_AGE
+) {
+  response.cookies.set(SESSION_COOKIE, token, cookieOptions(maxAge));
 }
 
 export function clearSessionCookie(response: NextResponse) {
