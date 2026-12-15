@@ -190,6 +190,18 @@ export default function HomePage() {
     } catch {
       // bỏ qua
     }
+    // Xoá nhà xong mới có thông báo này; hiện ngay trên trang chủ thay vì đợi tải lại.
+    try {
+      const message = sessionStorage.getItem("thuchi_notice") ?? "";
+      if (message) {
+        sessionStorage.removeItem("thuchi_notice");
+        setLandingNotice(message);
+      } else {
+        setLandingNotice("");
+      }
+    } catch {
+      // Trình duyệt chặn sessionStorage — bỏ qua thông báo.
+    }
     setCurrentUser(null);
     setDashboardData(null);
     setTransactions([]);
