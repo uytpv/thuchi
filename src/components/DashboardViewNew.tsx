@@ -170,6 +170,15 @@ function minorToMajor(minor: number, currency = "EUR") {
   return minor / 10 ** (currency === "VND" ? 0 : 2);
 }
 
+/** Các mốc người dùng hay hỏi trên biểu đồ 90 ngày. */
+const CHART_MILESTONES = [
+  { label: "7 ngày", days: 7 },
+  { label: "15 ngày", days: 15 },
+  { label: "30 ngày", days: 30 },
+  { label: "2 tháng", days: 60 },
+  { label: "3 tháng", days: 90 },
+] as const;
+
 const DashboardView: React.FC<Props> = ({
   data,
   selectedOwner,
@@ -209,7 +218,20 @@ const DashboardView: React.FC<Props> = ({
     const zeroY = y(0);
     const thresholdY = y(data.family.warningThreshold);
     const lowest = points.reduce((acc, p) => (p.totalEur < acc.totalEur ? p : acc), points[0]);
-    return { line, area, width, height, zeroY, thresholdY, lowest, min, max, x, y };
+    const milestones = CHART_MILESTONES.map((milestone) => {
+      // "7 ngày" theo nghĩa của app: hôm nay + 6 ngày tiếp theo.
+      const index = Math.min(Math.max(milestone.days - 1, 0), points.length - 1);
+      const point = points[index];
+      return {
+        ...milestone,
+        index,
+        date: point.date,
+        totalEur: point.totalEur,
+        x: x(index),
+        y: y(point.totalEur),
+      };
+    });
+    return { line, area, width, height, pad, zeroY, thresholdY, lowest, min, max, x, y, milestones };
   }, [f.daily, data.family.warningThreshold]);
 
   const negativeAccount = f.accounts.find((a) => a.deficitDate);
@@ -409,7 +431,8 @@ const DashboardView: React.FC<Props> = ({
           <div>
             <h2 className="font-bold text-zinc-900 dark:text-zinc-50">Dòng tiền 90 ngày tới</h2>
             <p className="text-xs text-zinc-500 dark:text-zinc-400">
-              Tổng số dư dự kiến, đã tính các khoản định kỳ và chi tiêu thường ngày.
+              Tổng số dư dự kiến, đã tính các khoản định kỳ và chi tiêu thường ngày. Chấm tròn đánh
+              dấu các mốc 7, 15, 30 ngày, 2 và 3 tháng.
             </p>
           </div>
           <div className="hidden sm:flex items-center gap-3 text-[11px] text-zinc-500">
@@ -441,9 +464,49 @@ const DashboardView: React.FC<Props> = ({
                 strokeWidth="1"
                 strokeDasharray="2 4"
               />
+              {chart.milestones.map((m) => (
+                <line
+                  key={`grid-${m.label}`}
+                  x1={m.x}
+                  y1={chart.pad}
+                  x2={m.x}
+                  y2={chart.height - chart.pad}
+                  stroke="#94a3b8"
+                  strokeWidth="1"
+                  strokeDasharray="2 3"
+                  opacity="0.55"
+                />
+              ))}
               <path d={chart.area} fill="url(#balanceFill)" />
               <path d={chart.line} fill="none" stroke="#3b82f6" strokeWidth="2.5" strokeLinejoin="round" />
             </svg>
+            {/* Chấm mốc đặt bằng HTML để không bị méo theo tỉ lệ svg */}
+            <div className="pointer-events-none absolute inset-0">
+              {chart.milestones.map((m) => (
+                <span
+                  key={`dot-${m.label}`}
+                  title={`${m.label} (${formatDDMMYYYY(m.date)}): ${money(m.totalEur)}`}
+                  className="pointer-events-auto absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-blue-500 ring-1 ring-blue-500/30 dark:border-zinc-900"
+                  style={{
+                    left: `${(m.x / chart.width) * 100}%`,
+                    top: `${(m.y / chart.height) * 100}%`,
+                  }}
+                />
+              ))}
+            </div>
+            <div className="relative mt-1 hidden h-4 text-[10px] font-semibold text-zinc-400 sm:block">
+              {chart.milestones.map((m, i) => (
+                <span
+                  key={`label-${m.label}`}
+                  className={`absolute whitespace-nowrap ${
+                    i === chart.milestones.length - 1 ? "-translate-x-full" : "-translate-x-1/2"
+                  }`}
+                  style={{ left: `${(m.x / chart.width) * 100}%` }}
+                >
+                  {m.label}
+                </span>
+              ))}
+            </div>
             <div className="flex justify-between text-[11px] text-zinc-400 mt-1">
               <span>{formatDDMMYYYY(f.daily[0]?.date)}</span>
               <span>Thấp nhất: {money(chart.lowest.totalEur)}</span>
@@ -452,6 +515,47 @@ const DashboardView: React.FC<Props> = ({
           </div>
         ) : (
           <p className="text-sm text-zinc-500">Chưa có dữ liệu để vẽ dự báo.</p>
+        )}
+
+        {chart && (
+          <div className="mt-4 border-t border-zinc-100 pt-3 dark:border-zinc-800">
+            <div className="mb-2 flex flex-wrap items-baseline justify-between gap-1">
+              <h3 className="text-[11px] font-bold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
+                Số dư dự kiến tại các mốc
+              </h3>
+              <span className="text-[10px] text-zinc-400">
+                Gồm hôm nay · 2 tháng = 60 ngày · 3 tháng = 90 ngày
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+              {chart.milestones.map((m) => (
+                <div
+                  key={`card-${m.label}`}
+                  className={`rounded-2xl border p-3 ${
+                    m.totalEur < 0
+                      ? "border-red-200 bg-red-50/60 dark:border-red-900/50 dark:bg-red-950/20"
+                      : "border-zinc-200 bg-zinc-50/60 dark:border-zinc-800 dark:bg-zinc-800/40"
+                  }`}
+                >
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="text-[11px] font-bold text-zinc-600 dark:text-zinc-300">
+                      {m.label}
+                    </span>
+                    <span className="text-[10px] text-zinc-400">{formatDDMMYYYY(m.date)}</span>
+                  </div>
+                  <p
+                    className={`mt-1 text-sm font-black tabular-nums ${
+                      m.totalEur < 0
+                        ? "text-red-600 dark:text-red-400"
+                        : "text-zinc-900 dark:text-zinc-50"
+                    }`}
+                  >
+                    {money(m.totalEur)}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
         )}
 
         <div className="mt-4 grid grid-cols-3 gap-3 border-t border-zinc-100 pt-4 dark:border-zinc-800">
