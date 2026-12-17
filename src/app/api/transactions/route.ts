@@ -198,12 +198,13 @@ export async function POST(req: NextRequest) {
 
     // Trả góp / lặp nhiều kỳ: tạo MỘT khoản định kỳ hữu hạn, các kỳ sinh lười.
     if (repeat && Number(repeat.repeatCount) > 1) {
+      if (!account) return badRequest("Vui lòng chọn ví cho khoản trả góp");
       const count = Math.min(Math.max(Math.floor(Number(repeat.repeatCount)), 2), 120);
       const startDate = expectedDate;
       const [y, m, d] = startDate.split("-").map(Number);
 
       let recurrence = "MONTHLY";
-      let daysOfMonth: number[] = [repeat.fixedDay ?? d];
+      let daysOfMonth: number[] = [Math.min(Math.max(Math.floor(Number(repeat.fixedDay) || d), 1), 31)];
       let dayOfWeek: number | null = null;
 
       if (repeat.mode === "MULTI_DAYS_MONTHLY") {

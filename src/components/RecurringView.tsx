@@ -15,6 +15,8 @@ import {
 } from "lucide-react";
 import { FamilyMember } from "./LoginModal";
 import { AmountInput } from "./AmountInput";
+import { generateOccurrences, horizonDaysForCount, isoToDDMMYYYY } from "@/lib/schedule";
+import { addDaysISO } from "@/lib/dates";
 
 interface Account {
   id: string;
@@ -43,6 +45,67 @@ interface RecurringRule {
   notes?: string;
   active: boolean;
   account?: Account;
+  recurrence?: string;
+  startDate?: string;
+  endType?: string;
+  endDate?: string | null;
+  endCount?: number | null;
+  daysOfMonth?: number[];
+  dayOfWeek?: number | null;
+  monthOfYear?: number | null;
+  shiftToBusinessDay?: boolean;
+  skipDates?: string[];
+}
+
+const ACCOUNT_ERROR = "Vui lòng chọn ví";
+
+function recurrenceFromRule(r: RecurringRule): string {
+  if (r.recurrence) return r.recurrence;
+  switch (r.frequency) {
+    case "ONE_TIME":
+      return "NONE";
+    case "TWICE_MONTHLY":
+      return "MULTI_DAY_MONTHLY";
+    case "WEEKLY":
+      return "WEEKLY";
+    case "BIWEEKLY":
+      return "BIWEEKLY";
+    case "QUARTERLY":
+      return "QUARTERLY";
+    case "YEARLY":
+      return "YEARLY";
+    default:
+      return "MONTHLY";
+  }
+}
+
+/** Mô tả kỳ cuối cho khoản trả góp / khoản có ngày kết thúc. */
+function scheduleEndText(r: RecurringRule): string | null {
+  if (r.endType === "UNTIL_DATE" && r.endDate) {
+    return `kết thúc ${isoToDDMMYYYY(r.endDate)}`;
+  }
+  if (r.endType === "COUNT" && r.endCount && r.startDate) {
+    const recurrence = recurrenceFromRule(r);
+    const occurrences = generateOccurrences(
+      {
+        recurrence,
+        startDate: r.startDate,
+        dayOfWeek: r.dayOfWeek,
+        daysOfMonth:
+          r.daysOfMonth && r.daysOfMonth.length > 0 ? r.daysOfMonth : r.dueDay ? [r.dueDay] : undefined,
+        monthOfYear: r.monthOfYear,
+        endType: "COUNT",
+        endCount: r.endCount,
+        skipDates: r.skipDates,
+        shiftToBusinessDay: Boolean(r.shiftToBusinessDay),
+      },
+      r.startDate,
+      addDaysISO(r.startDate, horizonDaysForCount(recurrence, r.endCount))
+    );
+    const last = occurrences[occurrences.length - 1]?.date;
+    return `${r.endCount} kỳ${last ? ` · kỳ cuối ${isoToDDMMYYYY(last)}` : ""}`;
+  }
+  return null;
 }
 
 interface RecurringViewProps {
@@ -76,7 +139,7 @@ export const RecurringView: React.FC<RecurringViewProps> = ({
     selectedOwner !== "ALL" ? selectedOwner : members[0]?.username || ""
   );
   const [beneficiary, setBeneficiary] = useState("chung");
-  const [accountId, setAccountId] = useState(accounts[0]?.id || "");
+  const [accountId, setAccountId] = useState("");
   const [notes, setNotes] = useState("");
   const [showOptions, setShowOptions] = useState(false);
   const [error, setError] = useState("");
@@ -100,7 +163,7 @@ export const RecurringView: React.FC<RecurringViewProps> = ({
     setSecondDueDay("20");
     setPayer(selectedOwner !== "ALL" ? selectedOwner : members[0]?.username || "");
     setBeneficiary("chung");
-    setAccountId(accounts[0]?.id || "");
+    setAccountId("");
     setNotes("");
     setShowOptions(false);
     setError("");
@@ -117,6 +180,10 @@ export const RecurringView: React.FC<RecurringViewProps> = ({
     setError("");
     if (!title.trim() || !amount.trim()) {
       setError("Vui lòng nhập tên khoản và số tiền");
+      return;
+    }
+    if (!accountId) {
+      setError(ACCOUNT_ERROR);
       return;
     }
     setLoading(true);
@@ -312,20 +379,39 @@ export const RecurringView: React.FC<RecurringViewProps> = ({
 
           <div>
             <label className="mb-1 block text-sm font-semibold text-zinc-700 dark:text-zinc-300">
-              Ví
+              Ví <span className="text-red-500">*</span>
             </label>
             <select
               value={accountId}
-              onChange={(e) => setAccountId(e.target.value)}
-              className="w-full rounded-2xl border border-zinc-200 bg-zinc-50 px-4 py-3 text-base font-medium text-zinc-900 outline-none focus:ring-2 focus:ring-blue-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-50"
+              onChange={(e) => {
+                setAccountId(e.target.value);
+                if (error === ACCOUNT_ERROR) setError("");
+              }}
+              required
+              aria-required="true"
+              aria-invalid={error === ACCOUNT_ERROR}
+              onInvalid={(e) => {
+                e.preventDefault();
+                setError(ACCOUNT_ERROR);
+              }}
+              className={`w-full rounded-2xl border bg-zinc-50 px-4 py-3 text-base font-medium text-zinc-900 outline-none focus:ring-2 focus:ring-blue-500 dark:bg-zinc-800 dark:text-zinc-50 ${
+                error === ACCOUNT_ERROR
+                  ? "border-red-400 dark:border-red-700"
+                  : "border-zinc-200 dark:border-zinc-700"
+              }`}
             >
-              {accounts.length === 0 && <option value="">Chưa có ví</option>}
+              <option value="" disabled>
+                {accounts.length === 0 ? "Chưa có ví" : "— Chọn ví —"}
+              </option>
               {accounts.map((acc) => (
                 <option key={acc.id} value={acc.id}>
                   {acc.name} ({acc.currency})
                 </option>
               ))}
             </select>
+            {error === ACCOUNT_ERROR && (
+              <p className="mt-1 text-xs font-semibold text-red-600 dark:text-red-400">{ACCOUNT_ERROR}</p>
+            )}
           </div>
 
           <details
@@ -425,7 +511,7 @@ export const RecurringView: React.FC<RecurringViewProps> = ({
             </div>
           </details>
 
-          {error && (
+          {error && error !== ACCOUNT_ERROR && (
             <p className="flex items-start gap-2 rounded-xl bg-red-50 px-3 py-2 text-sm font-semibold text-red-700 dark:bg-red-950/40 dark:text-red-300">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
               {error}
@@ -461,7 +547,14 @@ export const RecurringView: React.FC<RecurringViewProps> = ({
             scheduleText = `Ngày ${r.dueDay} & ngày ${r.secondDueDay || 20} hàng tháng`;
           } else if (r.frequency === "WEEKLY") {
             scheduleText = "Hàng tuần";
+          } else if (r.frequency === "BIWEEKLY") {
+            scheduleText = "2 tuần một lần";
+          } else if (r.frequency === "QUARTERLY") {
+            scheduleText = `Hàng quý ngày ${r.dueDay}`;
+          } else if (r.frequency === "YEARLY") {
+            scheduleText = `Hàng năm ngày ${r.dueDay}`;
           }
+          const endText = scheduleEndText(r);
 
           return (
             <div
@@ -502,6 +595,7 @@ export const RecurringView: React.FC<RecurringViewProps> = ({
                         <Clock className="h-3.5 w-3.5" /> {scheduleText}
                       </span>
                       <span>• {r.account?.name || "Tài khoản"}</span>
+                      {endText && <span>• {endText}</span>}
                     </div>
                   </div>
                 </div>

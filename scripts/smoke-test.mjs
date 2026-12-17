@@ -206,6 +206,63 @@ let scheduledId = "";
   ok("Biểu thức sai bị từ chối", !bad.success && badStatus === 400, bad.error ?? "");
 }
 
+// 5c. Trả góp từ form nhập thu chi: bắt buộc chọn ví, đủ 60 kỳ và lưu đúng ví
+{
+  const missingAccount = await api("/api/transactions", {
+    method: "POST",
+    body: JSON.stringify({
+      title: "Trả góp thiếu ví",
+      type: "EXPENSE",
+      amount: 170.97,
+      currency: "EUR",
+      status: "PLANNED",
+      expectedDate: today,
+      repeat: { mode: "FIXED_DAY_MONTHLY", fixedDay: Number(today.slice(8, 10)), repeatCount: 60, intervalUnit: "MONTH" },
+    }),
+  });
+  ok(
+    "Trả góp thiếu ví bị chặn",
+    missingAccount.status === 400 && !missingAccount.success,
+    missingAccount.error ?? ""
+  );
+
+  const { data: installment } = await api("/api/transactions", {
+    method: "POST",
+    body: JSON.stringify({
+      title: "Trả góp xe test",
+      type: "EXPENSE",
+      amount: 170.97,
+      currency: "EUR",
+      status: "PLANNED",
+      expectedDate: today,
+      accountId,
+      repeat: { mode: "FIXED_DAY_MONTHLY", fixedDay: Number(today.slice(8, 10)), repeatCount: 60, intervalUnit: "MONTH" },
+    }),
+  });
+  const installmentId = installment.data?.id ?? "";
+
+  const { data: rules } = await api("/api/recurring");
+  const stored = rules.data?.find((r) => r.id === installmentId);
+  ok(
+    "Trả góp lưu đúng ví và đủ 60 kỳ",
+    installment.success && stored?.accountId === accountId && stored?.endCount === 60,
+    `${stored?.account?.name ?? "?"} · ${stored?.endCount ?? "?"} kỳ`
+  );
+
+  const { data: occ } = await api(
+    `/api/recurring/${installmentId}/occurrences?from=${today}&to=${addDays(366 * 6)}`
+  );
+  ok(
+    "Khoản trả góp sinh đủ 60 kỳ",
+    Array.isArray(occ.data) && occ.data.length === 60,
+    `${occ.data?.length ?? 0} kỳ`
+  );
+
+  if (installmentId) {
+    await api(`/api/recurring/${installmentId}`, { method: "DELETE" });
+  }
+}
+
 // 6. Dashboard có dự báo
 let forecastEvent = null;
 {

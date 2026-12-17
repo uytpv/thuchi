@@ -220,6 +220,27 @@ export interface RepeatConfig {
   intervalUnit?: RepeatIntervalUnit;
 }
 
+/**
+ * Khoảng ngày đủ rộng để sinh `count` kỳ theo chu kỳ.
+ * Trước đây preview dùng cố định 4 năm nên trả góp 60 kỳ tháng chỉ ra 49 kỳ.
+ */
+export function horizonDaysForCount(recurrence: string, count: number): number {
+  const safeCount = Math.max(1, Math.floor(count));
+  switch (recurrence) {
+    case "WEEKLY":
+      return safeCount * 7 + 7;
+    case "BIWEEKLY":
+      return safeCount * 14 + 14;
+    case "QUARTERLY":
+      return safeCount * 95 + 31;
+    case "YEARLY":
+      return safeCount * 367 + 31;
+    default:
+      // MONTHLY / MULTI_DAY_MONTHLY: ít nhất 1 kỳ/tháng nên 32 ngày/kỳ là đủ dư.
+      return safeCount * 32 + 31;
+  }
+}
+
 /** Xem trước ngày các kỳ cho UI (trả về Date để tương thích component cũ). */
 export function generateInstallmentDates(startDateStr: string, config: RepeatConfig): Date[] {
   const start = startDateStr ? startDateStr.slice(0, 10) : todayISO();
@@ -245,7 +266,7 @@ export function generateInstallmentDates(startDateStr: string, config: RepeatCon
       shiftToBusinessDay: false,
     },
     start,
-    addDaysISO(start, 366 * 4)
+    addDaysISO(start, horizonDaysForCount(recurrence, count))
   )
     .slice(0, count)
     .map((o) => o.date);

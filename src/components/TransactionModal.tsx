@@ -47,6 +47,8 @@ interface TransactionModalProps {
   onSuccess: () => void | Promise<void>;
 }
 
+const ACCOUNT_ERROR = "Vui lòng chọn ví";
+
 export const TransactionModal: React.FC<TransactionModalProps> = ({
   isOpen,
   onClose,
@@ -61,7 +63,8 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
   const [currency, setCurrency] = useState("EUR");
   const [payer, setPayer] = useState(currentUser?.username || "");
   const [beneficiary, setBeneficiary] = useState("chung");
-  const [accountId, setAccountId] = useState(accounts[0]?.id || "");
+  // Không mặc định sẵn ví nào: người dùng phải chủ động chọn ví cho giao dịch.
+  const [accountId, setAccountId] = useState("");
   const [date, setDate] = useState(() => getLocalTodayISO());
   // Mặc định ngày hôm nay là đã thu/chi; chỉ ngày tương lai mới là dự kiến.
   const [isConfirmed, setIsConfirmed] = useState(true);
@@ -88,7 +91,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
     setCurrency("EUR");
     setPayer(currentUser?.username || "");
     setBeneficiary("chung");
-    setAccountId(accounts[0]?.id || "");
+    setAccountId("");
     setDate(today);
     setDateDisplay(isoToDDMMYYYY(today));
     setIsConfirmed(true);
@@ -110,7 +113,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
     onClose();
   };
 
-  // Mỗi lần mở form: đặt lại ngày và trạng thái, đồng bộ ví nếu danh sách vừa đổi.
+  // Mỗi lần mở form: đặt lại ngày, trạng thái và bỏ chọn ví để buộc người dùng chọn ví.
   useEffect(() => {
     if (!isOpen) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- đặt lại bản nháp khi mở form
@@ -119,16 +122,19 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
     setIsConfirmed(true);
     setError("");
     setShowDetails(false);
+    setAccountId("");
     const parsed = new Date(`${getLocalTodayISO()}T12:00:00`);
     if (!Number.isNaN(parsed.getTime())) setFixedDay(parsed.getDate());
     if (currentUser) setPayer(currentUser.username);
   }, [isOpen, currentUser]);
 
-  // Danh sách ví có thể tải xong sau khi form đã mở.
+  // Nếu ví đang chọn bị lưu trữ / danh sách thay đổi thì bỏ chọn, không tự chọn ví khác.
   useEffect(() => {
     if (!isOpen) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- chọn ví đầu tiên khi danh sách vừa tải xong
-    if (!accounts.some((a) => a.id === accountId)) setAccountId(accounts[0]?.id || "");
+    if (accountId && !accounts.some((a) => a.id === accountId)) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- bỏ chọn ví không còn hợp lệ
+      setAccountId("");
+    }
   }, [isOpen, accounts, accountId]);
 
   // Đóng bằng Esc hoặc bấm ra ngoài.
@@ -193,6 +199,10 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
     setError("");
     if (!title.trim() || !amount.trim()) {
       setError("Vui lòng nhập nội dung và số tiền");
+      return;
+    }
+    if (!accountId) {
+      setError(ACCOUNT_ERROR);
       return;
     }
 
@@ -391,20 +401,41 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
 
             <div>
               <label className="mb-1 block text-sm font-semibold text-zinc-700 dark:text-zinc-300">
-                Ví
+                Ví <span className="text-red-500">*</span>
               </label>
               <select
                 value={accountId}
-                onChange={(e) => setAccountId(e.target.value)}
-                className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-sm font-medium text-zinc-900 outline-none focus:ring-2 focus:ring-blue-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-50"
+                onChange={(e) => {
+                  setAccountId(e.target.value);
+                  if (error === ACCOUNT_ERROR) setError("");
+                }}
+                required
+                aria-required="true"
+                aria-invalid={error === ACCOUNT_ERROR}
+                onInvalid={(e) => {
+                  e.preventDefault();
+                  setError(ACCOUNT_ERROR);
+                }}
+                className={`w-full rounded-xl border bg-zinc-50 px-3 py-2.5 text-sm font-medium text-zinc-900 outline-none focus:ring-2 focus:ring-blue-500 dark:bg-zinc-800 dark:text-zinc-50 ${
+                  error === ACCOUNT_ERROR
+                    ? "border-red-400 dark:border-red-700"
+                    : "border-zinc-200 dark:border-zinc-700"
+                }`}
               >
-                {accounts.length === 0 && <option value="">Chưa có ví</option>}
+                <option value="" disabled>
+                  {accounts.length === 0 ? "Chưa có ví" : "— Chọn ví —"}
+                </option>
                 {accounts.map((acc) => (
                   <option key={acc.id} value={acc.id}>
                     {acc.name} ({acc.currency})
                   </option>
                 ))}
               </select>
+              {error === ACCOUNT_ERROR && (
+                <p className="mt-1 text-xs font-semibold text-red-600 dark:text-red-400">
+                  {ACCOUNT_ERROR}
+                </p>
+              )}
             </div>
           </div>
 
@@ -634,7 +665,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                     {previewDates.length > 0 && (
                       <div className="space-y-1 rounded-xl border border-blue-200 bg-blue-50/80 p-2.5 text-xs text-blue-800 dark:border-blue-800/60 dark:bg-blue-950/30 dark:text-blue-200">
                         <p className="font-bold">
-                          Sẽ tạo {previewDates.length} kỳ
+                          Sẽ tạo khoản trả góp {previewDates.length} kỳ
                           {(() => {
                             const minor = parseAmountToMinor(amount, currency);
                             return amount && minor !== null
@@ -648,7 +679,11 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                             .map((d, i) => `Kỳ ${i + 1}: ${formatDateDDMMYYYY(d)}`)
                             .join(" • ")}
                           {previewDates.length > 3 &&
-                            ` … → ${formatDateDDMMYYYY(previewDates[previewDates.length - 1])}`}
+                            ` … → kỳ cuối ${formatDateDDMMYYYY(previewDates[previewDates.length - 1])}`}
+                        </p>
+                        <p className="text-[11px] text-blue-700 dark:text-blue-300">
+                          Lưu thành khoản định kỳ có {previewDates.length} kỳ (hiện trong tab “Khoản định kỳ” và
+                          được tính vào dự báo).
                         </p>
                       </div>
                     )}
@@ -658,7 +693,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
             </div>
           </details>
 
-          {error && (
+          {error && error !== ACCOUNT_ERROR && (
             <p className="flex items-start gap-2 rounded-xl bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 dark:bg-red-950/40 dark:text-red-300">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
               {error}
@@ -674,7 +709,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
               "Đang lưu..."
             ) : (
               <>
-                <Check className="h-4 w-4" /> Lưu giao dịch
+                <Check className="h-4 w-4" /> {isRepeating ? "Lưu khoản trả góp" : "Lưu giao dịch"}
               </>
             )}
           </button>
