@@ -23,6 +23,7 @@ import {
 } from "@/lib/schedule";
 import { formatMoney, parseAmountToMinor } from "@/lib/money";
 import { AmountInput } from "./AmountInput";
+import { useEscapeClose } from "@/lib/use-escape-close";
 
 interface Account {
   id: string;
@@ -43,7 +44,7 @@ interface TransactionModalProps {
   categories: Category[];
   members: FamilyMember[];
   currentUser: FamilyMember | null;
-  onSuccess: () => void;
+  onSuccess: () => void | Promise<void>;
 }
 
 export const TransactionModal: React.FC<TransactionModalProps> = ({
@@ -131,15 +132,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
   }, [isOpen, accounts, accountId]);
 
   // Đóng bằng Esc hoặc bấm ra ngoài.
-  useEffect(() => {
-    if (!isOpen) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") handleClose();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- handleClose dùng state hiện tại, chỉ cần theo isOpen/loading
-  }, [isOpen, loading]);
+  useEscapeClose(isOpen, handleClose, loading);
 
   // Đồng bộ ngày cố định mặc định khi đổi ngày bắt đầu (từ lịch hoặc nhập tay dd/mm/yyyy)
   const handleDateChange = (newIsoDate: string) => {
@@ -240,8 +233,10 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
 
       const data = await res.json();
       if (data.success) {
+        // Chờ tải lại dashboard + danh sách xong rồi mới đóng form,
+        // để người dùng thấy ngay số liệu mới.
+        await onSuccess();
         resetDraft();
-        onSuccess();
         onClose();
       } else {
         setError(data.error || "Có lỗi xảy ra khi lưu giao dịch");

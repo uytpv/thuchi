@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import { useEscapeClose } from "@/lib/use-escape-close";
 import {
   ArrowRight,
   ChevronDown,
@@ -72,14 +73,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
     setError("");
   }, [isOpen]);
 
-  useEffect(() => {
-    if (!isOpen || !onClose) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !loading) onClose();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [isOpen, loading, onClose]);
+  useEscapeClose(isOpen, () => onClose?.(), loading);
 
   if (!isOpen) return null;
 

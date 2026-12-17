@@ -91,6 +91,8 @@ export interface DashboardData {
       income30: number;
       expense30: number;
       net30: number;
+      todayIncome: number;
+      todayExpense: number;
       dailyBurn30: number;
       thresholdEur: number;
       end30: number;
@@ -147,6 +149,11 @@ const CONFIDENCE_LABEL: Record<string, { text: string; className: string; hint: 
     hint: "Dựa trên lịch sử chi tiêu thực tế của gia đình.",
   },
 };
+
+function ownerLabel(value?: string | null) {
+  if (!value || value.toLowerCase() === "chung") return "Gia đình";
+  return value;
+}
 
 function money(amount: number, currency = "EUR", compact = false) {
   if (compact && Math.abs(amount) >= 10000) {
@@ -295,10 +302,22 @@ const DashboardView: React.FC<Props> = ({
                 <span className="text-right font-mono text-zinc-100">−{money(f.totals.reservedEur)}</span>
                 <span>Ngưỡng an toàn (trừ ra)</span>
                 <span className="text-right font-mono text-zinc-100">−{money(f.totals.thresholdEur)}</span>
-                <span>Thu dự kiến 30 ngày</span>
+                <span>Thu 30 ngày (gồm hôm nay)</span>
                 <span className="text-right font-mono text-emerald-300">+{money(f.totals.income30)}</span>
-                <span>Chi dự kiến 30 ngày</span>
+                {f.totals.todayIncome > 0 && (
+                  <>
+                    <span className="pl-3 text-zinc-400">… trong đó đã thu hôm nay</span>
+                    <span className="text-right font-mono text-zinc-400">+{money(f.totals.todayIncome)}</span>
+                  </>
+                )}
+                <span>Chi 30 ngày (gồm hôm nay)</span>
                 <span className="text-right font-mono text-red-300">−{money(f.totals.expense30)}</span>
+                {f.totals.todayExpense > 0 && (
+                  <>
+                    <span className="pl-3 text-zinc-400">… trong đó đã chi hôm nay</span>
+                    <span className="text-right font-mono text-zinc-400">−{money(f.totals.todayExpense)}</span>
+                  </>
+                )}
                 <span className="pl-3 text-zinc-400">… trong đó chi thường ngày</span>
                 <span className="text-right font-mono text-zinc-400">−{money(f.totals.dailyBurn30)}</span>
                 <span>Dự kiến cuối 30 ngày</span>
@@ -320,6 +339,10 @@ const DashboardView: React.FC<Props> = ({
                   • Dự báo +30 ngày tính từ hôm nay đến hết ngày thứ 30 ({f.definitions?.days30 ??
                     "hôm nay + 29 ngày"}
                   ); +90 ngày là {f.definitions?.days90 ?? "hôm nay + 89 ngày"}.
+                </li>
+                <li>
+                  • Thu/chi 30 ngày gồm cả khoản đã thực hiện hôm nay. Số dư hiện tại đã có các
+                  khoản này, nên “Dự kiến cuối 30 ngày” chỉ cộng thêm phần từ mai trở đi.
                 </li>
                 <li>
                   • Độ tin cậy tăng khi có nhiều tháng lịch sử và ít khoản phải ước lượng.
@@ -432,10 +455,18 @@ const DashboardView: React.FC<Props> = ({
         )}
 
         <div className="mt-4 grid grid-cols-3 gap-3 border-t border-zinc-100 pt-4 dark:border-zinc-800">
-          <MiniStat label="Thu 30 ngày" value={money(f.totals.income30)} tone="text-emerald-600 dark:text-emerald-400" />
-          <MiniStat label="Chi 30 ngày" value={money(f.totals.expense30)} tone="text-red-600 dark:text-red-400" />
           <MiniStat
-            label="Ròng 30 ngày"
+            label="Thu 30 ngày (gồm hôm nay)"
+            value={money(f.totals.income30)}
+            tone="text-emerald-600 dark:text-emerald-400"
+          />
+          <MiniStat
+            label="Chi 30 ngày (gồm hôm nay)"
+            value={money(f.totals.expense30)}
+            tone="text-red-600 dark:text-red-400"
+          />
+          <MiniStat
+            label="Ròng 30 ngày (gồm hôm nay)"
             value={money(f.totals.net30)}
             tone={f.totals.net30 >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400"}
           />
@@ -611,8 +642,8 @@ const DashboardView: React.FC<Props> = ({
                   )}
                 </p>
                 <p className="text-[11px] text-zinc-500">
-                  {formatDDMMYYYY(tx.actualDate || tx.expectedDate)} • {tx.payer || "—"}
-                  {tx.beneficiary ? ` → ${tx.beneficiary}` : ""}
+                  {formatDDMMYYYY(tx.actualDate || tx.expectedDate)} • {ownerLabel(tx.payer)}
+                  {tx.beneficiary ? ` → ${ownerLabel(tx.beneficiary)}` : ""}
                 </p>
               </div>
               <div className="text-right shrink-0">

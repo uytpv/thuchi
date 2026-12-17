@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { KeyRound, Loader2, Lock, X } from "lucide-react";
+import { useEscapeClose } from "@/lib/use-escape-close";
 
 export type PinPromptResult = { ok: true } | { ok: false; error: string };
 
@@ -35,6 +36,9 @@ export const PinPromptModal: React.FC<PinPromptModalProps> = ({
   useEffect(() => {
     inputRef.current?.focus();
   }, []);
+
+  // Đóng bằng Esc hoặc bấm ra ngoài.
+  useEscapeClose(true, onClose, loading);
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();

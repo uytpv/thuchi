@@ -6,6 +6,7 @@ import { FamilyMember } from "./LoginModal";
 import { getLocalTodayISO, isoToDDMMYYYY, ddmmyyyyToISO } from "@/lib/schedule";
 import { evaluateAmountExpression } from "@/lib/money";
 import { AmountInput } from "./AmountInput";
+import { useEscapeClose } from "@/lib/use-escape-close";
 
 interface Account {
   id: string;
@@ -53,7 +54,7 @@ interface EditTransactionModalProps {
   categories: Category[];
   members: FamilyMember[];
   onClose: () => void;
-  onSuccess: () => void;
+  onSuccess: () => void | Promise<void>;
 }
 
 const TYPE_OPTIONS = [
@@ -87,6 +88,7 @@ export const EditTransactionModal: React.FC<EditTransactionModalProps> = ({
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [audits, setAudits] = useState<AuditEntry[]>([]);
+  const [auditLoading, setAuditLoading] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
 
   useEffect(() => {
@@ -100,7 +102,9 @@ export const EditTransactionModal: React.FC<EditTransactionModalProps> = ({
     setToAccountId(transaction.toAccountId ?? "");
     setToAmount(transaction.toAmount != null ? String(transaction.toAmount) : "");
     setCategoryId(transaction.categoryId ?? "");
-    setPayer(transaction.payer || members[0]?.username || "");
+    // "Gia đình chung" được lưu là null nên DTO trả về chuỗi rỗng.
+    // Phải giữ đúng lựa chọn này, không tự đổi sang thành viên đầu tiên.
+    setPayer(transaction.payer || "chung");
     setBeneficiary(transaction.beneficiary || "chung");
     setStatus(transaction.status === "COMPLETED" ? "COMPLETED" : "PLANNED");
     const iso =
@@ -111,30 +115,38 @@ export const EditTransactionModal: React.FC<EditTransactionModalProps> = ({
     setDateDisplay(isoToDDMMYYYY(iso));
     setNotes(transaction.notes ?? "");
     setError("");
+  }, [transaction, accounts]);
+
+  // Tải lịch sử chỉnh sửa mỗi lần mở một giao dịch (kể cả mở lại cùng giao dịch sau khi sửa).
+  const transactionId = transaction?.id ?? null;
+  useEffect(() => {
+    if (!transactionId) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- dọn lịch sử khi đóng form sửa
+      setAudits([]);
+      setAuditLoading(false);
+      return;
+    }
     setAudits([]);
+    setAuditLoading(true);
     setShowHistory(false);
 
     let cancelled = false;
-    fetch(`/api/transactions/${transaction.id}/audit`)
+    fetch(`/api/transactions/${transactionId}/audit`, { cache: "no-store" })
       .then((res) => res.json())
       .then((data) => {
         if (!cancelled && data.success) setAudits(data.data ?? []);
       })
-      .catch(() => null);
+      .catch(() => null)
+      .finally(() => {
+        if (!cancelled) setAuditLoading(false);
+      });
     return () => {
       cancelled = true;
     };
-  }, [transaction, accounts, members]);
+  }, [transactionId]);
 
-  // Đóng bằng Esc.
-  useEffect(() => {
-    if (!transaction) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !loading) onClose();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [transaction, loading, onClose]);
+  // Đóng bằng Esc hoặc bấm ra ngoài.
+  useEscapeClose(Boolean(transaction), onClose, loading);
 
   if (!transaction) return null;
 
@@ -187,7 +199,7 @@ export const EditTransactionModal: React.FC<EditTransactionModalProps> = ({
       });
       const data = await res.json();
       if (data.success) {
-        onSuccess();
+        await onSuccess();
         onClose();
       } else {
         setError(data.error || "Có lỗi xảy ra khi lưu giao dịch");
@@ -445,14 +457,19 @@ export const EditTransactionModal: React.FC<EditTransactionModalProps> = ({
               className="w-full flex items-center justify-between px-3.5 py-2.5 bg-zinc-50 dark:bg-zinc-800/60 text-left"
             >
               <span className="flex items-center gap-2 text-xs font-bold text-zinc-700 dark:text-zinc-300">
-                <History className="w-3.5 h-3.5" /> Lịch sử chỉnh sửa ({audits.length})
+                <History className="w-3.5 h-3.5" /> Lịch sử chỉnh sửa{" "}
+                {auditLoading ? "(đang tải…)" : `(${audits.length})`}
               </span>
               <span className="text-[11px] text-zinc-400">{showHistory ? "Ẩn" : "Xem"}</span>
             </button>
             {showHistory && (
               <div className="divide-y divide-zinc-100 dark:divide-zinc-800 max-h-40 overflow-y-auto">
                 {audits.length === 0 && (
-                  <p className="px-3.5 py-3 text-[11px] text-zinc-500">Chưa có lịch sử (giao dịch cũ trước khi bật nhật ký).</p>
+                  <p className="px-3.5 py-3 text-[11px] text-zinc-500">
+                    {auditLoading
+                      ? "Đang tải lịch sử…"
+                      : "Chưa có lịch sử (giao dịch cũ trước khi bật nhật ký)."}
+                  </p>
                 )}
                 {audits.map((a) => (
                   <div key={a.id} className="px-3.5 py-2 text-[11px] text-zinc-600 dark:text-zinc-400">

@@ -84,6 +84,9 @@ export type ForecastResult = {
     income30EurMinor: number;
     expense30EurMinor: number;
     net30EurMinor: number;
+    /** Thu/chi đã thực hiện trong hôm nay (đã nằm trong income30/expense30). */
+    todayActualIncomeEurMinor: number;
+    todayActualExpenseEurMinor: number;
     /** Chi tiêu thường ngày ước tính trong 30 ngày (đã nằm trong expense30). */
     dailyBurn30EurMinor: number;
     /** Tổng ngưỡng an toàn của các ví, quy EUR minor. */
@@ -113,8 +116,20 @@ export function buildForecast(input: {
   /** Chi tiêu thường ngày ước tính mỗi ngày, EUR minor. */
   dailyBurnEurMinor: number;
   historyMonths: number;
+  /** Thu/chi đã thực hiện hôm nay (EUR minor) — tính vào tổng 30 ngày gồm hôm nay. */
+  todayActualIncomeEurMinor?: number;
+  todayActualExpenseEurMinor?: number;
 }): ForecastResult {
-  const { today, eurVndRate, accounts, events, dailyBurnEurMinor, historyMonths } = input;
+  const {
+    today,
+    eurVndRate,
+    accounts,
+    events,
+    dailyBurnEurMinor,
+    historyMonths,
+    todayActualIncomeEurMinor = 0,
+    todayActualExpenseEurMinor = 0,
+  } = input;
   // 90 ngày nghĩa là hôm nay + 89 ngày tiếp theo (đúng 90 điểm, không phải 91).
   const dates = eachDayISO(today, addDaysISO(today, HORIZON_DAYS - 1));
 
@@ -140,8 +155,9 @@ export function buildForecast(input: {
   }
 
   const daily: DailyPoint[] = [];
-  let income30 = 0;
-  let expense30 = 0;
+  // 30 ngày tính từ hôm nay (hôm nay + 29 ngày tiếp theo): gồm cả khoản đã thu/chi hôm nay.
+  let income30 = todayActualIncomeEurMinor;
+  let expense30 = todayActualExpenseEurMinor;
 
   // Phân bổ chi tiêu thường ngày (ước tính) theo tỷ trọng số dư từng ví.
   const positiveWeights = accounts.map((a) => Math.max(toEurMinor(a.balanceMinor, a.currency, eurVndRate), 0));
@@ -312,6 +328,8 @@ export function buildForecast(input: {
       income30EurMinor: income30,
       expense30EurMinor: expense30,
       net30EurMinor: income30 - expense30,
+      todayActualIncomeEurMinor,
+      todayActualExpenseEurMinor,
       dailyBurn30EurMinor,
       thresholdEurMinor,
       end30EurMinor: end30,

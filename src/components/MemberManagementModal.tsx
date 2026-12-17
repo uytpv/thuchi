@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { Check, CheckCircle2, UserPlus, X } from "lucide-react";
 import { InviteLinkPanel } from "./InviteLinkPanel";
 import { normalizeUsername, slugifyUsername, USERNAME_MAX } from "@/lib/username";
+import { useEscapeClose } from "@/lib/use-escape-close";
 
 interface MemberManagementModalProps {
   isOpen: boolean;
@@ -32,11 +33,10 @@ export const MemberManagementModal: React.FC<MemberManagementModalProps> = ({
   const [error, setError] = useState("");
   const [created, setCreated] = useState<CreatedMember | null>(null);
 
-  if (!isOpen) return null;
-
   const emojiList = ["👦", "👧", "👶", "🧑", "👨", "👩", "🏪", "💼", "⭐"];
 
   const resetAndClose = () => {
+    if (loading) return;
     setName("");
     setUsername("");
     setUsernameTouched(false);
@@ -46,6 +46,11 @@ export const MemberManagementModal: React.FC<MemberManagementModalProps> = ({
     setCreated(null);
     onClose();
   };
+
+  // Đóng bằng Esc hoặc bấm ra ngoài.
+  useEscapeClose(isOpen, resetAndClose, loading);
+
+  if (!isOpen) return null;
 
   const handleNameChange = (val: string) => {
     setName(val);
@@ -86,8 +91,17 @@ export const MemberManagementModal: React.FC<MemberManagementModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/60 p-4 backdrop-blur-sm">
-      <div className="my-auto w-full max-w-md overflow-hidden rounded-3xl border border-zinc-200 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-900">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/60 p-4 backdrop-blur-sm"
+      onClick={loading ? undefined : resetAndClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Thêm thành viên gia đình"
+    >
+      <div
+        className="my-auto w-full max-w-md overflow-hidden rounded-3xl border border-zinc-200 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-900"
+        onClick={(e) => e.stopPropagation()}
+      >
         {/* Header */}
         <div className="flex items-center justify-between border-b border-zinc-100 p-4 dark:border-zinc-800 sm:p-5">
           <div className="flex items-center gap-2">

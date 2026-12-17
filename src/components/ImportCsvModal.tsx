@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { Upload, X, FileText, AlertTriangle, CheckCircle2, Loader2 } from "lucide-react";
+import { useEscapeClose } from "@/lib/use-escape-close";
 
 interface Account {
   id: string;
@@ -44,8 +45,6 @@ export const ImportCsvModal: React.FC<Props> = ({ isOpen, onClose, accounts, onS
   const [error, setError] = useState("");
   const [done, setDone] = useState<{ imported: number; duplicates: number } | null>(null);
 
-  if (!isOpen) return null;
-
   const reset = () => {
     setFile(null);
     setPreview(null);
@@ -56,9 +55,15 @@ export const ImportCsvModal: React.FC<Props> = ({ isOpen, onClose, accounts, onS
   };
 
   const close = () => {
+    if (loading) return;
     reset();
     onClose();
   };
+
+  // Đóng bằng Esc hoặc bấm ra ngoài.
+  useEscapeClose(isOpen, close, loading);
+
+  if (!isOpen) return null;
 
   const send = async (mode: "preview" | "import") => {
     if (!file || !accountId) {
@@ -98,8 +103,17 @@ export const ImportCsvModal: React.FC<Props> = ({ isOpen, onClose, accounts, onS
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-zinc-950/70 backdrop-blur-sm">
-      <div className="w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-3xl border border-zinc-200 bg-white p-5 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900 sm:p-6">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-zinc-950/70 backdrop-blur-sm"
+      onClick={loading ? undefined : close}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Nhập sao kê CSV"
+    >
+      <div
+        className="w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-3xl border border-zinc-200 bg-white p-5 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900 sm:p-6"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="flex items-start justify-between">
           <div>
             <h2 className="text-lg font-bold text-zinc-900 dark:text-zinc-50 flex items-center gap-2">

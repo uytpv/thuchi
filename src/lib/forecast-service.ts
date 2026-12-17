@@ -316,6 +316,28 @@ export async function loadForecast(family: FamilyLike): Promise<LoadedForecast> 
 
   const { burn, historyMonths } = await estimateDailyBurn(family.id, family.eurVndRate, today);
 
+  // Các khoản đã thực hiện hôm nay: cộng vào tổng thu/chi 30 ngày (gồm hôm nay).
+  // Chỉ tính giao dịch gắn ví đang hoạt động, khớp với cách tính số dư và dự báo.
+  const completedToday = await prisma.transaction.findMany({
+    where: {
+      familyId: family.id,
+      status: "COMPLETED",
+      archivedAt: null,
+      actualDate: today,
+      type: { in: ["INCOME", "EXPENSE"] },
+    },
+    select: { type: true, amountMinor: true, currency: true, accountId: true },
+  });
+  const activeAccountIds = new Set(accountIds);
+  let todayActualIncomeEurMinor = 0;
+  let todayActualExpenseEurMinor = 0;
+  for (const tx of completedToday) {
+    if (!tx.accountId || !activeAccountIds.has(tx.accountId)) continue;
+    const eur = toEurMinor(tx.amountMinor, tx.currency, family.eurVndRate);
+    if (tx.type === "INCOME") todayActualIncomeEurMinor += eur;
+    else todayActualExpenseEurMinor += eur;
+  }
+
   const forecast = buildForecast({
     today,
     eurVndRate: family.eurVndRate,
@@ -323,6 +345,8 @@ export async function loadForecast(family: FamilyLike): Promise<LoadedForecast> 
     events,
     dailyBurnEurMinor: burn,
     historyMonths,
+    todayActualIncomeEurMinor,
+    todayActualExpenseEurMinor,
   });
 
   return { today, forecast, balances, dailyBurnEurMinor: burn };

@@ -129,7 +129,8 @@ export const DeviceManager: React.FC = () => {
         </div>
       ) : devices.length === 0 ? (
         <p className="rounded-xl bg-zinc-50 px-3 py-3 text-xs text-zinc-500 dark:bg-zinc-800/60 dark:text-zinc-400">
-          Chưa có thiết bị nào được ghi nhớ. Lần đăng nhập tới sẽ tự thêm thiết bị này.
+          Chưa có thiết bị nào được ghi nhớ. Khi đăng nhập, bật “Ghi nhớ thiết bị này 1 năm” để lần
+          sau mở app vào thẳng, không cần PIN.
         </p>
       ) : (
         <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">

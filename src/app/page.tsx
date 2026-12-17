@@ -10,6 +10,7 @@ import {
   TrendingUp,
   Users,
   Wallet,
+  X,
 } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
 import DashboardView from "@/components/DashboardViewNew";
@@ -26,6 +27,7 @@ import {
 import { LoginModal, FamilyMember } from "@/components/LoginModal";
 import { RegisterModal } from "@/components/RegisterModal";
 import { MemberManagementModal } from "@/components/MemberManagementModal";
+import { ArchiveTransactionModal } from "@/components/ArchiveTransactionModal";
 import { Loader2 } from "lucide-react";
 
 type Tab = "dashboard" | "transactions" | "recurring" | "accounts";
@@ -62,6 +64,8 @@ export default function HomePage() {
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [confirmingTx, setConfirmingTx] = useState<ConfirmableTransaction | null>(null);
   const [editingTx, setEditingTx] = useState<TransactionsProps["transactions"][number] | null>(null);
+  const [archivingTx, setArchivingTx] = useState<TransactionsProps["transactions"][number] | null>(null);
+  const [notice, setNotice] = useState("");
   const [betaFromLink, setBetaFromLink] = useState("");
   const [isRegisterModalOpen, setIsRegisterModalOpen] = useState(false);
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
@@ -89,7 +93,7 @@ export default function HomePage() {
       if (knownUser !== undefined) {
         user = knownUser;
       } else {
-        const meJson = await (await fetch("/api/auth/me")).json();
+        const meJson = await (await fetch("/api/auth/me", { cache: "no-store" })).json();
         user = meJson.success ? meJson.data : null;
       }
 
@@ -102,11 +106,11 @@ export default function HomePage() {
       setCurrentUser(user);
 
       const [dashJson, txJson, recJson, accJson, memberJson] = await Promise.all([
-        fetch("/api/dashboard").then((r) => r.json()),
-        fetch("/api/transactions").then((r) => r.json()),
-        fetch("/api/recurring").then((r) => r.json()),
-        fetch("/api/accounts").then((r) => r.json()),
-        fetch("/api/members").then((r) => r.json()),
+        fetch("/api/dashboard", { cache: "no-store" }).then((r) => r.json()),
+        fetch("/api/transactions", { cache: "no-store" }).then((r) => r.json()),
+        fetch("/api/recurring", { cache: "no-store" }).then((r) => r.json()),
+        fetch("/api/accounts", { cache: "no-store" }).then((r) => r.json()),
+        fetch("/api/members", { cache: "no-store" }).then((r) => r.json()),
       ]);
 
       if (dashJson.success) setDashboardData(dashJson.data);
@@ -139,6 +143,13 @@ export default function HomePage() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- nạp dữ liệu ban đầu từ API
     loadData();
   }, [loadData]);
+
+  // Thông báo thành công tự ẩn sau 8 giây; vẫn có nút đóng thủ công.
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(""), 8000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
 
   // Đọc mã beta / cờ tạo nhà sau khi hydrate để server và client render giống nhau.
   useEffect(() => {
@@ -337,16 +348,18 @@ export default function HomePage() {
     }
   };
 
-  const handleDeleteTransaction = async (id: string) => {
-    if (!window.confirm("Xóa giao dịch này?")) return;
-    try {
-      const res = await fetch(`/api/transactions/${id}`, { method: "DELETE" });
-      const data = await res.json();
-      if (data.success) await loadData();
-      else alert(data.error || "Có lỗi xảy ra");
-    } catch {
-      alert("Lỗi kết nối");
+  /** Lưu trữ mềm: gỡ khỏi danh sách ngay, báo rõ ràng, rồi đồng bộ lại dashboard. */
+  const handleArchiveTransaction = async (tx: { id: string; title: string }) => {
+    const res = await fetch(`/api/transactions/${tx.id}`, { method: "DELETE" });
+    const data = await res.json();
+    if (!data.success) {
+      throw new Error(data.error || "Có lỗi xảy ra khi lưu trữ giao dịch");
     }
+    setTransactions((prev) => prev.filter((t) => t.id !== tx.id));
+    setNotice(
+      `Đã lưu trữ giao dịch "${tx.title}". Giao dịch đã được ẩn khỏi sổ nhưng vẫn giữ lịch sử.`
+    );
+    await loadData();
   };
 
   if (loading) {
@@ -579,6 +592,23 @@ export default function HomePage() {
       />
 
       <main className="flex-1 max-w-6xl w-full mx-auto p-4 pb-24 sm:p-6 sm:pb-8 lg:p-8">
+        {notice && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="mb-4 flex items-start justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-200"
+          >
+            <p>{notice}</p>
+            <button
+              type="button"
+              onClick={() => setNotice("")}
+              aria-label="Đóng thông báo"
+              className="shrink-0 rounded-full p-1 text-emerald-700 hover:bg-emerald-100 dark:text-emerald-300 dark:hover:bg-emerald-900/50"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        )}
         {activeTab === "dashboard" && dashboardData && (
           <DashboardView
             data={dashboardData}
@@ -594,9 +624,8 @@ export default function HomePage() {
           <TransactionsView
             transactions={transactions}
             selectedOwner={selectedOwner}
-            onRefresh={() => loadData()}
             onMarkComplete={handleMarkComplete}
-            onDeleteTransaction={handleDeleteTransaction}
+            onArchiveTransaction={(tx) => setArchivingTx(tx)}
             onEditTransaction={(tx) => setEditingTx(tx)}
           />
         )}
@@ -660,6 +689,12 @@ export default function HomePage() {
         members={members}
         onClose={() => setEditingTx(null)}
         onSuccess={() => loadData()}
+      />
+
+      <ArchiveTransactionModal
+        transaction={archivingTx}
+        onClose={() => setArchivingTx(null)}
+        onConfirm={handleArchiveTransaction}
       />
 
       <MemberManagementModal

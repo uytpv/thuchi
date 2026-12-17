@@ -112,6 +112,8 @@ export async function GET() {
             income30: forecast.totals.income30EurMinor / 100,
             expense30: forecast.totals.expense30EurMinor / 100,
             net30: forecast.totals.net30EurMinor / 100,
+            todayIncome: forecast.totals.todayActualIncomeEurMinor / 100,
+            todayExpense: forecast.totals.todayActualExpenseEurMinor / 100,
             dailyBurn30: forecast.totals.dailyBurn30EurMinor / 100,
             thresholdEur: forecast.totals.thresholdEurMinor / 100,
             end30: forecast.totals.end30EurMinor / 100,

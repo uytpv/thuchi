@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { AlertTriangle, Archive, Loader2, Repeat, Wallet, X } from "lucide-react";
 import type { FamilyMember } from "./LoginModal";
 import { formatMoney } from "@/lib/money";
+import { useEscapeClose } from "@/lib/use-escape-close";
 
 interface ArchiveMemberModalProps {
   member: FamilyMember;
@@ -101,10 +102,16 @@ export const ArchiveMemberModal: React.FC<ArchiveMemberModalProps> = ({
     }
   };
 
+  // Đóng bằng Esc hoặc bấm ra ngoài.
+  useEscapeClose(true, onClose, saving);
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/60 p-4 backdrop-blur-sm"
       onClick={saving ? undefined : onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Lưu trữ ${member.name}`}
     >
       <div
         className="my-auto w-full max-w-lg rounded-3xl border border-zinc-200 bg-white p-4 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900 sm:p-5"

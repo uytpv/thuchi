@@ -9,6 +9,7 @@ import {
 } from "@/lib/schedule";
 import { evaluateAmountExpression, parseAmountToMinor } from "@/lib/money";
 import { AmountInput } from "./AmountInput";
+import { useEscapeClose } from "@/lib/use-escape-close";
 
 export interface ConfirmableTransaction {
   id: string;
@@ -71,6 +72,9 @@ export const CompleteConfirmModal: React.FC<CompleteConfirmModalProps> = ({
       );
     }
   }, [item]);
+
+  // Đóng bằng Esc hoặc bấm ra ngoài.
+  useEscapeClose(Boolean(item), onClose, loading);
 
   if (!item) return null;
 
@@ -151,8 +155,17 @@ export const CompleteConfirmModal: React.FC<CompleteConfirmModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-      <div className="bg-white dark:bg-zinc-900 rounded-3xl w-full max-w-md shadow-2xl border border-zinc-200 dark:border-zinc-800 overflow-hidden">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
+      onClick={loading ? undefined : onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Xác nhận giao dịch"
+    >
+      <div
+        className="bg-white dark:bg-zinc-900 rounded-3xl w-full max-w-md shadow-2xl border border-zinc-200 dark:border-zinc-800 overflow-hidden"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="p-4 sm:p-5 border-b border-zinc-100 dark:border-zinc-800 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <div

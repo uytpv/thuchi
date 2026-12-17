@@ -49,18 +49,16 @@ interface Transaction {
 interface TransactionsViewProps {
   transactions: Transaction[];
   selectedOwner: string;
-  onRefresh: () => void;
   onMarkComplete: (id: string, item?: Transaction) => Promise<void>;
-  onDeleteTransaction: (id: string) => Promise<void>;
+  onArchiveTransaction: (tx: Transaction) => void;
   onEditTransaction: (tx: Transaction) => void;
 }
 
 export const TransactionsView: React.FC<TransactionsViewProps> = ({
   transactions,
   selectedOwner,
-  onRefresh,
   onMarkComplete,
-  onDeleteTransaction,
+  onArchiveTransaction,
   onEditTransaction,
 }) => {
   const [filterType, setFilterType] = useState<"ALL" | "INCOME" | "EXPENSE">("ALL");
@@ -77,13 +75,12 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
   };
 
   const formatOwnerLabel = (val?: string) => {
-    if (!val) return "Chung";
-    const lower = val.toLowerCase();
+    const lower = (val ?? "").toLowerCase();
+    if (!lower || lower === "chung" || lower === "gia_dinh_chung") return "Gia đình";
     if (lower === "uy") return "Uy";
     if (lower === "hue") return "Huệ";
     if (lower === "quan") return "Quán";
-    if (lower === "chung") return "Gia đình";
-    return val;
+    return val as string;
   };
 
   const baseFiltered = useMemo(() => {
@@ -178,7 +175,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                 {tx.title}
               </span>
               <span className="text-[11px] px-2 py-0.5 rounded-full font-medium bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400">
-                {formatOwnerLabel(tx.payer)} {isExpense ? "chi" : "thu"}
+                {`${formatOwnerLabel(tx.payer)} ${isExpense ? "chi" : "thu"}`}
               </span>
               {tx.beneficiary && (
                 <span className="text-[11px] px-2 py-0.5 rounded-full font-medium bg-blue-50 dark:bg-blue-950 text-blue-600 dark:text-blue-300">
@@ -262,12 +259,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
             </button>
 
             <button
-              onClick={async () => {
-                if (confirm(`Lưu trữ giao dịch "${tx.title}"? Giao dịch sẽ được ẩn khỏi sổ nhưng vẫn giữ lịch sử.`)) {
-                  await onDeleteTransaction(tx.id);
-                  onRefresh();
-                }
-              }}
+              onClick={() => onArchiveTransaction(tx)}
               title="Lưu trữ giao dịch (không xoá cứng)"
               className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-zinc-200 px-2.5 py-1.5 text-xs font-semibold text-zinc-500 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-600 dark:border-zinc-700 dark:text-zinc-400 dark:hover:border-red-900 dark:hover:bg-red-950/40 dark:hover:text-red-400"
             >

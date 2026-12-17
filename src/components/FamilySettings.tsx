@@ -23,6 +23,7 @@ import { InviteLinkPanel } from "./InviteLinkPanel";
 import { DeviceManager } from "./DeviceManager";
 import { ArchiveMemberModal } from "./ArchiveMemberModal";
 import { PinPromptModal, type PinPromptResult } from "./PinPromptModal";
+import { useEscapeClose } from "@/lib/use-escape-close";
 
 type ArchivedMember = FamilyMember & { archivedAt?: string | null };
 
@@ -88,6 +89,10 @@ export const FamilySettings: React.FC<FamilySettingsProps> = ({
   const [pinDialog, setPinDialog] = useState<PinDialog | null>(null);
   const [resetResult, setResetResult] = useState<ResetLinkData | null>(null);
   const [resetCopied, setResetCopied] = useState(false);
+
+  // Đóng các hộp thoại phụ bằng Esc (bấm ra ngoài đã có ở lớp phủ).
+  useEscapeClose(Boolean(inviteMember), () => setInviteMember(null));
+  useEscapeClose(Boolean(resetResult), () => setResetResult(null));
 
   const [currentPin, setCurrentPin] = useState("");
   const [newPin, setNewPin] = useState("");
@@ -629,6 +634,9 @@ export const FamilySettings: React.FC<FamilySettingsProps> = ({
         <div
           className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/60 p-4 backdrop-blur-sm"
           onClick={() => setInviteMember(null)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Mời thành viên"
         >
           <div
             className="my-auto w-full max-w-md rounded-3xl border border-zinc-200 bg-white p-4 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900 sm:p-5"
@@ -694,6 +702,9 @@ export const FamilySettings: React.FC<FamilySettingsProps> = ({
         <div
           className="fixed inset-0 z-[60] flex items-center justify-center overflow-y-auto bg-black/60 p-4 backdrop-blur-sm"
           onClick={() => setResetResult(null)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Link đặt lại PIN"
         >
           <div
             className="my-auto w-full max-w-md rounded-3xl border border-zinc-200 bg-white p-5 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900"
