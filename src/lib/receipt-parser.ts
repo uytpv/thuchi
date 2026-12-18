@@ -161,6 +161,9 @@ function validateItem(item: ReceiptDraftItem, lineLabel: string, errors: string[
   return true;
 }
 
+const EMPTY_RECEIPT_MESSAGE =
+  "Không đọc được món nào. Hãy thử ảnh rõ hơn hoặc nhập tay từng món.";
+
 /**
  * Đọc chữ của một hóa đơn (từ PDF hoặc OCR).
  * Ưu tiên định dạng S-ryhmä: dòng món có thành tiền, dòng phụ bên dưới có số lượng × đơn giá.
@@ -183,7 +186,12 @@ export function parseReceiptText(text: string, currency = "EUR"): ReceiptParseRe
     if (!line) continue;
     const lineNo = i + 1;
 
-    if (STOP_RE.test(line)) break;
+    // Dòng tiêu đề (vd. "ASIAKASOMISTAJAN edut on huomioitu.") có thể bắt đầu
+    // bằng từ khóa tổng kết; chỉ dừng khi đã đọc được ít nhất một món.
+    if (STOP_RE.test(line)) {
+      if (items.length > 0) break;
+      continue;
+    }
 
     if (!receiptDate) {
       const date = parseDateFromLine(line);
@@ -241,9 +249,43 @@ export function parseReceiptText(text: string, currency = "EUR"): ReceiptParseRe
   }
 
   if (items.length === 0 && errors.length === 0) {
-    errors.push("Không đọc được món nào. Hãy thử ảnh rõ hơn hoặc nhập tay từng món.");
+    errors.push(EMPTY_RECEIPT_MESSAGE);
   }
 
+  return { items, storeName, receiptDate, errors };
+}
+
+/** Gộp kết quả đọc nhiều ảnh của cùng một bill (mỗi ảnh là một phần hoặc một tờ). */
+export function mergeReceiptParseResults(results: ReceiptParseResult[]): ReceiptParseResult {
+  const items: ReceiptDraftItem[] = [];
+  const errors: string[] = [];
+  let storeName: string | null = null;
+  let receiptDate: string | null = null;
+  let tooMany = false;
+
+  for (const result of results) {
+    if (!storeName && result.storeName) storeName = result.storeName;
+    if (!receiptDate && result.receiptDate) receiptDate = result.receiptDate;
+    for (const error of result.errors) {
+      if (result.items.length === 0 && error === EMPTY_RECEIPT_MESSAGE) continue;
+      if (!errors.includes(error)) errors.push(error);
+    }
+    for (const item of result.items) {
+      if (items.length >= RECEIPT_LIMITS.maxItems) {
+        tooMany = true;
+        break;
+      }
+      items.push(item);
+    }
+  }
+
+  if (tooMany) {
+    const message = `Hóa đơn có quá nhiều món (tối đa ${RECEIPT_LIMITS.maxItems}).`;
+    if (!errors.includes(message)) errors.push(message);
+  }
+  if (items.length === 0 && errors.length === 0) {
+    errors.push(EMPTY_RECEIPT_MESSAGE);
+  }
   return { items, storeName, receiptDate, errors };
 }
 

@@ -3,6 +3,7 @@
 
 import assert from "node:assert/strict";
 import {
+  mergeReceiptParseResults,
   normalizeProductName,
   parseReceiptCsv,
   parseReceiptText,
@@ -108,6 +109,105 @@ const genericParsed = parseReceiptText(generic, "VND");
 assert.equal(genericParsed.items.length, 2, `Generic phải đọc 2 món: ${genericParsed.errors.join("; ")}`);
 assert.equal(genericParsed.items[0].amountMinor, 120000);
 assert.equal(genericParsed.items[1].amountMinor, 45000);
+
+// Ảnh chụp màn hình điện thoại của Prisma Tuusula (OCR Tesseract fin+eng):
+// dòng "ASIAKASOMISTAJAN edut on huomioitu." nằm trước danh sách món.
+const phoneScreenshotBill1 = `17.44 O) 3 R KI ull all 080 %
+< Receipt |
+PRISMA TUUSULA
+
+Autoasemankatu 4, 04300 Tuusula
+
+01076 57600 (pvm/mpm)
+
+HOK-Elanto Liiketoiminta Oy, 1837957-3
+Avoinna ma-su 6-24
+
+Ke12  M@18359/1133 18.12.2026 13:29
+ASIAKASOMISTAJAN edut on huomioitu.
+
+VOI NORMAALISUOLAINEN 3,85
+LEIVONTAMARGARIINI LAKTOOSITON 2,85
+OIVARIINI NORMAALISUOLAINEN 3,49
+MANTELILASTU 1,95
+WANHANAJAN NAKKI 4,49
+YHTEENSÄ 16,63
+BONUSTA KERRYTTÄVÄT OSTOT 16,63
+Jäsennumero **** **8070
+
+VISA Debit: € 16,63
+Hyväksytty
+`;
+
+const screenshotParsed = parseReceiptText(phoneScreenshotBill1, "EUR");
+assert.equal(
+  screenshotParsed.errors.length,
+  0,
+  `Ảnh chụp màn hình không được có lỗi: ${screenshotParsed.errors.join("; ")}`
+);
+assert.equal(screenshotParsed.items.length, 5, "Ảnh chụp màn hình phải đọc đủ 5 món");
+assert.equal(screenshotParsed.storeName, "PRISMA TUUSULA");
+assert.equal(screenshotParsed.receiptDate, "2026-12-18");
+assert.deepEqual(
+  screenshotParsed.items.map((item) => [item.rawName, item.amountMinor]),
+  [
+    ["VOI NORMAALISUOLAINEN", 385],
+    ["LEIVONTAMARGARIINI LAKTOOSITON", 285],
+    ["OIVARIINI NORMAALISUOLAINEN", 349],
+    ["MANTELILASTU", 195],
+    ["WANHANAJAN NAKKI", 449],
+  ]
+);
+assert.equal(
+  screenshotParsed.items.reduce((sum, item) => sum + item.amountMinor, 0),
+  1663,
+  "Tổng 5 món của ảnh chụp màn hình phải là 16,63 €"
+);
+
+const phoneScreenshotBill2 = `PRISMA TUUSULA
+18.12.2026 13:39
+ASIAKASOMISTAJAN edut on huomioitu.
+
+HIIVA 0,25
+MUSTIKKA 3,59
+YHTEENSÄ 3,84
+BONUSTA KERRYTTÄVÄT OSTOT 3,84
+Jäsennumero **** **8070
+VISA Debit: € 3,84
+Hyväksytty
+`;
+
+const screenshotParsed2 = parseReceiptText(phoneScreenshotBill2, "EUR");
+assert.equal(screenshotParsed2.errors.length, 0);
+assert.equal(screenshotParsed2.items.length, 2, "Ảnh chụp màn hình thứ hai phải đọc đủ 2 món");
+assert.deepEqual(
+  screenshotParsed2.items.map((item) => [item.rawName, item.amountMinor]),
+  [
+    ["HIIVA", 25],
+    ["MUSTIKKA", 359],
+  ]
+);
+
+const mergedScreenshots = mergeReceiptParseResults([
+  screenshotParsed,
+  screenshotParsed2,
+]);
+assert.equal(mergedScreenshots.items.length, 7, "Gộp 2 ảnh phải đủ 7 món");
+assert.equal(
+  mergedScreenshots.items.reduce((sum, item) => sum + item.amountMinor, 0),
+  2047,
+  "Tổng 2 ảnh phải là 20,47 €"
+);
+assert.equal(mergedScreenshots.storeName, "PRISMA TUUSULA");
+assert.equal(mergedScreenshots.receiptDate, "2026-12-18");
+assert.equal(mergedScreenshots.errors.length, 0);
+
+// Ảnh phụ chỉ có tổng (không có món) không được làm hỏng kết quả ảnh chính.
+const emptyPart = parseReceiptText("YHTEENSÄ 16,63\n", "EUR");
+assert.equal(emptyPart.items.length, 0);
+const mergedWithEmpty = mergeReceiptParseResults([screenshotParsed, emptyPart]);
+assert.equal(mergedWithEmpty.items.length, 5);
+assert.equal(mergedWithEmpty.errors.length, 0);
 
 assert.equal(normalizeProductName("  BANAANI   CHIQUITA "), "banaani chiquita");
 assert.equal(normalizeProductName("TÄYSMAITO LAKTOOSITON"), "taysmaito laktoositon");

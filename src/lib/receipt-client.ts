@@ -3,6 +3,7 @@
 // Các thư viện được tải lười từ CDN khi người dùng thực sự chọn file; ảnh không rời thiết bị.
 
 import {
+  mergeReceiptParseResults,
   parseReceiptCsv,
   parseReceiptText,
   type ReceiptParseResult,
@@ -279,11 +280,11 @@ type TesseractGlobal = {
 
 const TESSERACT_SCRIPT = "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";
 
-async function extractImageText(
+async function extractImageTexts(
   files: File[],
   onProgress: (message: string) => void,
   controller: ReceiptReadController
-): Promise<string> {
+): Promise<string[]> {
   onProgress("Đang tải bộ đọc ảnh…");
   await loadScript(TESSERACT_SCRIPT);
   if (controller.cancelled) throw new ReceiptCancelledError();
@@ -328,7 +329,7 @@ async function extractImageText(
       if (controller.cancelled) throw new ReceiptCancelledError();
       texts.push(result.data.text ?? "");
     }
-    return texts.join("\n");
+    return texts;
   } catch (error) {
     if (controller.cancelled) throw new ReceiptCancelledError();
     throw error;
@@ -381,9 +382,11 @@ export async function readReceiptFiles(
     try {
       const images = await renderPdfPagesToImages(files[0], onProgress, controller);
       if (controller.cancelled) throw new ReceiptCancelledError();
-      const ocrText = await extractImageText(images, onProgress, controller);
+      const ocrTexts = await extractImageTexts(images, onProgress, controller);
       onProgress("Đang phân tích hóa đơn…");
-      const ocrParsed = parseReceiptText(ocrText, currency);
+      const ocrParsed = mergeReceiptParseResults(
+        ocrTexts.map((ocrText) => parseReceiptText(ocrText, currency))
+      );
       if (ocrParsed.items.length > 0) {
         return { ...ocrParsed, sourceType: "PDF" };
       }
@@ -405,7 +408,10 @@ export async function readReceiptFiles(
     return { ...parsed, sourceType: "PDF" };
   }
 
-  const text = await extractImageText(files, onProgress, controller);
+  const texts = await extractImageTexts(files, onProgress, controller);
   onProgress("Đang phân tích hóa đơn…");
-  return { ...parseReceiptText(text, currency), sourceType: "IMAGE" };
+  return {
+    ...mergeReceiptParseResults(texts.map((text) => parseReceiptText(text, currency))),
+    sourceType: "IMAGE",
+  };
 }
