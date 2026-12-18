@@ -291,12 +291,18 @@ export default function HomePage() {
 
       if (item.scheduledItemId) {
         // Ghi nhận một kỳ của khoản định kỳ (có thể trả một phần)
+        const normalizedType =
+          item.type === "PLANNED_EXPENSE"
+            ? "EXPENSE"
+            : item.type === "PLANNED_INCOME"
+            ? "INCOME"
+            : item.type;
         res = await fetch("/api/transactions", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             title: item.title,
-            type: item.type,
+            type: normalizedType,
             amount: payment?.amount ?? item.amount,
             currency: item.currency || "EUR",
             payer: item.payer,
@@ -304,7 +310,7 @@ export default function HomePage() {
             accountId: item.accountId || item.account?.id,
             toAccountId: item.toAccountId || undefined,
             toAmount:
-              item.type === "TRANSFER" && item.toAmountMinor != null
+              normalizedType === "TRANSFER" && item.toAmountMinor != null
                 ? item.toAmountMinor / 10 ** ((item.toCurrency ?? "EUR") === "VND" ? 0 : 2)
                 : undefined,
             categoryId: item.categoryId || undefined,

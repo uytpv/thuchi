@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from "react";
-import { X, Check, Calendar, TrendingDown, TrendingUp } from "lucide-react";
+import { X, Check, Calendar, TrendingDown, TrendingUp, ArrowRightLeft } from "lucide-react";
 import {
   getLocalTodayISO,
   isoToDDMMYYYY,
@@ -78,7 +78,16 @@ export const CompleteConfirmModal: React.FC<CompleteConfirmModalProps> = ({
 
   if (!item) return null;
 
-  const isExpense = item.type === "EXPENSE";
+  // Sự kiện dự báo của giao dịch dự kiến có kiểu PLANNED_INCOME/PLANNED_EXPENSE;
+  // quy về INCOME/EXPENSE để nhãn, dấu tiền và chiều cộng/trừ luôn đúng.
+  const normalizedType =
+    item.type === "PLANNED_EXPENSE"
+      ? "EXPENSE"
+      : item.type === "PLANNED_INCOME"
+      ? "INCOME"
+      : item.type;
+  const isExpense = normalizedType === "EXPENSE";
+  const isTransfer = normalizedType === "TRANSFER";
   const isScheduled = Boolean(item.scheduledItemId);
   const digits = item.currency === "VND" ? 0 : 2;
   const totalAmount =
@@ -127,7 +136,13 @@ export const CompleteConfirmModal: React.FC<CompleteConfirmModalProps> = ({
     }
 
     if (payMinor === null || !Number.isFinite(payValue) || payValue <= 0) {
-      alert(isExpense ? "Số tiền đã chi không hợp lệ" : "Số tiền đã thu không hợp lệ");
+      alert(
+        isTransfer
+          ? "Số tiền chuyển không hợp lệ"
+          : isExpense
+          ? "Số tiền đã chi không hợp lệ"
+          : "Số tiền đã thu không hợp lệ"
+      );
       return;
     }
     if (payMinor > itemMinor) {
@@ -170,19 +185,27 @@ export const CompleteConfirmModal: React.FC<CompleteConfirmModalProps> = ({
           <div className="flex items-center gap-2">
             <div
               className={`w-8 h-8 rounded-xl flex items-center justify-center ${
-                isExpense
+                isTransfer
+                  ? "bg-blue-100 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400"
+                  : isExpense
                   ? "bg-red-100 text-red-600 dark:bg-red-950/60 dark:text-red-400"
                   : "bg-emerald-100 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400"
               }`}
             >
-              {isExpense ? (
+              {isTransfer ? (
+                <ArrowRightLeft className="w-4 h-4" />
+              ) : isExpense ? (
                 <TrendingDown className="w-4 h-4" />
               ) : (
                 <TrendingUp className="w-4 h-4" />
               )}
             </div>
             <h2 className="font-bold text-base text-zinc-900 dark:text-zinc-50">
-              {isExpense ? "Xác nhận đã chi" : "Xác nhận đã thu"}
+              {isTransfer
+                ? "Xác nhận chuyển tiền"
+                : isExpense
+                ? "Xác nhận đã chi"
+                : "Xác nhận đã thu"}
             </h2>
           </div>
           <button
@@ -206,12 +229,14 @@ export const CompleteConfirmModal: React.FC<CompleteConfirmModalProps> = ({
               </span>
               <span
                 className={`font-black text-sm ${
-                  isExpense
+                  isTransfer
+                    ? "text-blue-600 dark:text-blue-400"
+                    : isExpense
                     ? "text-red-600 dark:text-red-400"
                     : "text-emerald-600 dark:text-emerald-400"
                 }`}
               >
-                {isExpense ? "-" : "+"}
+                {isTransfer ? "" : isExpense ? "-" : "+"}
                 {formatAmount(item.amount, item.currency)}
               </span>
             </div>
@@ -231,7 +256,11 @@ export const CompleteConfirmModal: React.FC<CompleteConfirmModalProps> = ({
           <div className="space-y-3">
             <div>
               <label className="block text-xs font-semibold text-zinc-600 dark:text-zinc-400 mb-1.5">
-                {isExpense ? `Số tiền đã chi lần này (${item.currency}) *` : `Số tiền đã thu lần này (${item.currency}) *`}
+                {isTransfer
+                  ? `Số tiền chuyển lần này (${item.currency}) *`
+                  : isExpense
+                  ? `Số tiền đã chi lần này (${item.currency}) *`
+                  : `Số tiền đã thu lần này (${item.currency}) *`}
               </label>
               <AmountInput
                 required
@@ -325,7 +354,7 @@ export const CompleteConfirmModal: React.FC<CompleteConfirmModalProps> = ({
             <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-1.5">
               {item.account?.name
                 ? `Sau khi xác nhận, số tiền sẽ được ${
-                    isExpense ? "trừ khỏi" : "cộng vào"
+                    isTransfer ? "chuyển khỏi" : isExpense ? "trừ khỏi" : "cộng vào"
                   } ví ${item.account.name}.`
                 : "Giao dịch sẽ chuyển sang trạng thái Đã thực hiện."}
             </p>
@@ -348,6 +377,8 @@ export const CompleteConfirmModal: React.FC<CompleteConfirmModalProps> = ({
               <span>
                 {loading
                   ? "Đang xử lý..."
+                  : isTransfer
+                  ? "Xác nhận chuyển"
                   : isExpense
                   ? "Xác nhận đã chi"
                   : "Xác nhận đã thu"}

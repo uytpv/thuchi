@@ -701,6 +701,7 @@ const DashboardView: React.FC<Props> = ({
                           onMarkComplete(event.id, {
                             ...event,
                             title: event.label,
+                            expectedDate: event.date,
                           } as unknown as Record<string, unknown>)
                         }
                         className="text-[10px] text-zinc-400 hover:text-blue-600"
