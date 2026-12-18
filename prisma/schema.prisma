@@ -17,78 +17,81 @@ datasource db {
 }
 
 model Family {
-  id           String   @id @default(cuid())
-  name         String
-  inviteCode   String   @unique
-  timezone     String   @default("Europe/Helsinki")
-  currency     String   @default("EUR")
-  eurVndRate   Int      @default(27000) // 1 EUR = ? VND
-  warningThresholdMinor Int @default(20000) // ngưỡng an toàn mặc định cho mọi ví (200,00 €)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  id                    String   @id @default(cuid())
+  name                  String
+  inviteCode            String   @unique
+  timezone              String   @default("Europe/Helsinki")
+  currency              String   @default("EUR")
+  eurVndRate            Int      @default(27000) // 1 EUR = ? VND
+  warningThresholdMinor Int      @default(20000) // ngưỡng an toàn mặc định cho mọi ví (200,00 €)
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
 
-  users           User[]
-  accounts        Account[]
-  categories      Category[]
-  scheduledItems  ScheduledItem[]
-  transactions    Transaction[]
-  alerts          Alert[]
-  importBatches   ImportBatch[]
-  occurrenceEdits OccurrenceOverride[]
+  users             User[]
+  accounts          Account[]
+  categories        Category[]
+  scheduledItems    ScheduledItem[]
+  transactions      Transaction[]
+  alerts            Alert[]
+  importBatches     ImportBatch[]
+  occurrenceEdits   OccurrenceOverride[]
   transactionAudits TransactionAudit[]
-  inviteTokens    InviteToken[]
-  trustedDevices  TrustedDevice[]
-  auditLogs       FamilyAudit[]
+  inviteTokens      InviteToken[]
+  trustedDevices    TrustedDevice[]
+  auditLogs         FamilyAudit[]
+  receipts          Receipt[]
+  receiptItems      ReceiptItem[]
+  products          Product[]
 }
 
 model User {
-  id        String    @id @default(cuid())
-  familyId  String
-  family    Family    @relation(fields: [familyId], references: [id], onDelete: Cascade)
-  username  String
-  name      String
-  role      String    @default("ADULT") // OWNER, ADULT, CHILD, BUSINESS
-  pinHash   String
-  avatar    String?   @default("👨")
-  color     String?   @default("blue")
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
+  id         String    @id @default(cuid())
+  familyId   String
+  family     Family    @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  username   String
+  name       String
+  role       String    @default("ADULT") // OWNER, ADULT, CHILD, BUSINESS
+  pinHash    String
+  avatar     String?   @default("👨")
+  color      String?   @default("blue")
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
   archivedAt DateTime?
 
-  accounts          Account[]
-  paidTransactions  Transaction[]    @relation("Payer")
-  receivedTransactions Transaction[] @relation("Beneficiary")
-  paidScheduled     ScheduledItem[]  @relation("ScheduledPayer")
-  receivedScheduled ScheduledItem[]  @relation("ScheduledBeneficiary")
-  importBatches     ImportBatch[]
-  transactionAudits TransactionAudit[]
-  invitesReceived   InviteToken[]      @relation("InviteMember")
-  invitesCreated    InviteToken[]      @relation("InviteCreator")
-  trustedDevices    TrustedDevice[]
-  auditLogs         FamilyAudit[]      @relation("FamilyAuditActor")
+  accounts             Account[]
+  paidTransactions     Transaction[]      @relation("Payer")
+  receivedTransactions Transaction[]      @relation("Beneficiary")
+  paidScheduled        ScheduledItem[]    @relation("ScheduledPayer")
+  receivedScheduled    ScheduledItem[]    @relation("ScheduledBeneficiary")
+  importBatches        ImportBatch[]
+  transactionAudits    TransactionAudit[]
+  invitesReceived      InviteToken[]      @relation("InviteMember")
+  invitesCreated       InviteToken[]      @relation("InviteCreator")
+  trustedDevices       TrustedDevice[]
+  auditLogs            FamilyAudit[]      @relation("FamilyAuditActor")
 
   @@unique([familyId, username])
   @@index([familyId])
 }
 
 model Account {
-  id                  String    @id @default(cuid())
-  familyId            String
-  family              Family    @relation(fields: [familyId], references: [id], onDelete: Cascade)
-  name                String
-  ownerId             String?
-  owner               User?     @relation(fields: [ownerId], references: [id], onDelete: SetNull)
-  currency            String    @default("EUR")
-  initialBalanceMinor Int       @default(0)
-  reservedAmountMinor Int       @default(0) // tiền đã để dành, không tính vào "an toàn để chi"
+  id                    String    @id @default(cuid())
+  familyId              String
+  family                Family    @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  name                  String
+  ownerId               String?
+  owner                 User?     @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+  currency              String    @default("EUR")
+  initialBalanceMinor   Int       @default(0)
+  reservedAmountMinor   Int       @default(0) // tiền đã để dành, không tính vào "an toàn để chi"
   warningThresholdMinor Int? // ngưỡng an toàn riêng của ví (null = dùng mặc định family)
-  icon                String?
-  accountNumber       String?
-  color               String?   @default("blue")
-  sortOrder           Int       @default(0)
-  archivedAt          DateTime?
-  createdAt           DateTime  @default(now())
-  updatedAt           DateTime  @updatedAt
+  icon                  String?
+  accountNumber         String?
+  color                 String?   @default("blue")
+  sortOrder             Int       @default(0)
+  archivedAt            DateTime?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
 
   transactionsIn  Transaction[]   @relation("FromAccount")
   transactionsOut Transaction[]   @relation("ToAccount")
@@ -100,17 +103,17 @@ model Account {
 }
 
 model Category {
-  id        String    @id @default(cuid())
-  familyId  String
-  family    Family    @relation(fields: [familyId], references: [id], onDelete: Cascade)
-  name      String
-  type      String // INCOME, EXPENSE
-  icon      String?
-  color     String?   @default("gray")
-  sortOrder Int       @default(0)
+  id         String    @id @default(cuid())
+  familyId   String
+  family     Family    @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  name       String
+  type       String // INCOME, EXPENSE
+  icon       String?
+  color      String?   @default("gray")
+  sortOrder  Int       @default(0)
   archivedAt DateTime?
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
 
   transactions   Transaction[]
   scheduledItems ScheduledItem[]
@@ -120,16 +123,16 @@ model Category {
 }
 
 model ScheduledItem {
-  id        String @id @default(cuid())
-  familyId  String
-  family    Family @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  id       String @id @default(cuid())
+  familyId String
+  family   Family @relation(fields: [familyId], references: [id], onDelete: Cascade)
 
-  title     String
-  type      String // INCOME, EXPENSE, TRANSFER
-  amountMinor Int
-  amountMode  String @default("FIXED") // FIXED, ESTIMATED, LEARNED
-  currency    String @default("EUR")
-  fxToEur     Float  @default(1) // giá trị 1 minor unit quy ra EUR minor unit tại thời điểm tạo
+  title         String
+  type          String // INCOME, EXPENSE, TRANSFER
+  amountMinor   Int
+  amountMode    String @default("FIXED") // FIXED, ESTIMATED, LEARNED
+  currency      String @default("EUR")
+  fxToEur       Float  @default(1) // giá trị 1 minor unit quy ra EUR minor unit tại thời điểm tạo
   // Chuyển tiền khác tiền tệ: số tiền nhận được ở ví đích (đơn vị của ví đích)
   toAmountMinor Int?
 
@@ -139,21 +142,21 @@ model ScheduledItem {
   toAccount   Account? @relation("ScheduledToAccount", fields: [toAccountId], references: [id], onDelete: SetNull)
 
   payerId       String?
-  payer         User? @relation("ScheduledPayer", fields: [payerId], references: [id], onDelete: SetNull)
+  payer         User?   @relation("ScheduledPayer", fields: [payerId], references: [id], onDelete: SetNull)
   beneficiaryId String?
-  beneficiary   User? @relation("ScheduledBeneficiary", fields: [beneficiaryId], references: [id], onDelete: SetNull)
+  beneficiary   User?   @relation("ScheduledBeneficiary", fields: [beneficiaryId], references: [id], onDelete: SetNull)
 
   // Chu kỳ
-  recurrence     String // NONE, WEEKLY, BIWEEKLY, MONTHLY, MULTI_DAY_MONTHLY, QUARTERLY, YEARLY
-  dayOfWeek      Int? // 1 = Thứ Hai ... 7 = Chủ Nhật (WEEKLY / BIWEEKLY)
-  daysOfMonth    Int[] @default([]) // MONTHLY / MULTI_DAY_MONTHLY / QUARTERLY / YEARLY
-  monthOfYear    Int? // YEARLY: 1-12
-  startDate      String // YYYY-MM-DD
-  endType        String @default("NEVER") // NEVER, COUNT, UNTIL_DATE
-  endCount       Int?
-  endDate        String?
-  skipDates      String[] @default([]) // các kỳ bị bỏ, "YYYY-MM-DD"
-  shiftToBusinessDay Boolean @default(true) // dời hạn rơi vào cuối tuần / lễ Phần Lan
+  recurrence         String // NONE, WEEKLY, BIWEEKLY, MONTHLY, MULTI_DAY_MONTHLY, QUARTERLY, YEARLY
+  dayOfWeek          Int? // 1 = Thứ Hai ... 7 = Chủ Nhật (WEEKLY / BIWEEKLY)
+  daysOfMonth        Int[]    @default([]) // MONTHLY / MULTI_DAY_MONTHLY / QUARTERLY / YEARLY
+  monthOfYear        Int? // YEARLY: 1-12
+  startDate          String // YYYY-MM-DD
+  endType            String   @default("NEVER") // NEVER, COUNT, UNTIL_DATE
+  endCount           Int?
+  endDate            String?
+  skipDates          String[] @default([]) // các kỳ bị bỏ, "YYYY-MM-DD"
+  shiftToBusinessDay Boolean  @default(true) // dời hạn rơi vào cuối tuần / lễ Phần Lan
 
   // Hóa đơn
   payeeName      String?
@@ -178,18 +181,18 @@ model ScheduledItem {
 }
 
 model OccurrenceOverride {
-  id              String @id @default(cuid())
+  id              String        @id @default(cuid())
   familyId        String
-  family          Family @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  family          Family        @relation(fields: [familyId], references: [id], onDelete: Cascade)
   scheduledItemId String
   scheduledItem   ScheduledItem @relation(fields: [scheduledItemId], references: [id], onDelete: Cascade)
   occurrenceDate  String // YYYY-MM-DD (ngày gốc của kỳ)
   amountMinor     Int? // số tiền thực của kỳ này (khi hóa đơn về)
-  skipped         Boolean @default(false)
+  skipped         Boolean       @default(false)
   deferredDate    String? // ngày hẹn trả phần còn lại (khi trả một phần)
   note            String?
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
 
   @@unique([scheduledItemId, occurrenceDate])
   @@index([familyId])
@@ -200,12 +203,12 @@ model Transaction {
   familyId String
   family   Family @relation(fields: [familyId], references: [id], onDelete: Cascade)
 
-  title    String
-  type     String // INCOME, EXPENSE, TRANSFER
-  amountMinor Int
-  currency    String @default("EUR")
-  fxToEur     Float  @default(1)
-  amountEurMinor Int @default(0)
+  title          String
+  type           String // INCOME, EXPENSE, TRANSFER
+  amountMinor    Int
+  currency       String @default("EUR")
+  fxToEur        Float  @default(1)
+  amountEurMinor Int    @default(0)
   toAmountMinor  Int? // số tiền nhận ở ví đích khi chuyển khác tiền tệ
 
   accountId   String?
@@ -214,9 +217,9 @@ model Transaction {
   toAccount   Account? @relation("ToAccount", fields: [toAccountId], references: [id], onDelete: SetNull)
 
   payerId       String?
-  payer         User? @relation("Payer", fields: [payerId], references: [id], onDelete: SetNull)
+  payer         User?   @relation("Payer", fields: [payerId], references: [id], onDelete: SetNull)
   beneficiaryId String?
-  beneficiary   User? @relation("Beneficiary", fields: [beneficiaryId], references: [id], onDelete: SetNull)
+  beneficiary   User?   @relation("Beneficiary", fields: [beneficiaryId], references: [id], onDelete: SetNull)
 
   expectedDate String? // YYYY-MM-DD — ngày dự kiến
   actualDate   String? // YYYY-MM-DD — ngày thực hiện
@@ -240,10 +243,11 @@ model Transaction {
   externalKey   String? // chống trùng khi import: hash(ngày|số tiền|mô tả)
 
   archivedAt DateTime?
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
 
-  audits TransactionAudit[]
+  audits  TransactionAudit[]
+  receipt Receipt?
 
   @@unique([familyId, externalKey])
   @@index([familyId, status, expectedDate])
@@ -255,52 +259,52 @@ model Transaction {
 /// Nhật ký sửa đổi giao dịch: ai sửa, khi nào, từ giá trị nào sang giá trị nào.
 /// Không bao giờ xoá cứng giao dịch — chỉ lưu trữ — để giữ dấu vết kiểm toán.
 model TransactionAudit {
-  id            String   @id @default(cuid())
+  id            String      @id @default(cuid())
   familyId      String
-  family        Family   @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  family        Family      @relation(fields: [familyId], references: [id], onDelete: Cascade)
   transactionId String
   transaction   Transaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
   action        String // CREATE, UPDATE, ARCHIVE
   actorId       String?
-  actor         User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  actor         User?       @relation(fields: [actorId], references: [id], onDelete: SetNull)
   before        Json?
   after         Json?
   note          String?
-  createdAt     DateTime @default(now())
+  createdAt     DateTime    @default(now())
 
   @@index([familyId, createdAt])
   @@index([transactionId, createdAt])
 }
 
 model Alert {
-  id        String   @id @default(cuid())
+  id        String    @id @default(cuid())
   familyId  String
-  family    Family   @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  family    Family    @relation(fields: [familyId], references: [id], onDelete: Cascade)
   kind      String // DEFICIT, LOW_BALANCE, LARGE_EXPENSE, INFO
-  severity  String   @default("WARNING") // INFO, WARNING, CRITICAL
+  severity  String    @default("WARNING") // INFO, WARNING, CRITICAL
   title     String
   message   String
   accountId String?
   dueDate   String?
   readAt    DateTime?
-  createdAt DateTime @default(now())
+  createdAt DateTime  @default(now())
 
   @@index([familyId, createdAt])
 }
 
 model ImportBatch {
-  id          String   @id @default(cuid())
-  familyId    String
-  family      Family   @relation(fields: [familyId], references: [id], onDelete: Cascade)
-  accountId   String
-  account     Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
-  createdById String?
-  createdBy   User?    @relation(fields: [createdById], references: [id], onDelete: SetNull)
-  fileName    String
-  rowCount    Int      @default(0)
-  importedCount Int    @default(0)
-  skippedCount  Int    @default(0)
-  createdAt   DateTime @default(now())
+  id            String   @id @default(cuid())
+  familyId      String
+  family        Family   @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  accountId     String
+  account       Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  createdById   String?
+  createdBy     User?    @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  fileName      String
+  rowCount      Int      @default(0)
+  importedCount Int      @default(0)
+  skippedCount  Int      @default(0)
+  createdAt     DateTime @default(now())
 
   transactions Transaction[]
 
@@ -310,19 +314,19 @@ model ImportBatch {
 /// Link mời dùng một lần cho từng thành viên: mở link là đặt PIN và vào luôn.
 /// Chỉ lưu hash của token; token gốc nằm trong link gửi cho thành viên.
 model InviteToken {
-  id          String   @id @default(cuid())
+  id          String    @id @default(cuid())
   familyId    String
-  family      Family   @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  family      Family    @relation(fields: [familyId], references: [id], onDelete: Cascade)
   userId      String
-  user        User     @relation("InviteMember", fields: [userId], references: [id], onDelete: Cascade)
+  user        User      @relation("InviteMember", fields: [userId], references: [id], onDelete: Cascade)
   createdById String?
-  createdBy   User?    @relation("InviteCreator", fields: [createdById], references: [id], onDelete: SetNull)
-  tokenHash   String   @unique
+  createdBy   User?     @relation("InviteCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  tokenHash   String    @unique
   /// INVITE = đặt PIN lần đầu; RESET = chủ nhà tạo link đặt lại PIN.
-  purpose     String   @default("INVITE")
+  purpose     String    @default("INVITE")
   expiresAt   DateTime
   usedAt      DateTime?
-  createdAt   DateTime @default(now())
+  createdAt   DateTime  @default(now())
 
   @@index([familyId, createdAt])
   @@index([userId])
@@ -331,16 +335,16 @@ model InviteToken {
 /// Thiết bị tin cậy: sau lần đăng nhập đầu, thiết bị giữ token dài hạn
 /// để vào thẳng bằng một chạm. Có thể thu hồi từng thiết bị.
 model TrustedDevice {
-  id         String   @id @default(cuid())
+  id         String    @id @default(cuid())
   familyId   String
-  family     Family   @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  family     Family    @relation(fields: [familyId], references: [id], onDelete: Cascade)
   userId     String
-  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  tokenHash  String   @unique
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash  String    @unique
   label      String?
   userAgent  String?
-  createdAt  DateTime @default(now())
-  lastUsedAt DateTime @default(now())
+  createdAt  DateTime  @default(now())
+  lastUsedAt DateTime  @default(now())
   expiresAt  DateTime
   revokedAt  DateTime?
 
@@ -369,11 +373,70 @@ model FamilyAudit {
 /// Giới hạn tần suất dùng chung giữa các tiến trình serverless.
 /// Khoá gồm phạm vi + IP/băm tên đăng nhập; tự dọn bản ghi cũ định kỳ.
 model RateLimit {
-  key          String   @id
-  count        Int      @default(0)
+  key          String    @id
+  count        Int       @default(0)
   windowStart  DateTime
   blockedUntil DateTime?
-  updatedAt    DateTime @updatedAt
+  updatedAt    DateTime  @updatedAt
 
   @@index([updatedAt])
+}
+
+/// Chi tiết hóa đơn gắn 1-1 với một giao dịch chi.
+/// File gốc không được lưu; chỉ các món người dùng đã duyệt.
+model Receipt {
+  id            String        @id @default(cuid())
+  familyId      String
+  family        Family        @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  transactionId String        @unique
+  transaction   Transaction   @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  storeName     String?
+  receiptDate   String?
+  totalMinor    Int
+  currency      String        @default("EUR")
+  sourceType    String
+  contentHash   String?
+  createdById   String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  items         ReceiptItem[]
+
+  @@index([familyId, receiptDate])
+  @@index([familyId, contentHash])
+}
+
+/// Một dòng món trên hóa đơn. amountMinor là số dùng để tổng hợp,
+/// âm nếu là dòng giảm giá.
+model ReceiptItem {
+  id             String   @id @default(cuid())
+  familyId       String
+  family         Family   @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  receiptId      String
+  receipt        Receipt  @relation(fields: [receiptId], references: [id], onDelete: Cascade)
+  productId      String?
+  product        Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  rawName        String
+  quantity       Float?
+  unit           String?
+  unitPriceMinor Int?
+  amountMinor    Int
+  sortOrder      Int      @default(0)
+
+  @@index([familyId, productId])
+  @@index([receiptId, sortOrder])
+}
+
+/// Món đã chuẩn hóa trong phạm vi một nhà, dùng để gộp các lần mua.
+model Product {
+  id             String        @id @default(cuid())
+  familyId       String
+  family         Family        @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  name           String
+  normalizedName String
+  aliases        String[]      @default([])
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  items          ReceiptItem[]
+
+  @@unique([familyId, normalizedName])
 }

@@ -15,6 +15,9 @@ export type FamilyExport = {
   scheduledItems: Record<string, unknown>[];
   occurrenceOverrides: Record<string, unknown>[];
   transactions: Record<string, unknown>[];
+  receipts: Record<string, unknown>[];
+  receiptItems: Record<string, unknown>[];
+  products: Record<string, unknown>[];
   alerts: Record<string, unknown>[];
   importBatches: Record<string, unknown>[];
 };
@@ -23,7 +26,7 @@ export async function buildFamilyExport(familyId: string): Promise<FamilyExport>
   const family = await prisma.family.findUnique({ where: { id: familyId } });
   if (!family) throw new Error("Không tìm thấy nhà");
 
-  const [users, accounts, categories, scheduledItems, overrides, transactions, alerts, importBatches] =
+  const [users, accounts, categories, scheduledItems, overrides, transactions, alerts, importBatches, receipts, receiptItems, products] =
     await Promise.all([
       prisma.user.findMany({
         where: { familyId },
@@ -46,6 +49,12 @@ export async function buildFamilyExport(familyId: string): Promise<FamilyExport>
       prisma.transaction.findMany({ where: { familyId }, orderBy: { createdAt: "asc" } }),
       prisma.alert.findMany({ where: { familyId }, orderBy: { createdAt: "asc" } }),
       prisma.importBatch.findMany({ where: { familyId }, orderBy: { createdAt: "asc" } }),
+      prisma.receipt.findMany({ where: { familyId }, orderBy: { createdAt: "asc" } }),
+      prisma.receiptItem.findMany({
+        where: { familyId },
+        orderBy: [{ receiptId: "asc" }, { sortOrder: "asc" }],
+      }),
+      prisma.product.findMany({ where: { familyId }, orderBy: { createdAt: "asc" } }),
     ]);
 
   return {
@@ -69,6 +78,9 @@ export async function buildFamilyExport(familyId: string): Promise<FamilyExport>
     scheduledItems,
     occurrenceOverrides: overrides,
     transactions,
+    receipts,
+    receiptItems,
+    products,
     alerts,
     importBatches,
   };

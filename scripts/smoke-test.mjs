@@ -853,6 +853,397 @@ let partialScheduledId = "";
   }
 }
 
+// 15b. Chi tiết hóa đơn đi chợ (bill)
+// Fixture đúng mục 8 của spec: 11 món, tổng 26,68 € (2668 minor unit).
+const receiptFixtureItems = [
+  { rawName: "CHILI NUTS", quantity: null, unit: null, unitPriceMinor: null, amountMinor: 279 },
+  { rawName: "XTRA VEHNÄPAAHTO 500G", quantity: null, unit: null, unitPriceMinor: null, amountMinor: 98 },
+  { rawName: "KLEMENTIINI", quantity: 0.788, unit: "kg", unitPriceMinor: 79, amountMinor: 62 },
+  { rawName: "BANAANI CHIQUITA", quantity: 1.434, unit: "kg", unitPriceMinor: 151, amountMinor: 217 },
+  { rawName: "ORIGINAL PIPARKAKKU", quantity: 2, unit: "kpl", unitPriceMinor: 265, amountMinor: 530 },
+  { rawName: "OMENA RED DELICIOUS", quantity: 0.697, unit: "kg", unitPriceMinor: 79, amountMinor: 55 },
+  { rawName: "ISOT VAPAAN KANAN MUNAT L15", quantity: null, unit: null, unitPriceMinor: null, amountMinor: 435 },
+  { rawName: "KM YLEISPERUNA 2KG", quantity: null, unit: null, unitPriceMinor: null, amountMinor: 127 },
+  { rawName: "PERSIMON", quantity: 1.14, unit: "kg", unitPriceMinor: 239, amountMinor: 273 },
+  { rawName: "TÄYSMAITO LAKTOOSITON UHT", quantity: 2, unit: "kpl", unitPriceMinor: 199, amountMinor: 398 },
+  { rawName: "KAURAJUOMA IKAFFE", quantity: null, unit: null, unitPriceMinor: null, amountMinor: 194 },
+];
+let billTxId = "";
+let billProductId = "";
+let secondBillTxId = "";
+let mismatchBillTxId = "";
+{
+  const created = await api("/api/transactions", {
+    method: "POST",
+    body: JSON.stringify({
+      title: "Đi chợ smoke test",
+      type: "EXPENSE",
+      amount: 26.68,
+      currency: "EUR",
+      accountId,
+      status: "COMPLETED",
+      actualDate: today,
+    }),
+  });
+  billTxId = created.data.data?.id ?? "";
+  ok(
+    "Bill: tạo giao dịch chi đã hoàn thành",
+    created.data.success && Boolean(billTxId),
+    created.data.error ?? ""
+  );
+
+  const before = await api(`/api/transactions/${billTxId}/receipt`);
+  ok("Bill: giao dịch chưa có chi tiết trả null", before.data.success && before.data.data === null);
+
+  const saved = await api(`/api/transactions/${billTxId}/receipt`, {
+    method: "PUT",
+    body: JSON.stringify({
+      storeName: "PRISMA TUUSULA",
+      receiptDate: today,
+      currency: "EUR",
+      sourceType: "MANUAL",
+      items: receiptFixtureItems,
+    }),
+  });
+  ok(
+    "Bill: lưu 11 món, tổng 26,68 €",
+    saved.data.success &&
+      saved.data.data?.items?.length === 11 &&
+      saved.data.data?.totalMinor === 2668,
+    saved.data.error ?? `total=${saved.data.data?.totalMinor}`
+  );
+  billProductId =
+    saved.data.data?.items?.find((item) => item.rawName === "BANAANI CHIQUITA")?.productId ?? "";
+
+  const list = await api("/api/transactions");
+  const row = list.data.data?.find((t) => t.id === billTxId);
+  ok(
+    "Bill: dòng giao dịch hiện 11 món và giữ nguyên số tiền",
+    row?.receipt?.itemCount === 11 &&
+      row?.receipt?.totalMinor === 2668 &&
+      row?.amountMinor === 2668,
+    JSON.stringify(row?.receipt ?? null)
+  );
+
+  const stats = await api(`/api/products/stats?from=${today}&to=${today}`);
+  const banana = stats.data.data?.products?.find((p) => p.name === "BANAANI CHIQUITA");
+  ok(
+    "Bill: Món đã mua có BANAANI CHIQUITA 2,17 €",
+    stats.data.success &&
+      banana?.totalMinor === 217 &&
+      banana?.purchaseCount === 1 &&
+      banana?.purchases?.[0]?.receiptId === saved.data.data?.id,
+    `total=${banana?.totalMinor ?? "?"}`
+  );
+  ok(
+    "Bill: tổng món và tổng chi đi chợ cùng kỳ",
+    stats.data.data?.totals?.items?.find((t) => t.currency === "EUR")?.totalMinor === 2668 &&
+      stats.data.data?.totals?.transactions?.find((t) => t.currency === "EUR")?.totalMinor === 2668
+  );
+
+  const editedItems = receiptFixtureItems.map((item) =>
+    item.rawName === "CHILI NUTS" ? { ...item, amountMinor: 299 } : item
+  );
+  const edited = await api(`/api/transactions/${billTxId}/receipt`, {
+    method: "PUT",
+    body: JSON.stringify({
+      storeName: "PRISMA TUUSULA",
+      receiptDate: today,
+      currency: "EUR",
+      sourceType: "MANUAL",
+      items: editedItems,
+    }),
+  });
+  ok(
+    "Bill: sửa một món, tổng cập nhật ngay",
+    edited.data.success && edited.data.data?.totalMinor === 2688,
+    `total=${edited.data.data?.totalMinor}`
+  );
+
+  const afterEdit = await api("/api/transactions");
+  const afterEditRow = afterEdit.data.data?.find((t) => t.id === billTxId);
+  ok(
+    "Bill: số tiền giao dịch không đổi sau khi sửa bill",
+    afterEditRow?.amountMinor === 2668 && afterEditRow?.receipt?.totalMinor === 2688
+  );
+}
+
+// 15c. Bill thứ hai cùng món + đổi tên Product
+{
+  const created = await api("/api/transactions", {
+    method: "POST",
+    body: JSON.stringify({
+      title: "Đi chợ smoke test 2",
+      type: "EXPENSE",
+      amount: 2.17,
+      currency: "EUR",
+      accountId,
+      status: "COMPLETED",
+      actualDate: today,
+    }),
+  });
+  secondBillTxId = created.data.data?.id ?? "";
+  const saved = await api(`/api/transactions/${secondBillTxId}/receipt`, {
+    method: "PUT",
+    body: JSON.stringify({
+      receiptDate: today,
+      currency: "EUR",
+      sourceType: "MANUAL",
+      items: [
+        { rawName: "BANAANI CHIQUITA", quantity: 1.434, unit: "kg", unitPriceMinor: 151, amountMinor: 217 },
+      ],
+    }),
+  });
+  ok("Bill: lưu bill thứ hai cùng món", saved.data.success, saved.data.error ?? "");
+
+  const stats = await api(`/api/products/stats?from=${today}&to=${today}`);
+  const banana = stats.data.data?.products?.find((p) => p.name === "BANAANI CHIQUITA");
+  ok(
+    "Bill: món mua 2 lần được cộng dồn",
+    banana?.totalMinor === 434 && banana?.purchaseCount === 2 && banana?.purchases?.length === 2,
+    `total=${banana?.totalMinor ?? "?"} count=${banana?.purchaseCount ?? "?"}`
+  );
+
+  if (billProductId) {
+    const renamed = await api(`/api/products/${billProductId}`, {
+      method: "PATCH",
+      body: JSON.stringify({ name: "Chuối Chiquita" }),
+    });
+    ok(
+      "Bill: đổi tên hiển thị Product",
+      renamed.data.success && renamed.data.data?.name === "Chuối Chiquita",
+      renamed.data.error ?? ""
+    );
+
+    const stats2 = await api(`/api/products/stats?from=${today}&to=${today}`);
+    const renamedBanana = stats2.data.data?.products?.find((p) => p.productId === billProductId);
+    ok(
+      "Bill: các lần mua cũ đi theo tên mới",
+      renamedBanana?.name === "Chuối Chiquita" && renamedBanana?.totalMinor === 434,
+      `${renamedBanana?.name ?? "?"} ${renamedBanana?.totalMinor ?? "?"}`
+    );
+  } else {
+    ok("Bill: tìm được Product của BANAANI CHIQUITA", false);
+  }
+}
+
+// 15d. Cảnh báo bill trùng + xóa chi tiết bill
+{
+  const created = await api("/api/transactions", {
+    method: "POST",
+    body: JSON.stringify({
+      title: "Đi chợ trùng bill",
+      type: "EXPENSE",
+      amount: 2.17,
+      currency: "EUR",
+      accountId,
+      status: "COMPLETED",
+      actualDate: today,
+    }),
+  });
+  const duplicateTxId = created.data.data?.id ?? "";
+  const payload = {
+    receiptDate: today,
+    currency: "EUR",
+    sourceType: "MANUAL",
+    items: [
+      { rawName: "BANAANI CHIQUITA", quantity: 1.434, unit: "kg", unitPriceMinor: 151, amountMinor: 217 },
+    ],
+  };
+
+  const dup = await api(`/api/transactions/${duplicateTxId}/receipt`, {
+    method: "PUT",
+    body: JSON.stringify(payload),
+  });
+  ok(
+    "Bill: cảnh báo bill trùng (409 + duplicateOf)",
+    dup.status === 409 && dup.data.code === "DUPLICATE_RECEIPT" && Boolean(dup.data.duplicateOf),
+    dup.data.error ?? ""
+  );
+
+  const confirmed = await api(`/api/transactions/${duplicateTxId}/receipt`, {
+    method: "PUT",
+    body: JSON.stringify({ ...payload, confirmDuplicate: true }),
+  });
+  ok("Bill: xác nhận vẫn lưu bill trùng", confirmed.data.success, confirmed.data.error ?? "");
+
+  const del = await api(`/api/transactions/${duplicateTxId}/receipt`, { method: "DELETE" });
+  ok("Bill: xóa chi tiết bill", del.data.success, del.data.error ?? "");
+
+  const after = await api(`/api/transactions/${duplicateTxId}/receipt`);
+  ok("Bill: xóa bill trả null", after.data.success && after.data.data === null);
+
+  const list = await api("/api/transactions");
+  ok(
+    "Bill: giao dịch vẫn còn sau khi xóa bill",
+    list.data.data?.some(
+      (t) => t.id === duplicateTxId && t.amountMinor === 217 && !t.receipt
+    )
+  );
+}
+
+// 15e. Lệch tổng vẫn lưu, dòng giảm giá âm, giới hạn máy chủ
+{
+  const created = await api("/api/transactions", {
+    method: "POST",
+    body: JSON.stringify({
+      title: "Đi chợ lệch bill",
+      type: "EXPENSE",
+      amount: 20,
+      currency: "EUR",
+      accountId,
+      status: "COMPLETED",
+      actualDate: today,
+    }),
+  });
+  mismatchBillTxId = created.data.data?.id ?? "";
+
+  const saved = await api(`/api/transactions/${mismatchBillTxId}/receipt`, {
+    method: "PUT",
+    body: JSON.stringify({
+      receiptDate: today,
+      currency: "EUR",
+      sourceType: "MANUAL",
+      items: receiptFixtureItems,
+    }),
+  });
+  ok(
+    "Bill: lệch tổng vẫn lưu được, giao dịch không đổi",
+    saved.data.success && saved.data.data?.totalMinor === 2668,
+    saved.data.error ?? ""
+  );
+
+  const withDiscount = [
+    ...receiptFixtureItems,
+    { rawName: "GIẢM GIÁ", quantity: null, unit: null, unitPriceMinor: null, amountMinor: -100 },
+  ];
+  const discount = await api(`/api/transactions/${mismatchBillTxId}/receipt`, {
+    method: "PUT",
+    body: JSON.stringify({
+      receiptDate: today,
+      currency: "EUR",
+      sourceType: "MANUAL",
+      items: withDiscount,
+    }),
+  });
+  ok(
+    "Bill: nhận dòng giảm giá thành tiền âm",
+    discount.data.success &&
+      discount.data.data?.totalMinor === 2568 &&
+      discount.data.data?.items?.some((item) => item.amountMinor === -100),
+    `total=${discount.data.data?.totalMinor}`
+  );
+
+  const income = await api("/api/transactions", {
+    method: "POST",
+    body: JSON.stringify({
+      title: "Thu không có bill",
+      type: "INCOME",
+      amount: 100,
+      currency: "EUR",
+      accountId,
+      status: "COMPLETED",
+      actualDate: today,
+    }),
+  });
+  const incomeId = income.data.data?.id ?? "";
+  const incomePut = await api(`/api/transactions/${incomeId}/receipt`, {
+    method: "PUT",
+    body: JSON.stringify({ currency: "EUR", items: receiptFixtureItems }),
+  });
+  ok("Bill: giao dịch thu bị chặn", incomePut.status === 400, incomePut.data.error ?? "");
+  await api(`/api/transactions/${incomeId}`, { method: "DELETE" });
+
+  const planned = await api("/api/transactions", {
+    method: "POST",
+    body: JSON.stringify({
+      title: "Chi dự kiến không có bill",
+      type: "EXPENSE",
+      amount: 10,
+      currency: "EUR",
+      accountId,
+      status: "PLANNED",
+      expectedDate: addDays(3),
+    }),
+  });
+  const plannedId = planned.data.data?.id ?? "";
+  const plannedPut = await api(`/api/transactions/${plannedId}/receipt`, {
+    method: "PUT",
+    body: JSON.stringify({ currency: "EUR", items: receiptFixtureItems }),
+  });
+  ok("Bill: giao dịch chi dự kiến bị chặn", plannedPut.status === 400, plannedPut.data.error ?? "");
+  await api(`/api/transactions/${plannedId}`, { method: "DELETE" });
+
+  const tooMany = await api(`/api/transactions/${billTxId}/receipt`, {
+    method: "PUT",
+    body: JSON.stringify({
+      currency: "EUR",
+      items: Array.from({ length: 201 }, (_, i) => ({ rawName: `Món ${i + 1}`, amountMinor: 1 })),
+    }),
+  });
+  ok("Bill: chặn quá 200 món", tooMany.status === 400, tooMany.data.error ?? "");
+
+  const longName = await api(`/api/transactions/${billTxId}/receipt`, {
+    method: "PUT",
+    body: JSON.stringify({
+      currency: "EUR",
+      items: [{ rawName: "A".repeat(121), amountMinor: 100 }],
+    }),
+  });
+  ok("Bill: chặn tên món quá 120 ký tự", longName.status === 400, longName.data.error ?? "");
+
+  const tooBig = await api(`/api/transactions/${billTxId}/receipt`, {
+    method: "PUT",
+    body: JSON.stringify({
+      currency: "EUR",
+      items: [{ rawName: "Món to", amountMinor: 1000001 }],
+    }),
+  });
+  ok("Bill: chặn thành tiền ngoài ±1.000.000 minor", tooBig.status === 400, tooBig.data.error ?? "");
+
+  const badQuantity = await api(`/api/transactions/${billTxId}/receipt`, {
+    method: "PUT",
+    body: JSON.stringify({
+      currency: "EUR",
+      items: [{ rawName: "Món", quantity: 10001, amountMinor: 100 }],
+    }),
+  });
+  ok("Bill: chặn số lượng > 10.000", badQuantity.status === 400, badQuantity.data.error ?? "");
+
+  const negativeQuantity = await api(`/api/transactions/${billTxId}/receipt`, {
+    method: "PUT",
+    body: JSON.stringify({
+      currency: "EUR",
+      items: [{ rawName: "Món", quantity: -1, amountMinor: 100 }],
+    }),
+  });
+  ok("Bill: chặn số lượng âm", negativeQuantity.status === 400, negativeQuantity.data.error ?? "");
+
+  const empty = await api(`/api/transactions/${billTxId}/receipt`, {
+    method: "PUT",
+    body: JSON.stringify({ currency: "EUR", items: [] }),
+  });
+  ok("Bill: chặn bill rỗng", empty.status === 400, empty.data.error ?? "");
+
+  const missing = await api("/api/transactions/khong-ton-tai/receipt");
+  ok("Bill: giao dịch không tồn tại trả 404", missing.status === 404);
+
+  const intact = await api(`/api/transactions/${billTxId}/receipt`);
+  ok(
+    "Bill: dữ liệu cũ còn nguyên sau các yêu cầu lỗi",
+    intact.data.success &&
+      intact.data.data?.items?.length === 11 &&
+      intact.data.data?.totalMinor === 2688
+  );
+
+  const mismatchList = await api("/api/transactions");
+  const mismatchRow = mismatchList.data.data?.find((t) => t.id === mismatchBillTxId);
+  ok(
+    "Bill: lưu bill lệch không đổi số tiền giao dịch",
+    mismatchRow?.amountMinor === 2000 && mismatchRow?.receipt?.totalMinor === 2568
+  );
+}
+
 // 16. Xuất dữ liệu (GDPR) — POST + nhập lại PIN
 {
   const res = await fetch(`${BASE}/api/family/export`, {
@@ -877,6 +1268,16 @@ let partialScheduledId = "";
       Array.isArray(data.transactions) &&
       data.transactions.length >= 2 &&
       !JSON.stringify(data).includes("pinHash")
+  );
+  ok(
+    "Bản xuất có chi tiết bill, món và Product",
+    Array.isArray(data.receipts) &&
+      data.receipts.length >= 2 &&
+      Array.isArray(data.receiptItems) &&
+      data.receiptItems.length >= 12 &&
+      Array.isArray(data.products) &&
+      data.products.length >= 1,
+    `${data.receipts?.length ?? 0} bill, ${data.receiptItems?.length ?? 0} món, ${data.products?.length ?? 0} product`
   );
 }
 

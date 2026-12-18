@@ -13,6 +13,14 @@ export const txInclude = {
   beneficiary: { select: { id: true, username: true, name: true, avatar: true } },
   scheduledItem: { select: { id: true, title: true, type: true } },
   importBatch: { select: { id: true, fileName: true } },
+  receipt: {
+    select: {
+      id: true,
+      totalMinor: true,
+      currency: true,
+      _count: { select: { items: true } },
+    },
+  },
 } satisfies Prisma.TransactionInclude;
 
 export type TxWithRelations = Prisma.TransactionGetPayload<{ include: typeof txInclude }>;
@@ -136,6 +144,15 @@ export function transactionToDTO(tx: TxWithRelations, balanceByAccount?: Map<str
     occurrenceDate: tx.occurrenceDate,
     importBatchId: tx.importBatchId,
     externalKey: tx.externalKey,
+    receipt: tx.receipt
+      ? {
+          id: tx.receipt.id,
+          itemCount: tx.receipt._count.items,
+          totalMinor: tx.receipt.totalMinor,
+          total: minorToNumber(tx.receipt.totalMinor, tx.receipt.currency),
+          currency: tx.receipt.currency,
+        }
+      : null,
     createdAt: tx.createdAt,
     updatedAt: tx.updatedAt,
   };

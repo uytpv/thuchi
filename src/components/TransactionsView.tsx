@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo } from "react";
 import { formatDateDDMMYYYY, getLocalTodayISO } from "@/lib/schedule";
+import { formatMoney, parseAmountToMinor } from "@/lib/money";
 import {
   TrendingUp,
   TrendingDown,
@@ -14,11 +15,22 @@ import {
   ChevronUp,
   Pencil,
   Archive,
+  Receipt,
+  ShoppingBasket,
 } from "lucide-react";
+import { ProductsView } from "./ProductsView";
 
 interface Account {
   id: string;
   name: string;
+  currency: string;
+}
+
+interface TransactionReceiptSummary {
+  id: string;
+  itemCount: number;
+  totalMinor: number;
+  total: number;
   currency: string;
 }
 
@@ -27,6 +39,7 @@ interface Transaction {
   title: string;
   type: string;
   amount: number;
+  amountMinor?: number;
   currency: string;
   amountInEur: number;
   payer: string;
@@ -44,6 +57,7 @@ interface Transaction {
   categoryId?: string | null;
   scheduledItemId?: string | null;
   occurrenceDate?: string | null;
+  receipt?: TransactionReceiptSummary | null;
 }
 
 interface TransactionsViewProps {
@@ -52,6 +66,7 @@ interface TransactionsViewProps {
   onMarkComplete: (id: string, item?: Transaction) => Promise<void>;
   onArchiveTransaction: (tx: Transaction) => void;
   onEditTransaction: (tx: Transaction) => void;
+  onOpenReceipt: (tx: Transaction) => void;
 }
 
 export const TransactionsView: React.FC<TransactionsViewProps> = ({
@@ -60,7 +75,9 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
   onMarkComplete,
   onArchiveTransaction,
   onEditTransaction,
+  onOpenReceipt,
 }) => {
+  const [subTab, setSubTab] = useState<"ledger" | "products">("ledger");
   const [filterType, setFilterType] = useState<"ALL" | "INCOME" | "EXPENSE">("ALL");
   const [filterStatus, setFilterStatus] = useState<"ALL" | "PLANNED" | "COMPLETED">("ALL");
   const [searchTerm, setSearchTerm] = useState("");
@@ -149,6 +166,17 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
       ? `Dự: ${formatDateDDMMYYYY(tx.expectedDate)}`
       : "Chưa hẹn";
 
+    // Chi tiết bill chỉ áp dụng cho giao dịch chi đã hoàn thành.
+    const canHaveReceipt = isExpense && isCompleted;
+    const receipt = tx.receipt ?? null;
+    const txAmountMinor =
+      typeof tx.amountMinor === "number"
+        ? tx.amountMinor
+        : parseAmountToMinor(tx.amount, tx.currency) ?? 0;
+    const receiptMismatch = receipt
+      ? Math.abs(receipt.totalMinor - txAmountMinor) > 1
+      : false;
+
     return (
       <div
         key={tx.id}
@@ -235,7 +263,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
             </span>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             {!isCompleted && (
               <button
                 onClick={async () => {
@@ -246,6 +274,40 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
               >
                 <Check className="w-3.5 h-3.5" />
                 <span>{isExpense ? "Xác nhận đã chi" : "Xác nhận đã thu"}</span>
+              </button>
+            )}
+
+            {canHaveReceipt && (
+              <button
+                type="button"
+                onClick={() => onOpenReceipt(tx)}
+                title={
+                  receipt
+                    ? receiptMismatch
+                      ? `Chi tiết bill: ${receipt.itemCount} món, tổng bill ${formatMoney(
+                          receipt.totalMinor,
+                          receipt.currency || tx.currency
+                        )} lệch so với giao dịch ${formatMoney(txAmountMinor, tx.currency)}`
+                      : "Xem hoặc sửa chi tiết bill"
+                    : "Thêm chi tiết bill (món đã mua)"
+                }
+                className={`inline-flex min-h-9 items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                  receiptMismatch
+                    ? "border-amber-300 bg-amber-50 text-amber-700 hover:bg-amber-100 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300 dark:hover:bg-amber-950/60"
+                    : "border-blue-200 bg-blue-50/70 text-blue-700 hover:bg-blue-100 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-300 dark:hover:bg-blue-950/60"
+                }`}
+              >
+                <Receipt className="w-3.5 h-3.5" />
+                <span>
+                  {receipt
+                    ? receiptMismatch
+                      ? `${receipt.itemCount} món · ${formatMoney(
+                          receipt.totalMinor,
+                          receipt.currency || tx.currency
+                        )}`
+                      : `${receipt.itemCount} món`
+                    : "Chi tiết bill"}
+                </span>
               </button>
             )}
 
@@ -274,6 +336,37 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
 
   return (
     <div className="space-y-5">
+      {/* TAB CON: SỔ GIAO DỊCH | MÓN ĐÃ MUA */}
+      <div className="flex w-full overflow-x-auto rounded-2xl border border-zinc-200 bg-white p-1 shadow-sm dark:border-zinc-800 dark:bg-zinc-900 sm:w-fit">
+        {[
+          { id: "ledger" as const, label: "Sổ giao dịch", Icon: Receipt },
+          { id: "products" as const, label: "Món đã mua", Icon: ShoppingBasket },
+        ].map((item) => {
+          const active = subTab === item.id;
+          const Icon = item.Icon;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setSubTab(item.id)}
+              aria-pressed={active}
+              className={`inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-4 py-2 text-sm font-semibold transition-colors sm:flex-none ${
+                active
+                  ? "bg-blue-600 text-white shadow-sm"
+                  : "text-zinc-600 hover:bg-zinc-50 dark:text-zinc-300 dark:hover:bg-zinc-800"
+              }`}
+            >
+              <Icon className="h-4 w-4" />
+              {item.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {subTab === "products" ? (
+        <ProductsView />
+      ) : (
+        <>
       {/* THANH CÔNG CỤ TÌM KIẾM & BỘ LỌC */}
       <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl p-4 sm:p-5 shadow-sm space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -446,6 +539,8 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
             )
           )}
         </div>
+      )}
+        </>
       )}
     </div>
   );

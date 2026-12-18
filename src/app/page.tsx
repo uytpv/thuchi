@@ -28,6 +28,7 @@ import { LoginModal, FamilyMember } from "@/components/LoginModal";
 import { RegisterModal } from "@/components/RegisterModal";
 import { MemberManagementModal } from "@/components/MemberManagementModal";
 import { ArchiveTransactionModal } from "@/components/ArchiveTransactionModal";
+import { ReceiptModal, type ReceiptDTO } from "@/components/ReceiptModal";
 import { Loader2 } from "lucide-react";
 
 type Tab = "dashboard" | "transactions" | "recurring" | "accounts";
@@ -65,6 +66,7 @@ export default function HomePage() {
   const [confirmingTx, setConfirmingTx] = useState<ConfirmableTransaction | null>(null);
   const [editingTx, setEditingTx] = useState<TransactionsProps["transactions"][number] | null>(null);
   const [archivingTx, setArchivingTx] = useState<TransactionsProps["transactions"][number] | null>(null);
+  const [receiptTx, setReceiptTx] = useState<TransactionsProps["transactions"][number] | null>(null);
   const [notice, setNotice] = useState("");
   const [betaFromLink, setBetaFromLink] = useState("");
   const [isRegisterModalOpen, setIsRegisterModalOpen] = useState(false);
@@ -362,6 +364,35 @@ export default function HomePage() {
     await loadData();
   };
 
+  /** Cập nhật ngay số món/tổng bill trên dòng giao dịch sau khi lưu hoặc xóa chi tiết bill. */
+  const handleReceiptSaved = (transactionId: string, receipt: ReceiptDTO | null) => {
+    setTransactions((prev) =>
+      prev.map((t) =>
+        t.id === transactionId
+          ? {
+              ...t,
+              receipt: receipt
+                ? {
+                    id: receipt.id,
+                    itemCount: receipt.items.length,
+                    totalMinor: receipt.totalMinor,
+                    total: receipt.total,
+                    currency: receipt.currency,
+                  }
+                : null,
+            }
+          : t
+      )
+    );
+    if (receipt) {
+      setNotice(
+        `Đã lưu chi tiết bill (${receipt.items.length} món) cho giao dịch. Số tiền giao dịch không thay đổi.`
+      );
+    } else {
+      setNotice("Đã xóa chi tiết bill. Giao dịch vẫn được giữ nguyên.");
+    }
+  };
+
   if (loading) {
     return (
       <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 flex flex-col items-center justify-center p-4">
@@ -627,6 +658,7 @@ export default function HomePage() {
             onMarkComplete={handleMarkComplete}
             onArchiveTransaction={(tx) => setArchivingTx(tx)}
             onEditTransaction={(tx) => setEditingTx(tx)}
+            onOpenReceipt={(tx) => setReceiptTx(tx)}
           />
         )}
 
@@ -696,6 +728,14 @@ export default function HomePage() {
         onClose={() => setArchivingTx(null)}
         onConfirm={handleArchiveTransaction}
       />
+
+      {receiptTx && (
+        <ReceiptModal
+          transaction={receiptTx}
+          onClose={() => setReceiptTx(null)}
+          onSaved={handleReceiptSaved}
+        />
+      )}
 
       <MemberManagementModal
         isOpen={isAddMemberModalOpen}

@@ -12,7 +12,7 @@ export default function PrivacyPage() {
     <PublicPage
       title="Bảo mật & quyền riêng tư"
       subtitle="Chúng tôi chỉ lưu những gì cần để sổ thu chi hoạt động. Dữ liệu tài chính của gia đình bạn không được dùng cho quảng cáo và không được bán."
-      updatedAt="12/12/2026"
+      updatedAt="17/12/2026"
     >
       <section className="space-y-2">
         <h2 className="text-base font-bold text-zinc-900 dark:text-zinc-100">1. Chúng tôi lưu những gì</h2>
@@ -30,6 +30,12 @@ export default function PrivacyPage() {
             <strong className="font-semibold text-zinc-900 dark:text-zinc-100">Dữ liệu sổ:</strong>{" "}
             ví, giao dịch, khoản định kỳ, danh mục, cảnh báo, lịch sử nhập CSV và nhật ký thao tác
             nhạy cảm (đổi PIN, mời, lưu trữ, xuất dữ liệu, xoá nhà).
+          </li>
+          <li>
+            <strong className="font-semibold text-zinc-900 dark:text-zinc-100">Chi tiết hóa đơn đi chợ (bill):</strong>{" "}
+            tên món, số lượng, đơn vị, đơn giá, thành tiền, tên cửa hàng và ngày trên bill do bạn
+            kiểm tra và xác nhận. File ảnh/PDF/CSV được đọc ngay trên thiết bị của bạn; file gốc
+            không được tải lên máy chủ hay lưu lại — chỉ các món bạn đã xác nhận mới được lưu.
           </li>
           <li>
             <strong className="font-semibold text-zinc-900 dark:text-zinc-100">Thiết bị tin cậy:</strong>{" "}
