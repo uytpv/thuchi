@@ -261,42 +261,46 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/60 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center sm:p-4"
       onClick={handleClose}
       role="dialog"
       aria-modal="true"
       aria-label="Nhập giao dịch thu chi"
     >
       <div
-        className="my-auto flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-3xl border border-zinc-200 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-900"
+        className="flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl border border-zinc-200 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-900 sm:rounded-3xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-zinc-100 p-4 dark:border-zinc-800 sm:p-5">
-          <div>
+        <div className="flex items-center justify-between gap-2 border-b border-zinc-100 p-4 dark:border-zinc-800 sm:p-5">
+          <div className="min-w-0">
             <h2 className="text-base font-bold text-zinc-900 dark:text-zinc-50 sm:text-lg">
               Nhập giao dịch
             </h2>
-            <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+            <p className="mt-0.5 text-sm text-zinc-500 dark:text-zinc-400">
               Chỉ cần số tiền, nội dung, ngày và ví.
             </p>
           </div>
           <button
             type="button"
             onClick={handleClose}
+            disabled={loading}
             aria-label="Đóng"
-            className="rounded-full p-2 text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+            className="-mr-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-700 disabled:opacity-40 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4 overflow-y-auto p-4 sm:p-6">
+        <form
+          onSubmit={handleSubmit}
+          className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-6"
+        >
           {/* Chọn Loại: Thu hoặc Chi */}
           <div className="grid grid-cols-2 gap-2 rounded-2xl bg-zinc-100 p-1 dark:bg-zinc-800">
             <button
               type="button"
               onClick={() => setType("EXPENSE")}
-              className={`flex items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-bold transition-all ${
+              className={`flex min-h-12 items-center justify-center gap-2 rounded-xl py-2.5 text-base font-bold transition-all sm:text-sm ${
                 type === "EXPENSE"
                   ? "bg-red-600 text-white shadow-md shadow-red-500/20"
                   : "text-zinc-600 dark:text-zinc-400"
@@ -307,7 +311,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
             <button
               type="button"
               onClick={() => setType("INCOME")}
-              className={`flex items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-bold transition-all ${
+              className={`flex min-h-12 items-center justify-center gap-2 rounded-xl py-2.5 text-base font-bold transition-all sm:text-sm ${
                 type === "INCOME"
                   ? "bg-emerald-600 text-white shadow-md shadow-emerald-500/20"
                   : "text-zinc-600 dark:text-zinc-400"
@@ -334,7 +338,8 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
               <select
                 value={currency}
                 onChange={(e) => setCurrency(e.target.value)}
-                className="min-h-12 rounded-2xl border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-sm font-semibold text-zinc-900 outline-none focus:ring-2 focus:ring-blue-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-50"
+                aria-label="Loại tiền"
+                className="min-h-12 rounded-2xl border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-base font-semibold text-zinc-900 outline-none focus:ring-2 focus:ring-blue-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-50 sm:text-sm"
               >
                 <option value="EUR">EUR</option>
                 <option value="VND">VND</option>
@@ -371,7 +376,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                   onBlur={() => {
                     if (!ddmmyyyyToISO(dateDisplay)) setDateDisplay(isoToDDMMYYYY(date));
                   }}
-                  className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-2.5 pr-10 text-base font-medium text-zinc-900 outline-none focus:ring-2 focus:ring-blue-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-50"
+                  className="min-h-11 w-full rounded-xl border border-zinc-200 bg-zinc-50 py-2.5 pl-4 pr-12 text-base font-medium text-zinc-900 outline-none focus:ring-2 focus:ring-blue-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-50"
                 />
                 <button
                   type="button"
@@ -383,9 +388,10 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                     }
                   }}
                   title="Chọn trên lịch"
-                  className="absolute right-2.5 rounded-lg p-1 text-zinc-500 hover:text-blue-600 dark:text-zinc-400 dark:hover:text-blue-400"
+                  aria-label="Chọn ngày trên lịch"
+                  className="absolute right-1 flex h-11 w-11 items-center justify-center rounded-xl text-zinc-500 hover:text-blue-600 dark:text-zinc-400 dark:hover:text-blue-400"
                 >
-                  <Calendar className="h-4 w-4" />
+                  <Calendar className="h-5 w-5" />
                 </button>
                 <input
                   ref={datePickerRef}
@@ -416,7 +422,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                   e.preventDefault();
                   setError(ACCOUNT_ERROR);
                 }}
-                className={`w-full rounded-xl border bg-zinc-50 px-3 py-2.5 text-sm font-medium text-zinc-900 outline-none focus:ring-2 focus:ring-blue-500 dark:bg-zinc-800 dark:text-zinc-50 ${
+                className={`min-h-11 w-full rounded-xl border bg-zinc-50 px-3 py-2.5 text-base font-medium text-zinc-900 outline-none focus:ring-2 focus:ring-blue-500 dark:bg-zinc-800 dark:text-zinc-50 sm:text-sm ${
                   error === ACCOUNT_ERROR
                     ? "border-red-400 dark:border-red-700"
                     : "border-zinc-200 dark:border-zinc-700"
@@ -432,7 +438,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                 ))}
               </select>
               {error === ACCOUNT_ERROR && (
-                <p className="mt-1 text-xs font-semibold text-red-600 dark:text-red-400">
+                <p className="mt-1 text-sm font-semibold text-red-600 dark:text-red-400">
                   {ACCOUNT_ERROR}
                 </p>
               )}
@@ -469,7 +475,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                 Dự kiến
               </button>
             </div>
-            <p className="mt-1 text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
+            <p className="mt-1 text-sm leading-relaxed text-zinc-500 dark:text-zinc-400">
               {isRepeating
                 ? "Các kỳ lặp lại được tạo ở trạng thái dự kiến."
                 : isConfirmed
@@ -483,20 +489,20 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
             onToggle={(e) => setShowDetails((e.target as HTMLDetailsElement).open)}
             className="rounded-2xl border border-zinc-200 bg-zinc-50/60 dark:border-zinc-700 dark:bg-zinc-800/30"
           >
-            <summary className="flex cursor-pointer select-none items-center justify-between px-3.5 py-2.5 text-sm font-semibold text-zinc-700 dark:text-zinc-300">
+            <summary className="flex min-h-11 cursor-pointer select-none items-center justify-between px-3.5 py-2.5 text-sm font-semibold text-zinc-700 dark:text-zinc-300">
               <span>Thêm chi tiết</span>
               <ChevronDown className="h-4 w-4" />
             </summary>
             <div className="space-y-3 border-t border-zinc-200 px-3.5 py-3 dark:border-zinc-700">
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-zinc-600 dark:text-zinc-400">
+                  <label className="mb-1 block text-sm font-semibold text-zinc-700 dark:text-zinc-300">
                     {type === "EXPENSE" ? "Ai trả tiền?" : "Ai nhận tiền?"}
                   </label>
                   <select
                     value={payer}
                     onChange={(e) => setPayer(e.target.value)}
-                    className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm font-medium text-zinc-900 outline-none focus:ring-2 focus:ring-blue-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50"
+                    className="min-h-11 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-base font-medium text-zinc-900 outline-none focus:ring-2 focus:ring-blue-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50 sm:text-sm"
                   >
                     <option value="chung">🏠 Gia đình chung</option>
                     {members.map((m) => (
@@ -508,13 +514,13 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-zinc-600 dark:text-zinc-400">
+                  <label className="mb-1 block text-sm font-semibold text-zinc-700 dark:text-zinc-300">
                     Cho ai / mục đích gì?
                   </label>
                   <select
                     value={beneficiary}
                     onChange={(e) => setBeneficiary(e.target.value)}
-                    className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm font-medium text-zinc-900 outline-none focus:ring-2 focus:ring-blue-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50"
+                    className="min-h-11 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-base font-medium text-zinc-900 outline-none focus:ring-2 focus:ring-blue-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50 sm:text-sm"
                   >
                     <option value="chung">🏠 Gia đình chung</option>
                     {members.map((m) => (
@@ -527,7 +533,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-semibold text-zinc-600 dark:text-zinc-400">
+                <label className="mb-1 block text-sm font-semibold text-zinc-700 dark:text-zinc-300">
                   Ghi chú
                 </label>
                 <input
@@ -535,13 +541,13 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   placeholder="VD: Lương đợt 1, tiền nhà, ăn uống…"
-                  className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:ring-2 focus:ring-blue-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50"
+                  className="min-h-11 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-base text-zinc-900 outline-none focus:ring-2 focus:ring-blue-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50 sm:text-sm"
                 />
               </div>
 
               <div className="rounded-xl border border-zinc-200 bg-white p-3 dark:border-zinc-700 dark:bg-zinc-900">
-                <label className="flex items-center justify-between gap-3">
-                  <span className="flex items-center gap-2 text-xs font-bold text-zinc-700 dark:text-zinc-300">
+                <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3">
+                  <span className="flex items-center gap-2 text-sm font-bold text-zinc-700 dark:text-zinc-300">
                     <Repeat className="h-4 w-4 text-blue-600 dark:text-blue-400" />
                     Lặp lại / trả góp
                   </span>
@@ -549,20 +555,20 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                     type="checkbox"
                     checked={isRepeating}
                     onChange={(e) => setIsRepeating(e.target.checked)}
-                    className="h-4 w-4 accent-blue-600"
+                    className="h-5 w-5 accent-blue-600"
                   />
                 </label>
 
                 {isRepeating && (
                   <div className="mt-3 space-y-3 border-t border-zinc-100 pt-3 dark:border-zinc-800">
                     <div>
-                      <label className="mb-1 block text-xs font-semibold text-zinc-600 dark:text-zinc-400">
+                      <label className="mb-1 block text-sm font-semibold text-zinc-700 dark:text-zinc-300">
                         Kiểu lặp
                       </label>
                       <select
                         value={repeatMode}
                         onChange={(e) => setRepeatMode(e.target.value as RepeatMode)}
-                        className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm font-medium outline-none dark:border-zinc-700 dark:bg-zinc-800"
+                        className="min-h-11 w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-base font-medium outline-none dark:border-zinc-700 dark:bg-zinc-800 sm:text-sm"
                       >
                         <option value="FIXED_DAY_MONTHLY">Ngày cố định hàng tháng</option>
                         <option value="MULTI_DAYS_MONTHLY">Nhiều ngày trong tháng</option>
@@ -572,10 +578,10 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
 
                     {repeatMode === "MULTI_DAYS_MONTHLY" && (
                       <div>
-                        <span className="mb-1.5 block text-xs font-semibold text-zinc-600 dark:text-zinc-400">
+                        <span className="mb-1.5 block text-sm font-semibold text-zinc-700 dark:text-zinc-300">
                           Các ngày trong tháng ({selectedDays.join(", ")})
                         </span>
-                        <div className="grid grid-cols-7 gap-1">
+                        <div className="grid grid-cols-7 gap-1.5">
                           {Array.from({ length: 31 }, (_, idx) => idx + 1).map((d) => {
                             const active = selectedDays.includes(d);
                             return (
@@ -583,10 +589,12 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                                 key={d}
                                 type="button"
                                 onClick={() => toggleDayInMonth(d)}
-                                className={`rounded-lg py-1.5 text-xs font-bold transition-all ${
+                                aria-pressed={active}
+                                aria-label={`Ngày ${d} trong tháng`}
+                                className={`min-h-11 rounded-xl text-sm font-bold transition-all ${
                                   active
                                     ? "bg-blue-600 text-white"
-                                    : "border border-zinc-200 bg-white text-zinc-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
+                                    : "border border-zinc-200 bg-white text-zinc-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
                                 }`}
                               >
                                 {d}
@@ -599,7 +607,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
 
                     {repeatMode === "FIXED_DAY_MONTHLY" && (
                       <div>
-                        <label className="mb-1 block text-xs font-semibold text-zinc-600 dark:text-zinc-400">
+                        <label className="mb-1 block text-sm font-semibold text-zinc-700 dark:text-zinc-300">
                           Ngày cố định hàng tháng (1–31)
                         </label>
                         <input
@@ -610,20 +618,20 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                           onChange={(e) =>
                             setFixedDay(Math.min(Math.max(parseInt(e.target.value, 10) || 1, 1), 31))
                           }
-                          className="w-28 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-center text-sm font-bold outline-none dark:border-zinc-700 dark:bg-zinc-800"
+                          className="min-h-11 w-28 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-center text-base font-bold outline-none dark:border-zinc-700 dark:bg-zinc-800 sm:text-sm"
                         />
                       </div>
                     )}
 
                     {repeatMode === "BY_COUNT" && (
                       <div>
-                        <label className="mb-1 block text-xs font-semibold text-zinc-600 dark:text-zinc-400">
+                        <label className="mb-1 block text-sm font-semibold text-zinc-700 dark:text-zinc-300">
                           Khoảng cách giữa các kỳ
                         </label>
                         <select
                           value={intervalUnit}
                           onChange={(e) => setIntervalUnit(e.target.value as RepeatIntervalUnit)}
-                          className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm font-medium outline-none dark:border-zinc-700 dark:bg-zinc-800"
+                          className="min-h-11 w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-base font-medium outline-none dark:border-zinc-700 dark:bg-zinc-800 sm:text-sm"
                         >
                           <option value="MONTH">Mỗi tháng 1 lần</option>
                           <option value="BIWEEKLY">2 tuần 1 lần</option>
@@ -633,7 +641,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                     )}
 
                     <div>
-                      <label className="mb-1 block text-xs font-semibold text-zinc-600 dark:text-zinc-400">
+                      <label className="mb-1 block text-sm font-semibold text-zinc-700 dark:text-zinc-300">
                         Số kỳ
                       </label>
                       <div className="flex flex-wrap items-center gap-2">
@@ -643,17 +651,17 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                           max={120}
                           value={repeatCount}
                           onChange={(e) => setRepeatCount(e.target.value)}
-                          className="w-24 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-center text-sm font-bold outline-none dark:border-zinc-700 dark:bg-zinc-800"
+                          className="min-h-11 w-24 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-center text-base font-bold outline-none dark:border-zinc-700 dark:bg-zinc-800 sm:text-sm"
                         />
                         {[3, 6, 12, 24].map((preset) => (
                           <button
                             key={preset}
                             type="button"
                             onClick={() => setRepeatCount(String(preset))}
-                            className={`rounded-lg border px-2.5 py-1 text-xs font-semibold ${
+                            className={`min-h-11 rounded-xl border px-3 py-2 text-sm font-semibold ${
                               repeatCount === String(preset)
                                 ? "border-blue-300 bg-blue-50 text-blue-700 dark:border-blue-800 dark:bg-blue-950 dark:text-blue-300"
-                                : "border-zinc-200 bg-white text-zinc-500 dark:border-zinc-700 dark:bg-zinc-800"
+                                : "border-zinc-200 bg-white text-zinc-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
                             }`}
                           >
                             {preset} kỳ
@@ -663,8 +671,8 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                     </div>
 
                     {previewDates.length > 0 && (
-                      <div className="space-y-1 rounded-xl border border-blue-200 bg-blue-50/80 p-2.5 text-xs text-blue-800 dark:border-blue-800/60 dark:bg-blue-950/30 dark:text-blue-200">
-                        <p className="font-bold">
+                      <div className="space-y-1 rounded-xl border border-blue-200 bg-blue-50/80 p-3 text-xs text-blue-800 dark:border-blue-800/60 dark:bg-blue-950/30 dark:text-blue-200">
+                        <p className="text-sm font-bold">
                           Sẽ tạo khoản trả góp {previewDates.length} kỳ
                           {(() => {
                             const minor = parseAmountToMinor(amount, currency);
@@ -673,7 +681,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                               : "";
                           })()}
                         </p>
-                        <p className="text-[11px] text-blue-700 dark:text-blue-300">
+                        <p className="text-xs text-blue-700 dark:text-blue-300">
                           {previewDates
                             .slice(0, 3)
                             .map((d, i) => `Kỳ ${i + 1}: ${formatDateDDMMYYYY(d)}`)
@@ -681,7 +689,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                           {previewDates.length > 3 &&
                             ` … → kỳ cuối ${formatDateDDMMYYYY(previewDates[previewDates.length - 1])}`}
                         </p>
-                        <p className="text-[11px] text-blue-700 dark:text-blue-300">
+                        <p className="text-xs text-blue-700 dark:text-blue-300">
                           Lưu thành khoản định kỳ có {previewDates.length} kỳ (hiện trong tab “Khoản định kỳ” và
                           được tính vào dự báo).
                         </p>
@@ -694,7 +702,10 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
           </details>
 
           {error && error !== ACCOUNT_ERROR && (
-            <p className="flex items-start gap-2 rounded-xl bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 dark:bg-red-950/40 dark:text-red-300">
+            <p
+              role="alert"
+              className="flex items-start gap-2 rounded-xl bg-red-50 px-3 py-2.5 text-sm font-semibold text-red-700 dark:bg-red-950/40 dark:text-red-300"
+            >
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
               {error}
             </p>
@@ -703,7 +714,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
           <button
             type="submit"
             disabled={loading}
-            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-blue-600 py-3.5 text-sm font-bold text-white shadow-md shadow-blue-500/20 transition-all hover:bg-blue-700 active:scale-[0.99] disabled:opacity-60"
+            className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-blue-600 py-3.5 text-base font-bold text-white shadow-md shadow-blue-500/20 transition-all hover:bg-blue-700 active:scale-[0.99] disabled:opacity-60 sm:text-sm"
           >
             {loading ? (
               "Đang lưu..."

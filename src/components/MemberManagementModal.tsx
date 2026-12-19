@@ -92,38 +92,41 @@ export const MemberManagementModal: React.FC<MemberManagementModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/60 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center sm:p-4"
       onClick={loading ? undefined : resetAndClose}
       role="dialog"
       aria-modal="true"
       aria-label="Thêm thành viên gia đình"
     >
       <div
-        className="my-auto w-full max-w-md overflow-hidden rounded-3xl border border-zinc-200 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-900"
+        className="max-h-[92dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-t-3xl border border-zinc-200 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-900 sm:rounded-3xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-zinc-100 p-4 dark:border-zinc-800 sm:p-5">
-          <div className="flex items-center gap-2">
+        <div className="flex items-center justify-between gap-2 border-b border-zinc-100 p-4 dark:border-zinc-800 sm:p-5">
+          <div className="flex min-w-0 items-center gap-2">
             {created ? (
-              <CheckCircle2 className="h-5 w-5 text-emerald-600" />
+              <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />
             ) : (
-              <UserPlus className="h-5 w-5 text-blue-600" />
+              <UserPlus className="h-5 w-5 shrink-0 text-blue-600" />
             )}
-            <h2 className="text-base font-bold text-zinc-900 dark:text-zinc-50 sm:text-lg">
+            <h2 className="truncate text-base font-bold text-zinc-900 dark:text-zinc-50 sm:text-lg">
               {created ? "Đã thêm thành viên" : "Thêm thành viên gia đình"}
             </h2>
           </div>
           <button
+            type="button"
             onClick={resetAndClose}
-            className="rounded-full p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+            disabled={loading}
+            aria-label="Đóng"
+            className="-mr-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-700 disabled:opacity-40 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
         {created ? (
-          <div className="space-y-4 p-4 sm:p-6">
+          <div className="space-y-4 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-6">
             <p className="text-sm text-zinc-600 dark:text-zinc-300">
               <span className="font-bold text-zinc-900 dark:text-zinc-50">
                 {created.avatar} {created.name}
@@ -142,7 +145,7 @@ export const MemberManagementModal: React.FC<MemberManagementModalProps> = ({
               memberAvatar={created.avatar}
             />
 
-            <p className="text-[11px] leading-relaxed text-zinc-500 dark:text-zinc-400">
+            <p className="text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
               Nếu không mở được link: họ mở link một lần để đặt PIN, sau đó có thể đăng nhập bằng
               mã nhà + tên đăng nhập{" "}
               <strong className="font-semibold text-zinc-700 dark:text-zinc-200">
@@ -154,33 +157,38 @@ export const MemberManagementModal: React.FC<MemberManagementModalProps> = ({
             <button
               type="button"
               onClick={resetAndClose}
-              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-zinc-900 py-3 text-sm font-bold text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-white"
+              className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-zinc-900 py-3 text-base font-bold text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-white sm:text-sm"
             >
               <Check className="h-4 w-4" />
               Xong
             </button>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="space-y-4 p-4 sm:p-6">
-            <p className="text-xs text-zinc-500 dark:text-zinc-400">
+          <form
+            onSubmit={handleSubmit}
+            className="space-y-4 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-6"
+          >
+            <p className="text-sm text-zinc-600 dark:text-zinc-400">
               Tạo tài khoản cho người thân, rồi gửi link mời qua Zalo/Messenger. Họ tự đặt PIN — bạn
               không phải nghĩ PIN hộ.
             </p>
 
             {/* Chọn Emoji đại diện */}
             <div>
-              <label className="mb-1.5 block text-xs font-semibold text-zinc-600 dark:text-zinc-400">
+              <label className="mb-1.5 block text-sm font-semibold text-zinc-700 dark:text-zinc-300">
                 Chọn biểu tượng đại diện
               </label>
-              <div className="flex items-center gap-2 overflow-x-auto pb-1">
+              <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1">
                 {emojiList.map((em) => (
                   <button
                     type="button"
                     key={em}
                     onClick={() => setAvatar(em)}
-                    className={`rounded-xl p-2 text-2xl transition-all ${
+                    aria-label={`Chọn biểu tượng ${em}`}
+                    aria-pressed={avatar === em}
+                    className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-2xl transition-all ${
                       avatar === em
-                        ? "scale-110 border-2 border-blue-500 bg-blue-100 dark:bg-blue-900/60"
+                        ? "border-2 border-blue-500 bg-blue-100 dark:bg-blue-900/60"
                         : "hover:bg-zinc-100 dark:hover:bg-zinc-800"
                     }`}
                   >
@@ -192,7 +200,7 @@ export const MemberManagementModal: React.FC<MemberManagementModalProps> = ({
 
             {/* Họ tên */}
             <div>
-              <label className="mb-1 block text-xs font-semibold text-zinc-600 dark:text-zinc-400">
+              <label className="mb-1 block text-sm font-semibold text-zinc-700 dark:text-zinc-300">
                 Tên thành viên
               </label>
               <input
@@ -201,17 +209,17 @@ export const MemberManagementModal: React.FC<MemberManagementModalProps> = ({
                 value={name}
                 onChange={(e) => handleNameChange(e.target.value)}
                 placeholder="VD: Bé An, Bé Minh, Con trai lớn..."
-                className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-2.5 text-sm font-semibold outline-none focus:ring-2 focus:ring-blue-500 dark:border-zinc-700 dark:bg-zinc-800"
+                className="min-h-11 w-full rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-2.5 text-base font-semibold outline-none focus:ring-2 focus:ring-blue-500 dark:border-zinc-700 dark:bg-zinc-800 sm:text-sm"
               />
             </div>
 
             {/* Tên đăng nhập */}
             <div>
-              <label className="mb-1 block text-xs font-semibold text-zinc-600 dark:text-zinc-400">
+              <label className="mb-1 block text-sm font-semibold text-zinc-700 dark:text-zinc-300">
                 Tên đăng nhập
               </label>
-              <div className="flex items-center rounded-xl border border-zinc-200 bg-zinc-50 focus-within:ring-2 focus-within:ring-blue-500 dark:border-zinc-700 dark:bg-zinc-800">
-                <span className="pl-4 pr-1 font-mono text-sm font-bold text-zinc-400">@</span>
+              <div className="flex min-h-11 items-center rounded-xl border border-zinc-200 bg-zinc-50 focus-within:ring-2 focus-within:ring-blue-500 dark:border-zinc-700 dark:bg-zinc-800">
+                <span className="pl-4 pr-1 font-mono text-base font-bold text-zinc-400">@</span>
                 <input
                   type="text"
                   required
@@ -222,10 +230,10 @@ export const MemberManagementModal: React.FC<MemberManagementModalProps> = ({
                   }}
                   placeholder="tuyet_minh"
                   maxLength={USERNAME_MAX}
-                  className="w-full bg-transparent py-2.5 pr-4 font-mono text-sm font-semibold outline-none"
+                  className="min-h-11 w-full bg-transparent py-2.5 pr-4 font-mono text-base font-semibold outline-none sm:text-sm"
                 />
               </div>
-              <p className="mt-1 text-[10px] leading-relaxed text-zinc-400">
+              <p className="mt-1 text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
                 Tự sinh từ tên, bỏ dấu tiếng Việt. Dùng để đăng nhập khi không mở link mời — chỉ
                 chữ thường, số và dấu _, 2–20 ký tự.
               </p>
@@ -233,13 +241,13 @@ export const MemberManagementModal: React.FC<MemberManagementModalProps> = ({
 
             {/* Vai trò */}
             <div>
-              <label className="mb-1 block text-xs font-semibold text-zinc-600 dark:text-zinc-400">
+              <label className="mb-1 block text-sm font-semibold text-zinc-700 dark:text-zinc-300">
                 Vai trò
               </label>
               <select
                 value={role}
                 onChange={(e) => setRole(e.target.value)}
-                className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs font-medium outline-none dark:border-zinc-700 dark:bg-zinc-800 sm:text-sm"
+                className="min-h-11 w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-base font-medium outline-none dark:border-zinc-700 dark:bg-zinc-800 sm:text-sm"
               >
                 <option value="CHILD">Con cái</option>
                 <option value="PARENT">Bố / Mẹ</option>
@@ -250,14 +258,16 @@ export const MemberManagementModal: React.FC<MemberManagementModalProps> = ({
             </div>
 
             {error && (
-              <p className="text-xs font-medium text-red-600 dark:text-red-400">{error}</p>
+              <p role="alert" className="text-sm font-medium text-red-600 dark:text-red-400">
+                {error}
+              </p>
             )}
 
-            <div className="pt-2">
+            <div className="pt-1">
               <button
                 type="submit"
                 disabled={loading}
-                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-blue-600 py-3 text-sm font-bold text-white shadow-md shadow-blue-500/20 transition-all hover:bg-blue-700"
+                className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-blue-600 py-3 text-base font-bold text-white shadow-md shadow-blue-500/20 transition-all hover:bg-blue-700 disabled:opacity-60 sm:text-sm"
               >
                 {loading ? (
                   "Đang tạo..."

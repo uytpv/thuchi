@@ -17,6 +17,7 @@ import {
   Archive,
   Receipt,
   ShoppingBasket,
+  Upload,
 } from "lucide-react";
 import { ProductsView } from "./ProductsView";
 
@@ -67,6 +68,7 @@ interface TransactionsViewProps {
   onArchiveTransaction: (tx: Transaction) => void;
   onEditTransaction: (tx: Transaction) => void;
   onOpenReceipt: (tx: Transaction) => void;
+  onOpenImport?: () => void;
 }
 
 export const TransactionsView: React.FC<TransactionsViewProps> = ({
@@ -76,6 +78,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
   onArchiveTransaction,
   onEditTransaction,
   onOpenReceipt,
+  onOpenImport,
 }) => {
   const [subTab, setSubTab] = useState<"ledger" | "products">("ledger");
   const [filterType, setFilterType] = useState<"ALL" | "INCOME" | "EXPENSE">("ALL");
@@ -180,38 +183,38 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
     return (
       <div
         key={tx.id}
-        className="p-4 hover:bg-zinc-50 dark:hover:bg-zinc-800/40 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        className="flex flex-col justify-between gap-3 p-4 transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-800/40 sm:flex-row sm:items-center"
       >
         <div className="flex items-start gap-3">
           <div
-            className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 mt-0.5 ${
+            className={`mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl ${
               isExpense
                 ? "bg-red-100 text-red-600 dark:bg-red-950/60 dark:text-red-400"
                 : "bg-emerald-100 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400"
             }`}
           >
             {isExpense ? (
-              <TrendingDown className="w-5 h-5" />
+              <TrendingDown className="h-5 w-5" />
             ) : (
-              <TrendingUp className="w-5 h-5" />
+              <TrendingUp className="h-5 w-5" />
             )}
           </div>
 
-          <div className="space-y-1">
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="font-bold text-sm text-zinc-900 dark:text-zinc-50">
+          <div className="min-w-0 space-y-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-base font-bold text-zinc-900 dark:text-zinc-50 sm:text-sm">
                 {tx.title}
               </span>
-              <span className="text-[11px] px-2 py-0.5 rounded-full font-medium bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400">
+              <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-xs font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400">
                 {`${formatOwnerLabel(tx.payer)} ${isExpense ? "chi" : "thu"}`}
               </span>
               {tx.beneficiary && (
-                <span className="text-[11px] px-2 py-0.5 rounded-full font-medium bg-blue-50 dark:bg-blue-950 text-blue-600 dark:text-blue-300">
+                <span className="rounded-full bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-600 dark:bg-blue-950 dark:text-blue-300">
                   Cho: {formatOwnerLabel(tx.beneficiary)}
                 </span>
               )}
               <span
-                className={`text-[10px] px-2 py-0.5 rounded-full font-semibold flex items-center gap-1 ${
+                className={`flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ${
                   isCompleted
                     ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
                     : "bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300"
@@ -219,40 +222,40 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
               >
                 {isCompleted ? (
                   <>
-                    <CheckCircle2 className="w-3 h-3" /> Đã thu/chi
+                    <CheckCircle2 className="h-3.5 w-3.5" /> Đã thu/chi
                   </>
                 ) : (
                   <>
-                    <Clock className="w-3 h-3" /> Dự kiến
+                    <Clock className="h-3.5 w-3.5" /> Dự kiến
                   </>
                 )}
               </span>
               {isOverdue && (
-                <span className="text-[10px] px-2 py-0.5 rounded-full font-bold bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300">
+                <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-bold text-red-700 dark:bg-red-950/60 dark:text-red-300">
                   Quá hạn
                 </span>
               )}
             </div>
 
-            <div className="flex items-center gap-3 text-xs text-zinc-500 dark:text-zinc-400">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-zinc-600 dark:text-zinc-400">
               <span className="flex items-center gap-1">
-                <Calendar className="w-3.5 h-3.5" /> {displayDate}
+                <Calendar className="h-4 w-4" /> {displayDate}
               </span>
               {tx.account && <span>• Tài khoản: {tx.account.name}</span>}
             </div>
 
             {tx.notes && (
-              <p className="text-xs text-zinc-500 dark:text-zinc-400 italic">
+              <p className="text-sm italic text-zinc-500 dark:text-zinc-400">
                 {tx.notes}
               </p>
             )}
           </div>
         </div>
 
-        <div className="flex items-center justify-between sm:justify-end gap-3 pt-2 sm:pt-0 border-t sm:border-t-0 border-zinc-100 dark:border-zinc-800">
+        <div className="flex flex-col gap-2.5 border-t border-zinc-100 pt-3 dark:border-zinc-800 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:border-t-0 sm:pt-0">
           <div className="text-right">
             <span
-              className={`font-black text-sm sm:text-base ${
+              className={`text-lg font-black sm:text-base ${
                 isExpense
                   ? "text-red-600 dark:text-red-400"
                   : "text-emerald-600 dark:text-emerald-400"
@@ -263,16 +266,17 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
             </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-2 sm:justify-end">
             {!isCompleted && (
               <button
+                type="button"
                 onClick={async () => {
                   await onMarkComplete(tx.id, tx);
                 }}
                 title={isExpense ? "Xác nhận đã chi & nhập ngày thực tế" : "Xác nhận đã thu & nhập ngày thực tế"}
-                className="flex items-center gap-1 px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white rounded-xl text-xs font-semibold shadow-sm transition-all whitespace-nowrap"
+                className="flex min-h-11 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-emerald-600 px-3 py-2 text-sm font-semibold text-white shadow-sm transition-all hover:bg-emerald-700 active:scale-95 sm:w-auto sm:min-h-9 sm:px-2.5 sm:py-1.5 sm:text-xs"
               >
-                <Check className="w-3.5 h-3.5" />
+                <Check className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
                 <span>{isExpense ? "Xác nhận đã chi" : "Xác nhận đã thu"}</span>
               </button>
             )}
@@ -291,13 +295,13 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                       : "Xem hoặc sửa chi tiết bill"
                     : "Thêm chi tiết bill (món đã mua)"
                 }
-                className={`inline-flex min-h-9 items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                className={`inline-flex min-h-11 items-center gap-1.5 rounded-xl border px-3 py-2 text-sm font-semibold transition-colors sm:min-h-9 sm:px-2.5 sm:py-1.5 sm:text-xs ${
                   receiptMismatch
                     ? "border-amber-300 bg-amber-50 text-amber-700 hover:bg-amber-100 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300 dark:hover:bg-amber-950/60"
                     : "border-blue-200 bg-blue-50/70 text-blue-700 hover:bg-blue-100 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-300 dark:hover:bg-blue-950/60"
                 }`}
               >
-                <Receipt className="w-3.5 h-3.5" />
+                <Receipt className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
                 <span>
                   {receipt
                     ? receiptMismatch
@@ -312,20 +316,22 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
             )}
 
             <button
+              type="button"
               onClick={() => onEditTransaction(tx)}
               title="Sửa giao dịch (có lưu lịch sử)"
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-zinc-200 px-2.5 py-1.5 text-xs font-semibold text-zinc-600 transition-colors hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700 dark:border-zinc-700 dark:text-zinc-300 dark:hover:border-blue-900 dark:hover:bg-blue-950/40 dark:hover:text-blue-300"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-zinc-200 px-3 py-2 text-sm font-semibold text-zinc-600 transition-colors hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700 dark:border-zinc-700 dark:text-zinc-300 dark:hover:border-blue-900 dark:hover:bg-blue-950/40 dark:hover:text-blue-300 sm:min-h-9 sm:px-2.5 sm:py-1.5 sm:text-xs"
             >
-              <Pencil className="w-3.5 h-3.5" />
+              <Pencil className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
               Sửa
             </button>
 
             <button
+              type="button"
               onClick={() => onArchiveTransaction(tx)}
               title="Lưu trữ giao dịch (không xoá cứng)"
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-zinc-200 px-2.5 py-1.5 text-xs font-semibold text-zinc-500 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-600 dark:border-zinc-700 dark:text-zinc-400 dark:hover:border-red-900 dark:hover:bg-red-950/40 dark:hover:text-red-400"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-zinc-200 px-3 py-2 text-sm font-semibold text-zinc-500 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-600 dark:border-zinc-700 dark:text-zinc-400 dark:hover:border-red-900 dark:hover:bg-red-950/40 dark:hover:text-red-400 sm:min-h-9 sm:px-2.5 sm:py-1.5 sm:text-xs"
             >
-              <Archive className="w-3.5 h-3.5" />
+              <Archive className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
               Lưu trữ
             </button>
           </div>
@@ -369,21 +375,36 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
         <>
       {/* THANH CÔNG CỤ TÌM KIẾM & BỘ LỌC */}
       <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl p-4 sm:p-5 shadow-sm space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          {/* Ô tìm kiếm */}
-          <div className="relative flex-1">
-            <Search className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Tìm kiếm nội dung thu chi, ghi chú, ngân hàng..."
-              className="w-full pl-10 pr-4 py-2 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-xs sm:text-sm text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
+        <div className="space-y-3">
+          <div className="flex items-center gap-2">
+            {/* Ô tìm kiếm */}
+            <div className="relative min-w-0 flex-1">
+              <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+              <input
+                type="text"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                aria-label="Tìm kiếm giao dịch"
+                placeholder="Tìm nội dung, ghi chú, ngân hàng..."
+                className="min-h-11 w-full rounded-xl border border-zinc-200 bg-zinc-50 py-2 pl-10 pr-3 text-base text-zinc-900 placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 sm:text-sm"
+              />
+            </div>
+
+            {onOpenImport && (
+              <button
+                type="button"
+                onClick={onOpenImport}
+                title="Nhập sao kê ngân hàng từ file CSV"
+                className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm font-semibold text-zinc-700 transition-colors hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-blue-900 dark:hover:bg-blue-950/40 dark:hover:text-blue-300"
+              >
+                <Upload className="h-4 w-4" />
+                Nhập CSV
+              </button>
+            )}
           </div>
 
-          {/* Một hàng chip lọc duy nhất: loại và trạng thái không tách rời */}
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+          {/* Chip lọc: xuống dòng gọn trên điện thoại, không bị cắt ngang */}
+          <div className="flex flex-wrap items-center gap-1.5">
             {[
               { id: "ALL", label: "Tất cả", type: true, status: true },
               { id: "INCOME", label: "Thu", type: true, status: false },
@@ -409,7 +430,8 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                       setFilterType("ALL");
                     }
                   }}
-                  className={`min-h-9 whitespace-nowrap rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  aria-pressed={active}
+                  className={`min-h-11 whitespace-nowrap rounded-xl border px-3 py-2 text-sm font-semibold transition-colors sm:min-h-9 sm:py-1.5 sm:text-xs ${
                     active
                       ? "border-blue-500 bg-blue-600 text-white"
                       : "border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
@@ -439,7 +461,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                 <h2 className="font-bold text-sm sm:text-base text-zinc-900 dark:text-zinc-100">
                   Chưa thực hiện / Dự kiến ({plannedList.length})
                 </h2>
-                <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                <p className="text-xs text-zinc-500 dark:text-zinc-400">
                   Sắp xếp từ ngày gần nhất đến xa nhất
                 </p>
               </div>
@@ -498,7 +520,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                 <h2 className="font-bold text-sm sm:text-base text-zinc-900 dark:text-zinc-100">
                   Đã thực hiện ({completedList.length})
                 </h2>
-                <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                <p className="text-xs text-zinc-500 dark:text-zinc-400">
                   Sắp xếp giao dịch mới nhất lên trên cùng
                 </p>
               </div>

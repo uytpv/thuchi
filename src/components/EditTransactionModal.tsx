@@ -63,6 +63,10 @@ const TYPE_OPTIONS = [
   { value: "TRANSFER", label: "Chuyển tiền", icon: ArrowRightLeft },
 ];
 
+const FIELD_CLASS =
+  "min-h-11 w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-base font-medium text-zinc-900 outline-none focus:ring-2 focus:ring-blue-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-50 sm:text-sm";
+const LABEL_CLASS = "mb-1.5 block text-sm font-semibold text-zinc-700 dark:text-zinc-300";
+
 export const EditTransactionModal: React.FC<EditTransactionModalProps> = ({
   transaction,
   accounts,
@@ -215,7 +219,7 @@ export const EditTransactionModal: React.FC<EditTransactionModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center sm:p-4"
       onClick={() => {
         if (!loading) onClose();
       }}
@@ -224,28 +228,36 @@ export const EditTransactionModal: React.FC<EditTransactionModalProps> = ({
       aria-label="Sửa giao dịch"
     >
       <div
-        className="flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-3xl border border-zinc-200 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-900"
+        className="flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl border border-zinc-200 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-900 sm:rounded-3xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="p-4 sm:p-5 border-b border-zinc-100 dark:border-zinc-800 flex items-center justify-between">
-          <div>
-            <h2 className="font-bold text-base sm:text-lg text-zinc-900 dark:text-zinc-50">Sửa giao dịch</h2>
+        <div className="flex items-center justify-between gap-2 border-b border-zinc-100 p-4 dark:border-zinc-800 sm:p-5">
+          <div className="min-w-0">
+            <h2 className="text-base font-bold text-zinc-900 dark:text-zinc-50 sm:text-lg">
+              Sửa giao dịch
+            </h2>
             {transaction.scheduledItemId && (
-              <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">
+              <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
                 Thuộc kỳ định kỳ {transaction.occurrenceDate ? isoToDDMMYYYY(transaction.occurrenceDate) : ""}
               </p>
             )}
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-1.5 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 rounded-full hover:bg-zinc-100 dark:hover:bg-zinc-800"
+            disabled={loading}
+            aria-label="Đóng"
+            className="-mr-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-700 disabled:opacity-40 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
           >
-            <X className="w-5 h-5" />
+            <X className="h-5 w-5" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-4 overflow-y-auto">
-          <div className="grid grid-cols-3 gap-2 bg-zinc-100 dark:bg-zinc-800 p-1 rounded-2xl">
+        <form
+          onSubmit={handleSubmit}
+          className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-6"
+        >
+          <div className="grid grid-cols-3 gap-1.5 rounded-2xl bg-zinc-100 p-1 dark:bg-zinc-800">
             {TYPE_OPTIONS.map((opt) => {
               const Icon = opt.icon;
               const active = type === opt.value;
@@ -254,7 +266,8 @@ export const EditTransactionModal: React.FC<EditTransactionModalProps> = ({
                   key={opt.value}
                   type="button"
                   onClick={() => setType(opt.value)}
-                  className={`flex items-center justify-center gap-1.5 py-2 rounded-xl font-bold text-xs sm:text-sm transition-all ${
+                  aria-pressed={active}
+                  className={`flex min-h-12 items-center justify-center gap-1 rounded-xl px-1 py-2 text-sm font-bold transition-all ${
                     active
                       ? opt.value === "INCOME"
                         ? "bg-emerald-600 text-white shadow-md"
@@ -264,28 +277,29 @@ export const EditTransactionModal: React.FC<EditTransactionModalProps> = ({
                       : "text-zinc-600 dark:text-zinc-400"
                   }`}
                 >
-                  <Icon className="w-3.5 h-3.5" /> {opt.label}
+                  <Icon className="h-4 w-4 shrink-0" /> {opt.label}
                 </button>
               );
             })}
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-zinc-600 dark:text-zinc-400 mb-1">Số tiền</label>
-            <div className="flex gap-2 items-start">
+            <label className={LABEL_CLASS}>Số tiền</label>
+            <div className="flex items-start gap-2">
               <AmountInput
                 required
                 value={amount}
                 onChange={setAmount}
                 currency={currency}
                 placeholder="15 hoặc 10x2"
-                className="flex-1"
-                inputClassName="w-full px-4 py-2.5 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-2xl text-lg font-bold text-zinc-900 dark:text-zinc-50 focus:ring-2 focus:ring-blue-500 outline-none"
+                className="min-w-0 flex-1"
+                inputClassName="min-h-11 w-full rounded-2xl border border-zinc-200 bg-zinc-50 px-4 py-2.5 text-base font-bold text-zinc-900 outline-none focus:ring-2 focus:ring-blue-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-50 sm:text-sm"
               />
               <select
                 value={currency}
                 onChange={(e) => setCurrency(e.target.value)}
-                className="px-3 py-2.5 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-2xl text-sm font-semibold text-zinc-900 dark:text-zinc-50 outline-none"
+                aria-label="Loại tiền"
+                className="min-h-11 shrink-0 rounded-2xl border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-base font-semibold text-zinc-900 outline-none focus:ring-2 focus:ring-blue-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-50 sm:text-sm"
               >
                 <option value="EUR">EUR (€)</option>
                 <option value="VND">VND (₫)</option>
@@ -294,27 +308,25 @@ export const EditTransactionModal: React.FC<EditTransactionModalProps> = ({
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
-              Nội dung giao dịch
-            </label>
+            <label className={LABEL_CLASS}>Nội dung giao dịch</label>
             <input
               type="text"
               required
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              className="w-full px-4 py-2.5 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-2xl text-sm text-zinc-900 dark:text-zinc-50 focus:ring-2 focus:ring-blue-500 outline-none"
+              className="min-h-11 w-full rounded-2xl border border-zinc-200 bg-zinc-50 px-4 py-2.5 text-base text-zinc-900 outline-none focus:ring-2 focus:ring-blue-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-50 sm:text-sm"
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label className="block text-xs font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
+              <label className={LABEL_CLASS}>
                 {type === "INCOME" ? "Ai nhận tiền?" : "Ai trả tiền?"}
               </label>
               <select
                 value={payer}
                 onChange={(e) => setPayer(e.target.value)}
-                className="w-full px-3 py-2 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-50 outline-none"
+                className={FIELD_CLASS}
               >
                 {members.map((m) => (
                   <option key={m.id} value={m.username}>
@@ -325,13 +337,11 @@ export const EditTransactionModal: React.FC<EditTransactionModalProps> = ({
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
-                Chi cho ai / Mục đích
-              </label>
+              <label className={LABEL_CLASS}>Chi cho ai / Mục đích</label>
               <select
                 value={beneficiary}
                 onChange={(e) => setBeneficiary(e.target.value)}
-                className="w-full px-3 py-2 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-50 outline-none"
+                className={FIELD_CLASS}
               >
                 <option value="chung">🏠 Gia đình chung</option>
                 {members.map((m) => (
@@ -343,15 +353,13 @@ export const EditTransactionModal: React.FC<EditTransactionModalProps> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label className="block text-xs font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
-                {type === "TRANSFER" ? "Từ ví" : "Tài khoản"}
-              </label>
+              <label className={LABEL_CLASS}>{type === "TRANSFER" ? "Từ ví" : "Tài khoản"}</label>
               <select
                 value={accountId}
                 onChange={(e) => setAccountId(e.target.value)}
-                className="w-full px-3 py-2 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-50 outline-none"
+                className={FIELD_CLASS}
               >
                 <option value="">Không gắn ví</option>
                 {accounts.map((acc) => (
@@ -363,11 +371,11 @@ export const EditTransactionModal: React.FC<EditTransactionModalProps> = ({
             </div>
             {type === "TRANSFER" ? (
               <div>
-                <label className="block text-xs font-semibold text-zinc-600 dark:text-zinc-400 mb-1">Đến ví</label>
+                <label className={LABEL_CLASS}>Đến ví</label>
                 <select
                   value={toAccountId}
                   onChange={(e) => setToAccountId(e.target.value)}
-                  className="w-full px-3 py-2 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-50 outline-none"
+                  className={FIELD_CLASS}
                 >
                   <option value="">Chọn ví đích</option>
                   {accounts
@@ -381,11 +389,11 @@ export const EditTransactionModal: React.FC<EditTransactionModalProps> = ({
               </div>
             ) : (
               <div>
-                <label className="block text-xs font-semibold text-zinc-600 dark:text-zinc-400 mb-1">Danh mục</label>
+                <label className={LABEL_CLASS}>Danh mục</label>
                 <select
                   value={categoryId}
                   onChange={(e) => setCategoryId(e.target.value)}
-                  className="w-full px-3 py-2 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-50 outline-none"
+                  className={FIELD_CLASS}
                 >
                   <option value="">Không chọn</option>
                   {filteredCategories.map((c) => (
@@ -400,7 +408,7 @@ export const EditTransactionModal: React.FC<EditTransactionModalProps> = ({
 
           {type === "TRANSFER" && (
             <div>
-              <label className="block text-xs font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
+              <label className={LABEL_CLASS}>
                 Số tiền nhận ở ví đích (nếu khác tiền tệ)
               </label>
               <AmountInput
@@ -408,25 +416,25 @@ export const EditTransactionModal: React.FC<EditTransactionModalProps> = ({
                 onChange={setToAmount}
                 currency={accounts.find((a) => a.id === toAccountId)?.currency ?? currency}
                 placeholder="Để trống = tự quy đổi"
-                inputClassName="w-full px-4 py-2 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-sm text-zinc-900 dark:text-zinc-50 outline-none"
+                inputClassName="min-h-11 w-full rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-2 text-base text-zinc-900 outline-none focus:ring-2 focus:ring-blue-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-50 sm:text-sm"
               />
             </div>
           )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label className="block text-xs font-semibold text-zinc-600 dark:text-zinc-400 mb-1">Trạng thái</label>
+              <label className={LABEL_CLASS}>Trạng thái</label>
               <select
                 value={status}
                 onChange={(e) => setStatus(e.target.value)}
-                className="w-full px-3 py-2 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-50 outline-none"
+                className={FIELD_CLASS}
               >
                 <option value="COMPLETED">Đã thực hiện</option>
                 <option value="PLANNED">Dự kiến</option>
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-zinc-600 dark:text-zinc-400 mb-1">
+              <label className={LABEL_CLASS}>
                 {status === "COMPLETED" ? "Ngày thực hiện" : "Ngày dự kiến"}
               </label>
               <input
@@ -435,45 +443,48 @@ export const EditTransactionModal: React.FC<EditTransactionModalProps> = ({
                 value={dateDisplay}
                 onChange={(e) => handleDateTextChange(e.target.value)}
                 placeholder="dd/mm/yyyy"
-                className="w-full px-3 py-2 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-50 outline-none"
+                className={FIELD_CLASS}
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-zinc-600 dark:text-zinc-400 mb-1">Ghi chú</label>
+            <label className={LABEL_CLASS}>Ghi chú</label>
             <input
               type="text"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              className="w-full px-4 py-2 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-sm text-zinc-900 dark:text-zinc-50 outline-none"
+              className="min-h-11 w-full rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-2.5 text-base text-zinc-900 outline-none focus:ring-2 focus:ring-blue-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-50 sm:text-sm"
             />
           </div>
 
-          <div className="rounded-2xl border border-zinc-200 dark:border-zinc-700 overflow-hidden">
+          <div className="overflow-hidden rounded-2xl border border-zinc-200 dark:border-zinc-700">
             <button
               type="button"
               onClick={() => setShowHistory((v) => !v)}
-              className="w-full flex items-center justify-between px-3.5 py-2.5 bg-zinc-50 dark:bg-zinc-800/60 text-left"
+              aria-expanded={showHistory}
+              className="flex min-h-11 w-full items-center justify-between gap-2 bg-zinc-50 px-3.5 py-2.5 text-left dark:bg-zinc-800/60"
             >
-              <span className="flex items-center gap-2 text-xs font-bold text-zinc-700 dark:text-zinc-300">
-                <History className="w-3.5 h-3.5" /> Lịch sử chỉnh sửa{" "}
+              <span className="flex items-center gap-2 text-sm font-bold text-zinc-700 dark:text-zinc-300">
+                <History className="h-4 w-4 shrink-0" /> Lịch sử chỉnh sửa{" "}
                 {auditLoading ? "(đang tải…)" : `(${audits.length})`}
               </span>
-              <span className="text-[11px] text-zinc-400">{showHistory ? "Ẩn" : "Xem"}</span>
+              <span className="shrink-0 text-xs font-semibold text-zinc-500 dark:text-zinc-400">
+                {showHistory ? "Ẩn" : "Xem"}
+              </span>
             </button>
             {showHistory && (
-              <div className="divide-y divide-zinc-100 dark:divide-zinc-800 max-h-40 overflow-y-auto">
+              <div className="max-h-40 divide-y divide-zinc-100 overflow-y-auto dark:divide-zinc-800">
                 {audits.length === 0 && (
-                  <p className="px-3.5 py-3 text-[11px] text-zinc-500">
+                  <p className="px-3.5 py-3 text-xs leading-relaxed text-zinc-500">
                     {auditLoading
                       ? "Đang tải lịch sử…"
                       : "Chưa có lịch sử (giao dịch cũ trước khi bật nhật ký)."}
                   </p>
                 )}
                 {audits.map((a) => (
-                  <div key={a.id} className="px-3.5 py-2 text-[11px] text-zinc-600 dark:text-zinc-400">
-                    <div className="flex items-center justify-between gap-2">
+                  <div key={a.id} className="px-3.5 py-2.5 text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
+                    <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
                       <span className="font-semibold text-zinc-700 dark:text-zinc-300">{a.actorName}</span>
                       <span className="text-zinc-400">
                         {new Date(a.createdAt).toLocaleString("vi-VN", {
@@ -493,7 +504,10 @@ export const EditTransactionModal: React.FC<EditTransactionModalProps> = ({
           </div>
 
           {error && (
-            <p className="flex items-start gap-2 rounded-xl bg-red-50 px-3 py-2 text-sm font-semibold text-red-700 dark:bg-red-950/40 dark:text-red-300">
+            <p
+              role="alert"
+              className="flex items-start gap-2 rounded-xl bg-red-50 px-3 py-2.5 text-sm font-semibold text-red-700 dark:bg-red-950/40 dark:text-red-300"
+            >
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
               {error}
             </p>
@@ -503,16 +517,17 @@ export const EditTransactionModal: React.FC<EditTransactionModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="flex-1 py-2.5 bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-300 rounded-xl text-sm font-semibold transition-all"
+              disabled={loading}
+              className="min-h-12 flex-1 rounded-xl bg-zinc-100 py-2.5 text-base font-semibold text-zinc-700 transition-all hover:bg-zinc-200 disabled:opacity-50 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700 sm:min-h-11 sm:text-sm"
             >
               Hủy
             </button>
             <button
               type="submit"
               disabled={loading}
-              className="flex-1 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-bold shadow-md shadow-blue-500/20 transition-all flex items-center justify-center gap-1.5"
+              className="flex min-h-12 flex-1 items-center justify-center gap-1.5 rounded-xl bg-blue-600 py-2.5 text-base font-bold text-white shadow-md shadow-blue-500/20 transition-all hover:bg-blue-700 active:scale-[0.99] disabled:opacity-60 sm:min-h-11 sm:text-sm"
             >
-              <Check className="w-4 h-4" />
+              <Check className="h-4 w-4" />
               {loading ? "Đang lưu..." : "Lưu thay đổi"}
             </button>
           </div>

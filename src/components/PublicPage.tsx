@@ -16,26 +16,35 @@ export function PublicPage({
   return (
     <div className="flex min-h-screen flex-col bg-zinc-50 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-50">
       <header className="border-b border-zinc-200 bg-white/90 dark:border-zinc-800 dark:bg-zinc-900/90">
-        <div className="mx-auto flex w-full max-w-3xl items-center justify-between gap-3 px-4 py-4 sm:px-6">
-          <Link href="/" className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 text-lg text-white shadow-md shadow-blue-500/20">
+        <div className="mx-auto flex w-full max-w-3xl flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-3 sm:px-6">
+          <Link href="/" className="inline-flex min-h-11 items-center gap-2.5">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 text-lg text-white shadow-md shadow-blue-500/20">
               💶
             </span>
             <span>
               <span className="block text-sm font-bold leading-tight">THU CHI</span>
-              <span className="block text-[10px] text-zinc-500 dark:text-zinc-400">
+              <span className="block text-xs text-zinc-500 dark:text-zinc-400">
                 Sổ thu chi gia đình
               </span>
             </span>
           </Link>
-          <nav className="flex items-center gap-3 text-sm font-semibold text-zinc-600 dark:text-zinc-300">
-            <Link href="/gioi-thieu" className="hover:text-blue-600 dark:hover:text-blue-400">
+          <nav className="flex items-center gap-0.5 text-sm font-semibold text-zinc-600 dark:text-zinc-300 sm:gap-1">
+            <Link
+              href="/gioi-thieu"
+              className="inline-flex min-h-11 items-center rounded-lg px-3 hover:bg-zinc-100 hover:text-blue-600 dark:hover:bg-zinc-800 dark:hover:text-blue-400"
+            >
               Giới thiệu
             </Link>
-            <Link href="/dieu-khoan" className="hover:text-blue-600 dark:hover:text-blue-400">
+            <Link
+              href="/dieu-khoan"
+              className="inline-flex min-h-11 items-center rounded-lg px-3 hover:bg-zinc-100 hover:text-blue-600 dark:hover:bg-zinc-800 dark:hover:text-blue-400"
+            >
               Điều khoản
             </Link>
-            <Link href="/bao-mat" className="hover:text-blue-600 dark:hover:text-blue-400">
+            <Link
+              href="/bao-mat"
+              className="inline-flex min-h-11 items-center rounded-lg px-3 hover:bg-zinc-100 hover:text-blue-600 dark:hover:bg-zinc-800 dark:hover:text-blue-400"
+            >
               Bảo mật
             </Link>
           </nav>
@@ -43,7 +52,7 @@ export function PublicPage({
       </header>
 
       <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-8 sm:px-6 sm:py-12">
-        <p className="text-[11px] font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400">
+        <p className="text-xs font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400">
           THU CHI
         </p>
         <h1 className="mt-1 text-2xl font-black tracking-tight sm:text-3xl">{title}</h1>
@@ -72,9 +81,12 @@ export function PublicPage({
       </main>
 
       <footer className="border-t border-zinc-200 py-5 dark:border-zinc-800">
-        <div className="mx-auto flex w-full max-w-3xl flex-wrap items-center justify-between gap-2 px-4 text-sm text-zinc-600 dark:text-zinc-400 sm:px-6">
+        <div className="mx-auto flex w-full max-w-3xl flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3 text-sm text-zinc-600 dark:text-zinc-400 sm:px-6">
           <p>© 2026 THU CHI</p>
-          <Link href="/" className="font-semibold text-blue-600 hover:underline dark:text-blue-400">
+          <Link
+            href="/"
+            className="inline-flex min-h-11 items-center px-2 font-semibold text-blue-600 hover:underline dark:text-blue-400"
+          >
             Về trang chủ
           </Link>
         </div>

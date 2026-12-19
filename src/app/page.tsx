@@ -29,9 +29,36 @@ import { RegisterModal } from "@/components/RegisterModal";
 import { MemberManagementModal } from "@/components/MemberManagementModal";
 import { ArchiveTransactionModal } from "@/components/ArchiveTransactionModal";
 import { ReceiptModal, type ReceiptDTO } from "@/components/ReceiptModal";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { Loader2 } from "lucide-react";
 
 type Tab = "dashboard" | "transactions" | "recurring" | "accounts";
+
+type PendingConfirm = {
+  title: string;
+  description?: React.ReactNode;
+  confirmLabel?: string;
+  tone?: "danger" | "primary";
+  action: () => Promise<void>;
+};
+
+/** Gọi API và đọc JSON; đổi lỗi mạng/JSON thành câu tiếng Việt để hiện ngay trong hộp thoại. */
+async function requestJson(
+  input: RequestInfo | URL,
+  init?: RequestInit
+): Promise<{ success?: boolean; error?: string; data?: unknown }> {
+  let res: Response;
+  try {
+    res = await fetch(input, init);
+  } catch {
+    throw new Error("Không kết nối được máy chủ, vui lòng thử lại.");
+  }
+  try {
+    return await res.json();
+  } catch {
+    throw new Error("Máy chủ trả về dữ liệu không hợp lệ, vui lòng thử lại.");
+  }
+}
 
 /**
  * Đọc mã beta từ link mời tạo nhà: `?beta=...` hoặc `#beta=...`.
@@ -73,6 +100,7 @@ export default function HomePage() {
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
   const [isAddMemberModalOpen, setIsAddMemberModalOpen] = useState(false);
   const [landingNotice, setLandingNotice] = useState("");
+  const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm | null>(null);
 
   const [currentUser, setCurrentUser] = useState<FamilyMember | null>(null);
   const [members, setMembers] = useState<FamilyMember[]>([]);
@@ -226,43 +254,38 @@ export default function HomePage() {
 
   const handleSkipOccurrence = async (scheduledItemId: string, occurrenceDate: string) => {
     const [y, m, d] = occurrenceDate.split("-");
-    if (!window.confirm(`Bỏ kỳ ${d}/${m}/${y}? Kỳ này sẽ không được tính vào dự báo.`)) return;
-    try {
-      const res = await fetch(`/api/recurring/${scheduledItemId}/skip`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ occurrenceDate }),
-      });
-      const data = await res.json();
-      if (data.success) await loadData();
-      else alert(data.error || "Có lỗi xảy ra");
-    } catch {
-      alert("Lỗi kết nối");
-    }
+    setPendingConfirm({
+      title: `Bỏ kỳ ${d}/${m}/${y}?`,
+      description: "Kỳ này sẽ không được tính vào dự báo. Các kỳ khác của khoản định kỳ vẫn giữ nguyên.",
+      confirmLabel: "Bỏ kỳ này",
+      tone: "danger",
+      action: async () => {
+        const data = await requestJson(`/api/recurring/${scheduledItemId}/skip`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ occurrenceDate }),
+        });
+        if (!data.success) throw new Error(data.error || "Có lỗi xảy ra");
+        setNotice(`Đã bỏ kỳ ${d}/${m}/${y} khỏi dự báo.`);
+        await loadData();
+      },
+    });
   };
 
+  /** Xoá mềm khoản định kỳ; hộp thoại xác nhận nằm ở RecurringView. */
   const handleDeleteRecurringRule = async (id: string, title: string) => {
-    if (!window.confirm(`Lưu trữ khoản định kỳ "${title}"?`)) return;
-    try {
-      const res = await fetch(`/api/recurring/${id}`, { method: "DELETE" });
-      const data = await res.json();
-      if (data.success) await loadData();
-      else alert(data.error || "Có lỗi xảy ra");
-    } catch {
-      alert("Lỗi kết nối");
-    }
+    const data = await requestJson(`/api/recurring/${id}`, { method: "DELETE" });
+    if (!data.success) throw new Error(data.error || "Có lỗi xảy ra khi lưu trữ khoản định kỳ");
+    setNotice(`Đã lưu trữ khoản định kỳ "${title}". Các kỳ đã ghi nhận vẫn được giữ nguyên.`);
+    await loadData();
   };
 
+  /** Xoá mềm ví; hộp thoại xác nhận nằm ở AccountsView. */
   const handleDeleteAccount = async (id: string, name: string) => {
-    if (!window.confirm(`Lưu trữ ví "${name}"?`)) return;
-    try {
-      const res = await fetch(`/api/accounts/${id}`, { method: "DELETE" });
-      const data = await res.json();
-      if (data.success) await loadData();
-      else alert(data.error || "Có lỗi xảy ra");
-    } catch {
-      alert("Lỗi kết nối");
-    }
+    const data = await requestJson(`/api/accounts/${id}`, { method: "DELETE" });
+    if (!data.success) throw new Error(data.error || "Có lỗi xảy ra khi lưu trữ ví");
+    setNotice(`Đã lưu trữ ví "${name}". Lịch sử giao dịch vẫn được giữ nguyên.`);
+    await loadData();
   };
 
   /** Mở hộp thoại xác nhận ngày thực tế trước khi ghi nhận. */
@@ -344,15 +367,23 @@ export default function HomePage() {
         });
       }
 
-      const data = await res.json();
-      if (data.success) {
-        setConfirmingTx(null);
-        await loadData();
-      } else {
-        alert(data.error || "Có lỗi xảy ra");
+      let data: { success?: boolean; error?: string };
+      try {
+        data = await res.json();
+      } catch {
+        throw new Error("Máy chủ trả về dữ liệu không hợp lệ, vui lòng thử lại.");
       }
-    } catch {
-      alert("Lỗi kết nối");
+      if (!data.success) {
+        throw new Error(data.error || "Có lỗi xảy ra");
+      }
+      setConfirmingTx(null);
+      setNotice("Đã ghi nhận giao dịch.");
+      await loadData();
+    } catch (err) {
+      if (err instanceof TypeError) {
+        throw new Error("Không kết nối được máy chủ, vui lòng thử lại.");
+      }
+      throw err instanceof Error ? err : new Error("Có lỗi xảy ra");
     }
   };
 
@@ -421,7 +452,7 @@ export default function HomePage() {
             </div>
             <div>
               <p className="text-base font-bold leading-tight text-zinc-900 dark:text-zinc-50">THU CHI</p>
-              <p className="text-[11px] text-zinc-500 dark:text-zinc-400">Sổ thu chi gia đình</p>
+              <p className="text-xs text-zinc-500 dark:text-zinc-400">Sổ thu chi gia đình</p>
             </div>
           </div>
           <button
@@ -441,7 +472,7 @@ export default function HomePage() {
           )}
           <section className="grid items-center gap-8 lg:grid-cols-[1.15fr_1fr]">
             <div>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-white/70 px-3 py-1 text-[11px] font-bold text-blue-700 dark:border-blue-900/60 dark:bg-blue-950/30 dark:text-blue-300">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-white/70 px-3 py-1.5 text-xs font-bold text-blue-700 dark:border-blue-900/60 dark:bg-blue-950/30 dark:text-blue-300">
                 <Users className="h-3.5 w-3.5" />
                 Miễn phí trong giai đoạn beta 20–50 gia đình
               </span>
@@ -574,14 +605,23 @@ export default function HomePage() {
 
         <footer className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 border-t border-zinc-200 px-4 py-5 text-xs text-zinc-500 dark:border-zinc-800 dark:text-zinc-400 sm:px-6">
           <p>© {new Date().getFullYear()} THU CHI · Ứng dụng thu chi gia đình</p>
-          <nav className="flex flex-wrap gap-4">
-            <Link href="/gioi-thieu" className="font-semibold hover:text-blue-600 dark:hover:text-blue-400">
+          <nav className="flex flex-wrap gap-x-4 gap-y-0">
+            <Link
+              href="/gioi-thieu"
+              className="inline-flex min-h-11 items-center font-semibold hover:text-blue-600 dark:hover:text-blue-400"
+            >
               Giới thiệu
             </Link>
-            <Link href="/dieu-khoan" className="font-semibold hover:text-blue-600 dark:hover:text-blue-400">
+            <Link
+              href="/dieu-khoan"
+              className="inline-flex min-h-11 items-center font-semibold hover:text-blue-600 dark:hover:text-blue-400"
+            >
               Điều khoản
             </Link>
-            <Link href="/bao-mat" className="font-semibold hover:text-blue-600 dark:hover:text-blue-400">
+            <Link
+              href="/bao-mat"
+              className="inline-flex min-h-11 items-center font-semibold hover:text-blue-600 dark:hover:text-blue-400"
+            >
               Bảo mật
             </Link>
           </nav>
@@ -640,7 +680,7 @@ export default function HomePage() {
               type="button"
               onClick={() => setNotice("")}
               aria-label="Đóng thông báo"
-              className="shrink-0 rounded-full p-1 text-emerald-700 hover:bg-emerald-100 dark:text-emerald-300 dark:hover:bg-emerald-900/50"
+              className="-my-1 -mr-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-emerald-700 hover:bg-emerald-100 dark:text-emerald-300 dark:hover:bg-emerald-900/50"
             >
               <X className="h-4 w-4" />
             </button>
@@ -665,6 +705,7 @@ export default function HomePage() {
             onArchiveTransaction={(tx) => setArchivingTx(tx)}
             onEditTransaction={(tx) => setEditingTx(tx)}
             onOpenReceipt={(tx) => setReceiptTx(tx)}
+            onOpenImport={() => setIsImportModalOpen(true)}
           />
         )}
 
@@ -693,6 +734,7 @@ export default function HomePage() {
             currentUsername={currentUser.username}
             currentMemberId={currentUser.id}
             onFamilyDeleted={handleLogout}
+            onOpenAddMember={() => setIsAddMemberModalOpen(true)}
           />
         )}
       </main>
@@ -747,6 +789,18 @@ export default function HomePage() {
         isOpen={isAddMemberModalOpen}
         onClose={() => setIsAddMemberModalOpen(false)}
         onSuccess={() => loadData()}
+      />
+
+      <ConfirmDialog
+        open={Boolean(pendingConfirm)}
+        title={pendingConfirm?.title ?? ""}
+        description={pendingConfirm?.description}
+        confirmLabel={pendingConfirm?.confirmLabel}
+        tone={pendingConfirm?.tone}
+        onCancel={() => setPendingConfirm(null)}
+        onConfirm={async () => {
+          if (pendingConfirm) await pendingConfirm.action();
+        }}
       />
     </div>
   );

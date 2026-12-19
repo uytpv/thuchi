@@ -187,6 +187,7 @@ const DashboardView: React.FC<Props> = ({
   onAddTransaction,
 }) => {
   const [showAllEvents, setShowAllEvents] = useState(false);
+  const [activeMilestoneLabel, setActiveMilestoneLabel] = useState("30 ngày");
   const f = data.forecast;
   const confidence = CONFIDENCE_LABEL[f.confidence.level] ?? CONFIDENCE_LABEL.LOW;
 
@@ -233,6 +234,9 @@ const DashboardView: React.FC<Props> = ({
     });
     return { line, area, width, height, pad, zeroY, thresholdY, lowest, min, max, x, y, milestones };
   }, [f.daily, data.family.warningThreshold]);
+
+  const activeMilestone =
+    chart?.milestones.find((m) => m.label === activeMilestoneLabel) ?? chart?.milestones[0] ?? null;
 
   const negativeAccount = f.accounts.find((a) => a.deficitDate);
   const lowAccount = f.accounts.find((a) => !a.deficitDate && a.lowDate);
@@ -286,10 +290,10 @@ const DashboardView: React.FC<Props> = ({
               <ShieldCheck className="w-4 h-4" />
               An toàn để chi 7 ngày tới
             </div>
-            <div className="mt-2 text-5xl sm:text-6xl font-black tracking-tight">
+            <div className="mt-2 break-words text-4xl font-black leading-tight tracking-tight tabular-nums sm:text-6xl">
               {money(f.safeToSpend.eur)}
             </div>
-            <p className="mt-3 text-sm text-zinc-300 max-w-md">
+            <p className="mt-3 max-w-md text-sm leading-relaxed text-zinc-300">
               {f.safeToSpend.eur > 0
                 ? `Chi tối đa ${money(f.safeToSpend.eur)} trong 7 ngày tới thì ${
                     f.bindingAccountName ? `ví ${f.bindingAccountName}` : "mọi ví"
@@ -299,22 +303,23 @@ const DashboardView: React.FC<Props> = ({
 
             <div className="mt-4 flex flex-wrap items-center gap-2">
               <span
-                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold ${confidence.className}`}
+                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ${confidence.className}`}
                 title={confidence.hint}
               >
-                <Info className="w-3 h-3" />
+                <Info className="h-3.5 w-3.5 shrink-0" />
                 {confidence.text}
               </span>
-              <span className="rounded-full bg-white/10 px-2.5 py-1 text-[11px] text-zinc-200">
+              <span className="rounded-full bg-white/10 px-2.5 py-1 text-xs text-zinc-200">
                 {f.confidence.historyMonths} tháng lịch sử
               </span>
-              <span className="rounded-full bg-white/10 px-2.5 py-1 text-[11px] text-zinc-200">
+              <span className="rounded-full bg-white/10 px-2.5 py-1 text-xs text-zinc-200">
                 Ngưỡng an toàn {money(data.family.warningThreshold)}
               </span>
             </div>
+            <p className="mt-2 text-xs leading-relaxed text-zinc-300">{confidence.hint}</p>
 
-            <details className="mt-4 rounded-2xl bg-white/5 px-3 py-2 text-[11px] leading-relaxed text-zinc-300 ring-1 ring-white/10">
-              <summary className="cursor-pointer select-none font-semibold text-zinc-200">
+            <details className="mt-4 rounded-2xl bg-white/5 px-3 py-1 text-xs leading-relaxed text-zinc-300 ring-1 ring-white/10">
+              <summary className="flex min-h-11 cursor-pointer select-none items-center font-semibold text-zinc-200">
                 Cách tính “an toàn để chi” (7 ngày: {f.definitions?.days7 ?? "hôm nay + 6 ngày"})
               </summary>
               <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 rounded-xl bg-black/15 p-2.5">
@@ -373,9 +378,17 @@ const DashboardView: React.FC<Props> = ({
             </details>
           </div>
 
-          <div className="grid grid-cols-2 gap-3 self-center">
-            <Stat label="Dự kiến +30 ngày" value={money(f.totals.end30)} tone={f.totals.end30 < 0 ? "text-red-400" : "text-emerald-300"} />
-            <Stat label="Dự kiến +90 ngày" value={money(f.totals.end90)} tone={f.totals.end90 < 0 ? "text-red-400" : "text-emerald-300"} />
+          <div className="grid min-w-0 grid-cols-2 gap-3 self-center">
+            <Stat
+              label="Dự kiến +30 ngày"
+              value={money(f.totals.end30)}
+              tone={f.totals.end30 < 0 ? "text-red-400" : "text-emerald-300"}
+            />
+            <Stat
+              label="Dự kiến +90 ngày"
+              value={money(f.totals.end90)}
+              tone={f.totals.end90 < 0 ? "text-red-400" : "text-emerald-300"}
+            />
           </div>
         </div>
       </section>
@@ -390,7 +403,7 @@ const DashboardView: React.FC<Props> = ({
                 <p className="font-bold text-sm text-red-900 dark:text-red-200">
                   Ví {negativeAccount.name} sẽ âm tiền
                 </p>
-                <p className="text-xs text-red-700 dark:text-red-300 mt-0.5">
+                <p className="text-sm leading-relaxed text-red-700 dark:text-red-300">
                   Dự báo âm vào {formatDDMMYYYY(negativeAccount.deficitDate)}, thấp nhất{" "}
                   {money(negativeAccount.minBalanceMinor / 100, negativeAccount.currency)}.
                 </p>
@@ -404,7 +417,7 @@ const DashboardView: React.FC<Props> = ({
                 <p className="font-bold text-sm text-amber-900 dark:text-amber-200">
                   Ví {lowAccount.name} xuống dưới ngưỡng an toàn
                 </p>
-                <p className="text-xs text-amber-700 dark:text-amber-300 mt-0.5">
+                <p className="text-sm leading-relaxed text-amber-700 dark:text-amber-300">
                   Vào {formatDDMMYYYY(lowAccount.lowDate)}. Cân nhắc dời khoản chi hoặc nạp thêm.
                 </p>
               </div>
@@ -417,8 +430,8 @@ const DashboardView: React.FC<Props> = ({
               >
                 <Bell className="w-4 h-4 text-zinc-400 shrink-0 mt-0.5" />
                 <div>
-                  <p className="font-semibold text-sm text-zinc-900 dark:text-zinc-100">{a.title}</p>
-                  <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">{a.message}</p>
+                  <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">{a.title}</p>
+                  <p className="mt-0.5 text-sm leading-relaxed text-zinc-500 dark:text-zinc-400">{a.message}</p>
                 </div>
               </div>
             ))}
@@ -435,7 +448,7 @@ const DashboardView: React.FC<Props> = ({
               dấu các mốc 7, 15, 30 ngày, 2 và 3 tháng.
             </p>
           </div>
-          <div className="hidden sm:flex items-center gap-3 text-[11px] text-zinc-500">
+          <div className="hidden items-center gap-3 text-xs text-zinc-500 sm:flex">
             <span className="flex items-center gap-1">
               <span className="w-2 h-2 rounded-full bg-blue-500" /> Số dư
             </span>
@@ -446,55 +459,71 @@ const DashboardView: React.FC<Props> = ({
         </div>
 
         {chart ? (
-          <div className="relative">
-            <svg viewBox={`0 0 ${chart.width} ${chart.height}`} className="w-full h-40 sm:h-48" preserveAspectRatio="none">
-              <defs>
-                <linearGradient id="balanceFill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#3b82f6" stopOpacity="0.35" />
-                  <stop offset="100%" stopColor="#3b82f6" stopOpacity="0.02" />
-                </linearGradient>
-              </defs>
-              <line x1="0" y1={chart.zeroY} x2={chart.width} y2={chart.zeroY} stroke="#f87171" strokeWidth="1" strokeDasharray="4 4" />
-              <line
-                x1="0"
-                y1={chart.thresholdY}
-                x2={chart.width}
-                y2={chart.thresholdY}
-                stroke="#fbbf24"
-                strokeWidth="1"
-                strokeDasharray="2 4"
-              />
-              {chart.milestones.map((m) => (
+          <div>
+            <div className="relative">
+              <svg viewBox={`0 0 ${chart.width} ${chart.height}`} className="h-40 w-full sm:h-48" preserveAspectRatio="none">
+                <defs>
+                  <linearGradient id="balanceFill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#3b82f6" stopOpacity="0.35" />
+                    <stop offset="100%" stopColor="#3b82f6" stopOpacity="0.02" />
+                  </linearGradient>
+                </defs>
+                <line x1="0" y1={chart.zeroY} x2={chart.width} y2={chart.zeroY} stroke="#f87171" strokeWidth="1" strokeDasharray="4 4" />
                 <line
-                  key={`grid-${m.label}`}
-                  x1={m.x}
-                  y1={chart.pad}
-                  x2={m.x}
-                  y2={chart.height - chart.pad}
-                  stroke="#94a3b8"
+                  x1="0"
+                  y1={chart.thresholdY}
+                  x2={chart.width}
+                  y2={chart.thresholdY}
+                  stroke="#fbbf24"
                   strokeWidth="1"
-                  strokeDasharray="2 3"
-                  opacity="0.55"
+                  strokeDasharray="2 4"
                 />
-              ))}
-              <path d={chart.area} fill="url(#balanceFill)" />
-              <path d={chart.line} fill="none" stroke="#3b82f6" strokeWidth="2.5" strokeLinejoin="round" />
-            </svg>
-            {/* Chấm mốc đặt bằng HTML để không bị méo theo tỉ lệ svg */}
-            <div className="pointer-events-none absolute inset-0">
-              {chart.milestones.map((m) => (
-                <span
-                  key={`dot-${m.label}`}
-                  title={`${m.label} (${formatDDMMYYYY(m.date)}): ${money(m.totalEur)}`}
-                  className="pointer-events-auto absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-blue-500 ring-1 ring-blue-500/30 dark:border-zinc-900"
-                  style={{
-                    left: `${(m.x / chart.width) * 100}%`,
-                    top: `${(m.y / chart.height) * 100}%`,
-                  }}
-                />
-              ))}
+                {chart.milestones.map((m) => (
+                  <line
+                    key={`grid-${m.label}`}
+                    x1={m.x}
+                    y1={chart.pad}
+                    x2={m.x}
+                    y2={chart.height - chart.pad}
+                    stroke="#94a3b8"
+                    strokeWidth="1"
+                    strokeDasharray="2 3"
+                    opacity="0.55"
+                  />
+                ))}
+                <path d={chart.area} fill="url(#balanceFill)" />
+                <path d={chart.line} fill="none" stroke="#3b82f6" strokeWidth="2.5" strokeLinejoin="round" />
+              </svg>
+              {/* Chấm mốc đặt bằng HTML để không bị méo theo tỉ lệ svg; mỗi chấm là nút chạm 44px */}
+              <div className="pointer-events-none absolute inset-0">
+                {chart.milestones.map((m) => {
+                  const selected = activeMilestone?.label === m.label;
+                  return (
+                    <button
+                      key={`dot-${m.label}`}
+                      type="button"
+                      onClick={() => setActiveMilestoneLabel(m.label)}
+                      aria-label={`Mốc ${m.label}, ngày ${formatDDMMYYYY(m.date)}: ${money(m.totalEur)}`}
+                      aria-pressed={selected}
+                      className="pointer-events-auto absolute flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full"
+                      style={{
+                        left: `${(m.x / chart.width) * 100}%`,
+                        top: `${(m.y / chart.height) * 100}%`,
+                      }}
+                    >
+                      <span
+                        className={`block rounded-full border-2 border-white bg-blue-500 transition-all dark:border-zinc-900 ${
+                          selected
+                            ? "h-3.5 w-3.5 ring-4 ring-blue-500/30"
+                            : "h-2.5 w-2.5 ring-1 ring-blue-500/30"
+                        }`}
+                      />
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-            <div className="relative mt-1 hidden h-4 text-[10px] font-semibold text-zinc-400 sm:block">
+            <div className="relative mt-1 hidden h-4 text-xs font-semibold text-zinc-400 sm:block">
               {chart.milestones.map((m, i) => (
                 <span
                   key={`label-${m.label}`}
@@ -507,7 +536,7 @@ const DashboardView: React.FC<Props> = ({
                 </span>
               ))}
             </div>
-            <div className="flex justify-between text-[11px] text-zinc-400 mt-1">
+            <div className="mt-1 flex flex-wrap justify-between gap-x-3 gap-y-0.5 text-xs text-zinc-400">
               <span>{formatDDMMYYYY(f.daily[0]?.date)}</span>
               <span>Thấp nhất: {money(chart.lowest.totalEur)}</span>
               <span>{formatDDMMYYYY(f.daily[f.daily.length - 1]?.date)}</span>
@@ -520,40 +549,55 @@ const DashboardView: React.FC<Props> = ({
         {chart && (
           <div className="mt-4 border-t border-zinc-100 pt-3 dark:border-zinc-800">
             <div className="mb-2 flex flex-wrap items-baseline justify-between gap-1">
-              <h3 className="text-[11px] font-bold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
+              <h3 className="text-xs font-bold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
                 Số dư dự kiến tại các mốc
               </h3>
-              <span className="text-[10px] text-zinc-400">
+              <span className="text-xs text-zinc-400">
                 Gồm hôm nay · 2 tháng = 60 ngày · 3 tháng = 90 ngày
               </span>
             </div>
+            {activeMilestone && (
+              <p
+                aria-live="polite"
+                className="mb-2 rounded-xl bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-800 dark:bg-blue-950/40 dark:text-blue-200"
+              >
+                Đang xem: {activeMilestone.label} ({formatDDMMYYYY(activeMilestone.date)}) ·{" "}
+                {money(activeMilestone.totalEur)}
+              </p>
+            )}
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
-              {chart.milestones.map((m) => (
-                <div
-                  key={`card-${m.label}`}
-                  className={`rounded-2xl border p-3 ${
-                    m.totalEur < 0
-                      ? "border-red-200 bg-red-50/60 dark:border-red-900/50 dark:bg-red-950/20"
-                      : "border-zinc-200 bg-zinc-50/60 dark:border-zinc-800 dark:bg-zinc-800/40"
-                  }`}
-                >
-                  <div className="flex items-baseline justify-between gap-2">
-                    <span className="text-[11px] font-bold text-zinc-600 dark:text-zinc-300">
-                      {m.label}
-                    </span>
-                    <span className="text-[10px] text-zinc-400">{formatDDMMYYYY(m.date)}</span>
-                  </div>
-                  <p
-                    className={`mt-1 text-sm font-black tabular-nums ${
+              {chart.milestones.map((m) => {
+                const selected = activeMilestone?.label === m.label;
+                return (
+                  <button
+                    key={`card-${m.label}`}
+                    type="button"
+                    onClick={() => setActiveMilestoneLabel(m.label)}
+                    aria-pressed={selected}
+                    className={`min-h-11 rounded-2xl border p-3 text-left transition-all ${
                       m.totalEur < 0
-                        ? "text-red-600 dark:text-red-400"
-                        : "text-zinc-900 dark:text-zinc-50"
-                    }`}
+                        ? "border-red-200 bg-red-50/60 dark:border-red-900/50 dark:bg-red-950/20"
+                        : "border-zinc-200 bg-zinc-50/60 dark:border-zinc-800 dark:bg-zinc-800/40"
+                    } ${selected ? "ring-2 ring-blue-500/60" : "hover:border-blue-300 dark:hover:border-blue-700"}`}
                   >
-                    {money(m.totalEur)}
-                  </p>
-                </div>
-              ))}
+                    <span className="flex items-baseline justify-between gap-2">
+                      <span className="text-xs font-bold text-zinc-600 dark:text-zinc-300">
+                        {m.label}
+                      </span>
+                      <span className="text-xs text-zinc-400">{formatDDMMYYYY(m.date)}</span>
+                    </span>
+                    <span
+                      className={`mt-1 block break-words text-sm font-black tabular-nums sm:text-base ${
+                        m.totalEur < 0
+                          ? "text-red-600 dark:text-red-400"
+                          : "text-zinc-900 dark:text-zinc-50"
+                      }`}
+                    >
+                      {money(m.totalEur)}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           </div>
         )}
@@ -585,7 +629,7 @@ const DashboardView: React.FC<Props> = ({
           </h2>
           <div className="space-y-2">
             {filteredAccounts.length === 0 && (
-              <p className="text-xs text-zinc-500">Chưa có ví nào. Thêm ví trong tab Tài khoản.</p>
+              <p className="text-sm text-zinc-500">Chưa có ví nào. Thêm ví trong tab Tài khoản.</p>
             )}
             {filteredAccounts.map((account) => {
               const fc = f.accounts.find((a) => a.id === account.id);
@@ -602,20 +646,24 @@ const DashboardView: React.FC<Props> = ({
                       : "border-zinc-200 dark:border-zinc-800"
                   }`}
                 >
-                  <div className="flex items-baseline justify-between gap-2">
+                  <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="font-semibold text-sm text-zinc-900 dark:text-zinc-100 truncate">{account.name}</p>
-                      <p className="text-[11px] text-zinc-500">
+                      <p className="truncate text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                        {account.name}
+                      </p>
+                      <p className="text-xs leading-relaxed text-zinc-500">
                         {account.owner ? `Chủ ví: ${account.owner}` : "Ví chung"} • {account.currency}
                       </p>
                     </div>
-                    <p className="font-bold text-sm tabular-nums">{money(account.currentBalance, account.currency)}</p>
+                    <p className="shrink-0 text-right text-sm font-bold tabular-nums sm:text-base">
+                      {money(account.currentBalance, account.currency)}
+                    </p>
                   </div>
                   {fc && (
-                    <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-zinc-500">
+                    <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-xs leading-relaxed text-zinc-500">
                       <span>
                         Thấp nhất dự kiến:{" "}
-                        <span className={fc.minBalanceMinor < 0 ? "text-red-600 font-semibold" : "font-medium"}>
+                        <span className={fc.minBalanceMinor < 0 ? "font-semibold text-red-600" : "font-medium"}>
                           {money(fc.minBalanceMinor / 100, account.currency)}
                         </span>{" "}
                         ({formatDDMMYYYY(fc.minBalanceDate)})
@@ -631,60 +679,63 @@ const DashboardView: React.FC<Props> = ({
 
         {/* 5. KHOẢN SẮP TỚI */}
         <section className="rounded-3xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
-          <div className="flex items-center justify-between mb-3">
-            <h2 className="font-bold text-zinc-900 dark:text-zinc-50 flex items-center gap-2">
-              <CalendarClock className="w-4 h-4 text-zinc-400" /> Sắp tới
+          <div className="mb-2 flex items-center justify-between gap-2 sm:mb-3">
+            <h2 className="flex items-center gap-2 font-bold text-zinc-900 dark:text-zinc-50">
+              <CalendarClock className="h-4 w-4 text-zinc-400" /> Sắp tới
             </h2>
             {f.nextEvents.length > 5 && (
               <button
+                type="button"
                 onClick={() => setShowAllEvents((v) => !v)}
-                className="text-[11px] font-semibold text-blue-600 hover:underline"
+                className="inline-flex min-h-11 shrink-0 items-center rounded-xl px-3 text-sm font-semibold text-blue-600 transition-colors hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-950/40 sm:min-h-9"
               >
                 {showAllEvents ? "Thu gọn" : `Xem tất cả (${f.nextEvents.length})`}
               </button>
             )}
           </div>
           <div className="divide-y divide-zinc-100 dark:divide-zinc-800">
-            {visibleEvents.length === 0 && <p className="text-xs text-zinc-500 py-2">Không có khoản nào sắp tới.</p>}
+            {visibleEvents.length === 0 && (
+              <p className="py-2 text-sm text-zinc-500">Không có khoản nào sắp tới.</p>
+            )}
             {visibleEvents.map((event) => {
               const isIncome = event.type.includes("INCOME");
               const isTransfer = event.type === "TRANSFER";
               return (
-                <div key={event.id} className="py-2.5 flex items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100 truncate flex items-center gap-1.5">
-                      {isTransfer && <ArrowRightLeft className="w-3.5 h-3.5 text-zinc-400" />}
-                      {event.label}
-                      {event.overdue && (
-                        <span className="rounded-full bg-red-100 px-1.5 py-0.5 text-[10px] font-bold text-red-700 dark:bg-red-950/60 dark:text-red-300">
-                          Quá hạn
-                        </span>
-                      )}
-                      {event.certainty === "estimated" && (
-                        <span className="rounded bg-amber-100 px-1 py-0.5 text-[9px] font-semibold text-amber-700 dark:bg-amber-950/60 dark:text-amber-300">
-                          ước tính
-                        </span>
-                      )}
-                    </p>
-                    <p className="text-[11px] text-zinc-500">
-                      {formatDDMMYYYY(event.date)}
-                      {event.overdue && event.displayDate
-                        ? ` • quá hạn từ ${formatDDMMYYYY(event.displayDate)}`
-                        : ""}
-                      {accountById.get(event.accountId ?? "")?.name
-                        ? ` • ${accountById.get(event.accountId ?? "")?.name}`
-                        : ""}
-                      {event.paidMinor != null && event.totalMinor != null && event.paidMinor > 0
-                        ? ` • đã trả ${money(
-                            minorToMajor(event.paidMinor, event.currency),
-                            event.currency
-                          )}/${money(minorToMajor(event.totalMinor, event.currency), event.currency)}`
-                        : ""}
-                    </p>
-                  </div>
-                  <div className="text-right shrink-0">
+                <div key={event.id} className="py-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5 text-sm font-medium text-zinc-900 dark:text-zinc-100">
+                        {isTransfer && <ArrowRightLeft className="h-3.5 w-3.5 shrink-0 text-zinc-400" />}
+                        <span className="min-w-0 break-words">{event.label}</span>
+                        {event.overdue && (
+                          <span className="shrink-0 rounded-full bg-red-100 px-2 py-0.5 text-xs font-bold text-red-700 dark:bg-red-950/60 dark:text-red-300">
+                            Quá hạn
+                          </span>
+                        )}
+                        {event.certainty === "estimated" && (
+                          <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-700 dark:bg-amber-950/60 dark:text-amber-300">
+                            ước tính
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-0.5 text-xs leading-relaxed text-zinc-500">
+                        {formatDDMMYYYY(event.date)}
+                        {event.overdue && event.displayDate
+                          ? ` • quá hạn từ ${formatDDMMYYYY(event.displayDate)}`
+                          : ""}
+                        {accountById.get(event.accountId ?? "")?.name
+                          ? ` • ${accountById.get(event.accountId ?? "")?.name}`
+                          : ""}
+                        {event.paidMinor != null && event.totalMinor != null && event.paidMinor > 0
+                          ? ` • đã trả ${money(
+                              minorToMajor(event.paidMinor, event.currency),
+                              event.currency
+                            )}/${money(minorToMajor(event.totalMinor, event.currency), event.currency)}`
+                          : ""}
+                      </p>
+                    </div>
                     <p
-                      className={`text-sm font-bold tabular-nums ${
+                      className={`shrink-0 text-right text-base font-bold tabular-nums ${
                         isTransfer
                           ? "text-zinc-500"
                           : isIncome
@@ -695,29 +746,31 @@ const DashboardView: React.FC<Props> = ({
                       {isIncome ? "+" : isTransfer ? "" : "−"}
                       {money(event.amount, event.currency)}
                     </p>
-                    <div className="flex items-center justify-end gap-2.5">
+                  </div>
+                  <div className="mt-2 flex flex-wrap items-center justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onMarkComplete(event.id, {
+                          ...event,
+                          title: event.label,
+                          expectedDate: event.date,
+                        } as unknown as Record<string, unknown>)
+                      }
+                      className="inline-flex min-h-11 items-center rounded-xl border border-zinc-200 bg-white px-3 text-xs font-semibold text-zinc-700 shadow-sm transition-colors hover:border-blue-300 hover:text-blue-700 dark:border-zinc-700 dark:bg-zinc-800/70 dark:text-zinc-200 dark:hover:border-blue-700 dark:hover:text-blue-300 sm:min-h-9"
+                    >
+                      Đánh dấu đã xong
+                    </button>
+                    {onSkipOccurrence && event.scheduledItemId && event.occurrenceDate && (
                       <button
-                        onClick={() =>
-                          onMarkComplete(event.id, {
-                            ...event,
-                            title: event.label,
-                            expectedDate: event.date,
-                          } as unknown as Record<string, unknown>)
-                        }
-                        className="text-[10px] text-zinc-400 hover:text-blue-600"
+                        type="button"
+                        onClick={() => onSkipOccurrence(event.scheduledItemId!, event.occurrenceDate!)}
+                        title="Không tính kỳ này vào dự báo (ví dụ tháng này không đóng)"
+                        className="inline-flex min-h-11 items-center rounded-xl border border-zinc-200 bg-white px-3 text-xs font-semibold text-zinc-600 shadow-sm transition-colors hover:border-amber-300 hover:text-amber-700 dark:border-zinc-700 dark:bg-zinc-800/70 dark:text-zinc-300 dark:hover:border-amber-700 dark:hover:text-amber-300 sm:min-h-9"
                       >
-                        Đánh dấu đã xong
+                        Bỏ kỳ
                       </button>
-                      {onSkipOccurrence && event.scheduledItemId && event.occurrenceDate && (
-                        <button
-                          onClick={() => onSkipOccurrence(event.scheduledItemId!, event.occurrenceDate!)}
-                          className="text-[10px] text-zinc-400 hover:text-amber-600"
-                          title="Không tính kỳ này vào dự báo (ví dụ tháng này không đóng)"
-                        >
-                          Bỏ kỳ
-                        </button>
-                      )}
-                    </div>
+                    )}
                   </div>
                 </div>
               );
@@ -736,36 +789,38 @@ const DashboardView: React.FC<Props> = ({
               Boolean(tx.expectedDate) &&
               tx.expectedDate!.slice(0, 10) < data.today;
             return (
-            <div key={tx.id} className="py-2.5 flex items-center justify-between gap-3">
+            <div key={tx.id} className="flex items-start justify-between gap-3 py-3">
               <div className="min-w-0">
-                <p className="text-sm font-medium truncate flex items-center gap-1.5">
-                  <span className="truncate">{tx.title}</span>
+                <div className="flex flex-wrap items-center gap-1.5 text-sm font-medium text-zinc-900 dark:text-zinc-100">
+                  <span className="min-w-0 break-words">{tx.title}</span>
                   {isOverdue && (
-                    <span className="rounded-full bg-red-100 px-1.5 py-0.5 text-[10px] font-bold text-red-700 dark:bg-red-950/60 dark:text-red-300 shrink-0">
+                    <span className="shrink-0 rounded-full bg-red-100 px-2 py-0.5 text-xs font-bold text-red-700 dark:bg-red-950/60 dark:text-red-300">
                       Quá hạn
                     </span>
                   )}
-                </p>
-                <p className="text-[11px] text-zinc-500">
+                </div>
+                <p className="mt-0.5 text-xs leading-relaxed text-zinc-500">
                   {formatDDMMYYYY(tx.actualDate || tx.expectedDate)} • {ownerLabel(tx.payer)}
                   {tx.beneficiary ? ` → ${ownerLabel(tx.beneficiary)}` : ""}
                 </p>
               </div>
-              <div className="text-right shrink-0">
+              <div className="shrink-0 text-right">
                 <p
-                  className={`text-sm font-bold tabular-nums ${
+                  className={`text-base font-bold tabular-nums ${
                     tx.type === "INCOME" ? "text-emerald-600" : tx.type === "TRANSFER" ? "text-zinc-500" : "text-red-600"
                   }`}
                 >
                   {tx.type === "INCOME" ? "+" : tx.type === "TRANSFER" ? "" : "−"}
                   {money(tx.amount, tx.currency)}
                 </p>
-                <p className="text-[10px] text-zinc-400">{tx.status === "COMPLETED" ? "Đã xong" : "Dự kiến"}</p>
+                <p className="text-xs text-zinc-400">{tx.status === "COMPLETED" ? "Đã xong" : "Dự kiến"}</p>
               </div>
             </div>
             );
           })}
-          {data.recentTransactions.length === 0 && <p className="text-xs text-zinc-500 py-2">Chưa có giao dịch.</p>}
+          {data.recentTransactions.length === 0 && (
+            <p className="py-2 text-sm text-zinc-500">Chưa có giao dịch.</p>
+          )}
         </div>
       </section>
     </div>
@@ -773,16 +828,16 @@ const DashboardView: React.FC<Props> = ({
 };
 
 const Stat: React.FC<{ label: string; value: string; tone: string }> = ({ label, value, tone }) => (
-  <div className="rounded-2xl bg-white/5 border border-white/10 p-3">
-    <p className="text-[10px] uppercase tracking-wide text-zinc-400">{label}</p>
-    <p className={`mt-1 text-lg font-bold tabular-nums ${tone}`}>{value}</p>
+  <div className="min-w-0 rounded-2xl border border-white/10 bg-white/5 p-3">
+    <p className="text-xs uppercase leading-snug tracking-wide text-zinc-400">{label}</p>
+    <p className={`mt-1 break-words text-base font-bold tabular-nums sm:text-lg ${tone}`}>{value}</p>
   </div>
 );
 
 const MiniStat: React.FC<{ label: string; value: string; tone: string }> = ({ label, value, tone }) => (
-  <div>
-    <p className="text-[10px] uppercase tracking-wide text-zinc-400">{label}</p>
-    <p className={`text-sm font-bold tabular-nums ${tone}`}>{value}</p>
+  <div className="min-w-0">
+    <p className="text-xs uppercase leading-snug tracking-wide text-zinc-400">{label}</p>
+    <p className={`break-words text-sm font-bold leading-snug tabular-nums ${tone}`}>{value}</p>
   </div>
 );
 

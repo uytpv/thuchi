@@ -42,7 +42,7 @@ function signedMoney(minor: number, currency: string): string {
 }
 
 const inputBase =
-  "w-full min-h-11 rounded-lg border bg-white px-2.5 py-2 text-base font-medium text-zinc-900 outline-none focus:ring-2 focus:ring-blue-500 dark:bg-zinc-900 dark:text-zinc-50 sm:min-h-9 sm:text-xs";
+  "w-full min-h-11 rounded-lg border bg-white px-2.5 py-2 text-base font-medium text-zinc-900 outline-none focus:ring-2 focus:ring-blue-500 dark:bg-zinc-900 dark:text-zinc-50 sm:min-h-10 sm:text-sm";
 const inputOk = "border-zinc-200 dark:border-zinc-700";
 const inputBad = "border-red-400 dark:border-red-500";
 
@@ -114,7 +114,7 @@ export const ReceiptItemsEditor: React.FC<ReceiptItemsEditorProps> = ({
       </div>
 
       {dateMismatch && (
-        <p className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-300">
+        <p className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm leading-relaxed text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-300">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>
             Ngày trên bill ({displayDate(receiptDate)}) khác ngày giao dịch (
@@ -124,7 +124,7 @@ export const ReceiptItemsEditor: React.FC<ReceiptItemsEditorProps> = ({
       )}
 
       {readErrors.length > 0 && (
-        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200">
+        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200">
           <div className="flex items-start justify-between gap-2">
             <p className="flex items-center gap-1.5 font-bold">
               <AlertTriangle className="h-4 w-4 shrink-0" />
@@ -134,34 +134,34 @@ export const ReceiptItemsEditor: React.FC<ReceiptItemsEditorProps> = ({
               type="button"
               onClick={onDismissReadErrors}
               aria-label="Ẩn cảnh báo đọc file"
-              className="shrink-0 rounded-full p-1 hover:bg-amber-100 dark:hover:bg-amber-900/40"
+              className="-mr-1 -mt-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:bg-amber-100 dark:hover:bg-amber-900/40"
             >
-              <X className="h-3.5 w-3.5" />
+              <X className="h-4 w-4" />
             </button>
           </div>
-          <ul className="mt-1.5 list-disc space-y-0.5 pl-5">
+          <ul className="mt-1 list-disc space-y-0.5 pl-5 text-xs leading-relaxed">
             {readErrors.slice(0, 8).map((message, idx) => (
               <li key={`${idx}-${message}`}>{message}</li>
             ))}
           </ul>
-          {readErrors.length > 8 && <p className="mt-1">… và {readErrors.length - 8} cảnh báo khác.</p>}
+          {readErrors.length > 8 && <p className="mt-1 text-xs">… và {readErrors.length - 8} cảnh báo khác.</p>}
         </div>
       )}
 
       <div>
         <div className="mb-2 flex flex-wrap items-end justify-between gap-2">
           <div>
-            <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
+            <h3 className="text-base font-bold text-zinc-900 dark:text-zinc-100">
               Các món ({rows.length})
             </h3>
-            <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+            <p className="text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
               Sửa trực tiếp từng ô. Dòng giảm giá nhập thành tiền âm, ví dụ -0,50.
             </p>
           </div>
         </div>
 
         <div className="overflow-hidden rounded-2xl border border-zinc-200 dark:border-zinc-800">
-          <div className="hidden grid-cols-[minmax(0,1fr)_88px_76px_104px_112px_44px] gap-2 bg-zinc-50 px-3 py-2 text-[11px] font-semibold text-zinc-500 dark:bg-zinc-800/60 dark:text-zinc-400 sm:grid">
+          <div className="hidden grid-cols-[minmax(0,1fr)_88px_76px_104px_112px_44px] gap-2 bg-zinc-50 px-3 py-2 text-xs font-semibold text-zinc-500 dark:bg-zinc-800/60 dark:text-zinc-400 sm:grid">
             <span>Tên món</span>
             <span>Số lượng</span>
             <span>Đơn vị</span>
@@ -189,7 +189,7 @@ export const ReceiptItemsEditor: React.FC<ReceiptItemsEditorProps> = ({
                     <div className="col-span-2 sm:col-span-1">
                       <label
                         htmlFor={`receipt-name-${row.key}`}
-                        className="mb-1 block text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 sm:hidden"
+                        className="mb-1 block text-xs font-semibold text-zinc-600 dark:text-zinc-300 sm:hidden"
                       >
                         Tên món
                       </label>
@@ -209,7 +209,7 @@ export const ReceiptItemsEditor: React.FC<ReceiptItemsEditorProps> = ({
                     <div>
                       <label
                         htmlFor={`receipt-qty-${row.key}`}
-                        className="mb-1 block text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 sm:hidden"
+                        className="mb-1 block text-xs font-semibold text-zinc-600 dark:text-zinc-300 sm:hidden"
                       >
                         Số lượng
                       </label>
@@ -233,7 +233,7 @@ export const ReceiptItemsEditor: React.FC<ReceiptItemsEditorProps> = ({
                     <div>
                       <label
                         htmlFor={`receipt-unit-${row.key}`}
-                        className="mb-1 block text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 sm:hidden"
+                        className="mb-1 block text-xs font-semibold text-zinc-600 dark:text-zinc-300 sm:hidden"
                       >
                         Đơn vị
                       </label>
@@ -250,7 +250,7 @@ export const ReceiptItemsEditor: React.FC<ReceiptItemsEditorProps> = ({
                     </div>
 
                     <div>
-                      <label className="mb-1 block text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 sm:hidden">
+                      <label className="mb-1 block text-xs font-semibold text-zinc-600 dark:text-zinc-300 sm:hidden">
                         Đơn giá
                       </label>
                       <AmountInput
@@ -264,7 +264,7 @@ export const ReceiptItemsEditor: React.FC<ReceiptItemsEditorProps> = ({
                     </div>
 
                     <div>
-                      <label className="mb-1 block text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 sm:hidden">
+                      <label className="mb-1 block text-xs font-semibold text-zinc-600 dark:text-zinc-300 sm:hidden">
                         Thành tiền
                       </label>
                       <AmountInput
@@ -289,7 +289,7 @@ export const ReceiptItemsEditor: React.FC<ReceiptItemsEditorProps> = ({
                             : "Xóa dòng này khỏi bill"
                         }
                         aria-label={`Xóa dòng ${index + 1}`}
-                        className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-zinc-200 px-3 py-2 text-xs font-semibold text-zinc-500 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-600 disabled:opacity-40 dark:border-zinc-700 dark:text-zinc-400 dark:hover:border-red-900 dark:hover:bg-red-950/40 dark:hover:text-red-400 sm:min-h-9 sm:w-9 sm:px-0 sm:py-0"
+                        className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-zinc-200 px-4 py-2 text-sm font-semibold text-zinc-600 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-600 disabled:opacity-40 dark:border-zinc-700 dark:text-zinc-400 dark:hover:border-red-900 dark:hover:bg-red-950/40 dark:hover:text-red-400 sm:min-h-10 sm:w-10 sm:px-0"
                       >
                         <Trash2 className="h-4 w-4" />
                         <span className="sm:hidden">Xóa dòng</span>
@@ -298,7 +298,7 @@ export const ReceiptItemsEditor: React.FC<ReceiptItemsEditorProps> = ({
                   </div>
 
                   {inlineError && (
-                    <p className="mt-1.5 text-[11px] font-semibold text-red-600 dark:text-red-400">
+                    <p className="mt-1.5 text-xs font-semibold text-red-600 dark:text-red-400">
                       {inlineError}
                     </p>
                   )}
@@ -319,12 +319,12 @@ export const ReceiptItemsEditor: React.FC<ReceiptItemsEditorProps> = ({
             type="button"
             onClick={onAddRow}
             disabled={disabled || !canAdd}
-            className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-dashed border-zinc-300 px-3 py-2 text-xs font-semibold text-zinc-600 transition-colors hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700 disabled:opacity-40 dark:border-zinc-700 dark:text-zinc-300 dark:hover:border-blue-900 dark:hover:bg-blue-950/40 dark:hover:text-blue-300"
+            className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-dashed border-zinc-300 px-4 py-2 text-sm font-semibold text-zinc-600 transition-colors hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700 disabled:opacity-40 dark:border-zinc-700 dark:text-zinc-300 dark:hover:border-blue-900 dark:hover:bg-blue-950/40 dark:hover:text-blue-300"
           >
             <Plus className="h-4 w-4" />
             Thêm dòng
           </button>
-          <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
+          <span className="text-xs text-zinc-500 dark:text-zinc-400">
             Tối đa {RECEIPT_LIMITS.maxItems} món/bill
           </span>
         </div>
@@ -353,7 +353,7 @@ export const ReceiptItemsEditor: React.FC<ReceiptItemsEditorProps> = ({
               <span>Khớp ({signedMoney(diffMinor, currency)})</span>
             </div>
           ) : (
-            <div className="space-y-1 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-300">
+            <div className="space-y-1 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-300">
               <div className="flex items-start justify-between gap-3 text-sm font-bold">
                 <span className="flex items-start gap-1.5">
                   <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
@@ -361,7 +361,7 @@ export const ReceiptItemsEditor: React.FC<ReceiptItemsEditorProps> = ({
                 </span>
                 <span>{signedMoney(diffMinor, currency)}</span>
               </div>
-              <p className="text-[11px] leading-relaxed text-amber-700 dark:text-amber-300/90">
+              <p className="text-xs leading-relaxed text-amber-700 dark:text-amber-300/90">
                 Tổng món lệch so với số tiền giao dịch. Bạn vẫn có thể lưu sau khi xác nhận; số tiền
                 giao dịch sẽ không thay đổi.
               </p>
@@ -369,7 +369,7 @@ export const ReceiptItemsEditor: React.FC<ReceiptItemsEditorProps> = ({
           )}
         </div>
         {invalidCount > 0 && (
-          <p className="text-[11px] font-semibold text-amber-700 dark:text-amber-400">
+          <p className="text-xs font-semibold leading-relaxed text-amber-700 dark:text-amber-400">
             Có {invalidCount} dòng chưa hợp lệ; tổng tạm tính chỉ cộng các dòng đã hợp lệ.
           </p>
         )}

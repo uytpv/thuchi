@@ -51,11 +51,14 @@ export const AmountInput: React.FC<AmountInputProps> = ({
       />
       {hasExpr &&
         (minor !== null ? (
-          <p className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 mt-1">
+          <p
+            aria-live="polite"
+            className="mt-1 text-xs font-semibold text-blue-600 dark:text-blue-400"
+          >
             = {formatMoney(minor, currency)}
           </p>
         ) : (
-          <p className="text-[11px] font-semibold text-red-500 mt-1">
+          <p aria-live="polite" className="mt-1 text-xs font-semibold text-red-500">
             Phép tính chưa hợp lệ
           </p>
         ))}

@@ -99,12 +99,15 @@ export const JoinClient: React.FC<{ token: string }> = ({ token }) => {
 
         {stage === "error" && (
           <div className="mt-6 space-y-4">
-            <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 dark:border-red-900/50 dark:bg-red-950/20 dark:text-red-300">
+            <div
+              role="alert"
+              className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 dark:border-red-900/50 dark:bg-red-950/20 dark:text-red-300"
+            >
               {error}
             </div>
             <Link
               href="/"
-              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-blue-600 py-3 text-sm font-bold text-white hover:bg-blue-700"
+              className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-blue-600 px-4 py-3 text-base font-bold text-white hover:bg-blue-700 sm:text-sm"
             >
               Về trang đăng nhập
               <ArrowRight className="h-4 w-4" />
@@ -115,10 +118,10 @@ export const JoinClient: React.FC<{ token: string }> = ({ token }) => {
         {(stage === "ready" || stage === "joining") && info && (
           <>
             <div className="mt-6 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-center dark:border-emerald-900/50 dark:bg-emerald-950/20">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-400">
+              <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-400">
                 Bạn được mời vào nhà
               </p>
-              <p className="mt-0.5 text-base font-bold text-zinc-900 dark:text-zinc-50">
+              <p className="mt-0.5 break-words text-base font-bold text-zinc-900 dark:text-zinc-50">
                 {info.familyName}
               </p>
               <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-300">
@@ -132,8 +135,8 @@ export const JoinClient: React.FC<{ token: string }> = ({ token }) => {
               </p>
 
               <label className="block rounded-2xl border border-zinc-200 bg-zinc-50 px-3.5 py-2 dark:border-zinc-700 dark:bg-zinc-800/60">
-                <span className="mb-0.5 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-zinc-400">
-                  <Lock className="h-3 w-3" />
+                <span className="mb-0.5 flex items-center gap-1.5 text-xs font-semibold text-zinc-500 dark:text-zinc-400">
+                  <Lock className="h-3.5 w-3.5" />
                   PIN mới (6–12 chữ số)
                 </span>
                 <input
@@ -145,13 +148,13 @@ export const JoinClient: React.FC<{ token: string }> = ({ token }) => {
                   value={pin}
                   onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 12))}
                   placeholder="••••"
-                  className="w-full bg-transparent text-lg font-mono font-bold tracking-[0.4em] text-zinc-900 outline-none dark:text-zinc-50"
+                  className="min-h-11 w-full bg-transparent font-mono text-lg font-bold tracking-[0.4em] text-zinc-900 outline-none dark:text-zinc-50"
                 />
               </label>
 
               <label className="block rounded-2xl border border-zinc-200 bg-zinc-50 px-3.5 py-2 dark:border-zinc-700 dark:bg-zinc-800/60">
-                <span className="mb-0.5 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-zinc-400">
-                  <ShieldCheck className="h-3 w-3" />
+                <span className="mb-0.5 flex items-center gap-1.5 text-xs font-semibold text-zinc-500 dark:text-zinc-400">
+                  <ShieldCheck className="h-3.5 w-3.5" />
                   Nhập lại PIN
                 </span>
                 <input
@@ -162,18 +165,23 @@ export const JoinClient: React.FC<{ token: string }> = ({ token }) => {
                   value={confirmPin}
                   onChange={(e) => setConfirmPin(e.target.value.replace(/\D/g, "").slice(0, 12))}
                   placeholder="••••"
-                  className="w-full bg-transparent text-lg font-mono font-bold tracking-[0.4em] text-zinc-900 outline-none dark:text-zinc-50"
+                  className="min-h-11 w-full bg-transparent font-mono text-lg font-bold tracking-[0.4em] text-zinc-900 outline-none dark:text-zinc-50"
                 />
               </label>
 
               {error && (
-                <p className="text-center text-xs font-semibold text-red-600 dark:text-red-400">{error}</p>
+                <p
+                  role="alert"
+                  className="rounded-xl bg-red-50 px-3 py-2.5 text-sm font-semibold text-red-600 dark:bg-red-950/40 dark:text-red-400"
+                >
+                  {error}
+                </p>
               )}
 
               <button
                 type="submit"
                 disabled={stage === "joining"}
-                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-blue-600 py-3 text-sm font-bold text-white shadow-md shadow-blue-500/20 transition-all hover:bg-blue-700 active:scale-[0.99] disabled:opacity-60"
+                className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-blue-600 px-4 py-3 text-base font-bold text-white shadow-md shadow-blue-500/20 transition-all hover:bg-blue-700 active:scale-[0.99] disabled:opacity-60 sm:text-sm"
               >
                 {stage === "joining" ? (
                   <>
@@ -189,8 +197,8 @@ export const JoinClient: React.FC<{ token: string }> = ({ token }) => {
               </button>
             </form>
 
-            <p className="mt-4 flex items-start justify-center gap-1.5 text-center text-[10px] text-zinc-400">
-              <Smartphone className="mt-0.5 h-3 w-3 shrink-0" />
+            <p className="mt-4 flex items-start justify-center gap-1.5 text-center text-xs text-zinc-500 dark:text-zinc-400">
+              <Smartphone className="mt-0.5 h-3.5 w-3.5 shrink-0" />
               Thiết bị này được ghi nhớ 1 năm — lần sau mở là vào. Có thể thu hồi trong Cài đặt.
             </p>
           </>

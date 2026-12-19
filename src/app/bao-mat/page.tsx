@@ -15,7 +15,7 @@ export default function PrivacyPage() {
       updatedAt="17/12/2026"
     >
       <section className="space-y-2">
-        <h2 className="text-base font-bold text-zinc-900 dark:text-zinc-100">1. Chúng tôi lưu những gì</h2>
+        <h2 className="text-lg font-bold text-zinc-900 dark:text-zinc-100">1. Chúng tôi lưu những gì</h2>
         <ul className="list-disc space-y-1.5 pl-5">
           <li>
             <strong className="font-semibold text-zinc-900 dark:text-zinc-100">Thông tin nhà:</strong>{" "}
@@ -51,7 +51,7 @@ export default function PrivacyPage() {
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-base font-bold text-zinc-900 dark:text-zinc-100">2. Lưu ở đâu</h2>
+        <h2 className="text-lg font-bold text-zinc-900 dark:text-zinc-100">2. Lưu ở đâu</h2>
         <p>
           Dữ liệu được lưu trong PostgreSQL trên Neon (khu vực Frankfurt, EU) và ứng dụng chạy trên
           Vercel. Kết nối dùng TLS. Một số bản ghi tạm (cookie phiên, cookie thiết bị) nằm trên
@@ -60,7 +60,7 @@ export default function PrivacyPage() {
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-base font-bold text-zinc-900 dark:text-zinc-100">3. Dùng để làm gì</h2>
+        <h2 className="text-lg font-bold text-zinc-900 dark:text-zinc-100">3. Dùng để làm gì</h2>
         <ul className="list-disc space-y-1.5 pl-5">
           <li>Hiển thị sổ, tính số dư và dự báo dòng tiền của chính nhà bạn.</li>
           <li>Xác thực đăng nhập, ghi nhớ thiết bị và bảo vệ tài khoản khỏi dò PIN.</li>
@@ -75,7 +75,7 @@ export default function PrivacyPage() {
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-base font-bold text-zinc-900 dark:text-zinc-100">4. Cookie và thiết bị</h2>
+        <h2 className="text-lg font-bold text-zinc-900 dark:text-zinc-100">4. Cookie và thiết bị</h2>
         <p>
           Ứng dụng dùng cookie phiên (đăng nhập) và cookie thiết bị tin cậy (365 ngày, tối đa 10
           thiết bị mỗi người). Đăng xuất sẽ thu hồi thiết bị hiện tại. Chủ nhà hoặc chính thành
@@ -84,7 +84,7 @@ export default function PrivacyPage() {
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-base font-bold text-zinc-900 dark:text-zinc-100">5. Lưu bao lâu</h2>
+        <h2 className="text-lg font-bold text-zinc-900 dark:text-zinc-100">5. Lưu bao lâu</h2>
         <p>
           Dữ liệu sổ được giữ cho đến khi bạn xoá giao dịch (lưu trữ), xoá nhà hoặc yêu cầu xoá.
           Nhật ký thao tác nhạy cảm được giữ cùng nhà để kiểm tra. Bản ghi giới hạn tần suất quá cũ
@@ -93,7 +93,7 @@ export default function PrivacyPage() {
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-base font-bold text-zinc-900 dark:text-zinc-100">6. Quyền của bạn</h2>
+        <h2 className="text-lg font-bold text-zinc-900 dark:text-zinc-100">6. Quyền của bạn</h2>
         <ul className="list-disc space-y-1.5 pl-5">
           <li>
             <strong className="font-semibold text-zinc-900 dark:text-zinc-100">Xem và sửa:</strong> mọi
@@ -116,7 +116,7 @@ export default function PrivacyPage() {
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-base font-bold text-zinc-900 dark:text-zinc-100">7. Biện pháp bảo vệ</h2>
+        <h2 className="text-lg font-bold text-zinc-900 dark:text-zinc-100">7. Biện pháp bảo vệ</h2>
         <ul className="list-disc space-y-1.5 pl-5">
           <li>PIN băm bằng scrypt với muối riêng cho từng người.</li>
           <li>Giới hạn số lần đăng nhập sai theo IP và tài khoản, lưu bền trong cơ sở dữ liệu.</li>
@@ -131,7 +131,7 @@ export default function PrivacyPage() {
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-base font-bold text-zinc-900 dark:text-zinc-100">8. Trẻ em</h2>
+        <h2 className="text-lg font-bold text-zinc-900 dark:text-zinc-100">8. Trẻ em</h2>
         <p>
           Ứng dụng dành cho hộ gia đình. Thành viên dưới 18 tuổi nên dùng dưới sự hướng dẫn của
           người lớn trong nhà. Chúng tôi không cố ý thu thập dữ liệu của trẻ em ngoài phạm vi sổ
@@ -140,7 +140,7 @@ export default function PrivacyPage() {
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-base font-bold text-zinc-900 dark:text-zinc-100">9. Thay đổi chính sách</h2>
+        <h2 className="text-lg font-bold text-zinc-900 dark:text-zinc-100">9. Thay đổi chính sách</h2>
         <p>
           Khi có thay đổi quan trọng, chúng tôi sẽ cập nhật ngày ở đầu trang và thông báo trong ứng
           dụng. Bạn nên xem lại trang này định kỳ.

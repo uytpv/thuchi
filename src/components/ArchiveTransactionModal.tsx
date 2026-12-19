@@ -58,7 +58,7 @@ export const ArchiveTransactionModal: React.FC<ArchiveTransactionModalProps> = (
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center sm:p-4"
       onClick={() => {
         if (!loading) onClose();
       }}
@@ -67,15 +67,15 @@ export const ArchiveTransactionModal: React.FC<ArchiveTransactionModalProps> = (
       aria-label="Lưu trữ giao dịch"
     >
       <div
-        className="w-full max-w-md overflow-hidden rounded-3xl border border-zinc-200 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-900"
+        className="max-h-[92dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-t-3xl border border-zinc-200 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-900 sm:rounded-3xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-zinc-100 p-4 dark:border-zinc-800 sm:p-5">
-          <div className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300">
-              <Archive className="h-4 w-4" />
+        <div className="flex items-center justify-between gap-2 border-b border-zinc-100 p-4 dark:border-zinc-800 sm:p-5">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300">
+              <Archive className="h-5 w-5" />
             </div>
-            <h2 className="text-base font-bold text-zinc-900 dark:text-zinc-50">
+            <h2 className="truncate text-base font-bold text-zinc-900 dark:text-zinc-50 sm:text-lg">
               Lưu trữ giao dịch?
             </h2>
           </div>
@@ -84,17 +84,17 @@ export const ArchiveTransactionModal: React.FC<ArchiveTransactionModalProps> = (
             onClick={onClose}
             disabled={loading}
             aria-label="Đóng"
-            className="rounded-full p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 disabled:opacity-50 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+            className="-mr-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-700 disabled:opacity-50 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        <div className="space-y-4 p-4 sm:p-5">
-          <div className="rounded-2xl border border-zinc-200 bg-zinc-50 p-3.5 dark:border-zinc-700 dark:bg-zinc-800/60">
-            <p className="text-sm font-bold text-zinc-900 dark:text-zinc-100">{transaction.title}</p>
+        <div className="space-y-4 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-5">
+          <div className="rounded-2xl border border-zinc-200 bg-zinc-50 p-4 dark:border-zinc-700 dark:bg-zinc-800/60">
+            <p className="text-base font-bold text-zinc-900 dark:text-zinc-100">{transaction.title}</p>
             <p
-              className={`mt-1 text-sm font-black ${
+              className={`mt-1 text-base font-black ${
                 isExpense
                   ? "text-red-600 dark:text-red-400"
                   : "text-emerald-600 dark:text-emerald-400"
@@ -112,18 +112,21 @@ export const ArchiveTransactionModal: React.FC<ArchiveTransactionModalProps> = (
           </p>
 
           {error && (
-            <p className="flex items-start gap-2 rounded-xl bg-red-50 px-3 py-2 text-sm font-semibold text-red-700 dark:bg-red-950/40 dark:text-red-300">
+            <p
+              role="alert"
+              className="flex items-start gap-2 rounded-xl bg-red-50 px-3 py-2.5 text-sm font-semibold text-red-700 dark:bg-red-950/40 dark:text-red-300"
+            >
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
               {error}
             </p>
           )}
 
-          <div className="flex gap-2 pt-1">
+          <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row">
             <button
               type="button"
               onClick={onClose}
               disabled={loading}
-              className="flex-1 rounded-xl bg-zinc-100 py-2.5 text-sm font-semibold text-zinc-700 transition-all hover:bg-zinc-200 disabled:opacity-50 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700"
+              className="min-h-12 flex-1 rounded-xl bg-zinc-100 py-2.5 text-base font-semibold text-zinc-700 transition-all hover:bg-zinc-200 disabled:opacity-50 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700 sm:min-h-11 sm:text-sm"
             >
               Hủy
             </button>
@@ -131,7 +134,7 @@ export const ArchiveTransactionModal: React.FC<ArchiveTransactionModalProps> = (
               type="button"
               onClick={handleConfirm}
               disabled={loading}
-              className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-amber-600 py-2.5 text-sm font-bold text-white shadow-md shadow-amber-500/20 transition-all hover:bg-amber-700 active:scale-[0.99] disabled:opacity-60"
+              className="flex min-h-12 flex-1 items-center justify-center gap-1.5 rounded-xl bg-amber-600 py-2.5 text-base font-bold text-white shadow-md shadow-amber-500/20 transition-all hover:bg-amber-700 active:scale-[0.99] disabled:opacity-60 sm:min-h-11 sm:text-sm"
             >
               <Archive className="h-4 w-4" />
               {loading ? "Đang lưu trữ..." : "Lưu trữ giao dịch"}

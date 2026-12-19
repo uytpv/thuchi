@@ -68,7 +68,7 @@ export const PinPromptModal: React.FC<PinPromptModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-center justify-center overflow-y-auto bg-black/60 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-[60] flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center sm:p-4"
       onClick={loading ? undefined : onClose}
       role="dialog"
       aria-modal="true"
@@ -76,13 +76,13 @@ export const PinPromptModal: React.FC<PinPromptModalProps> = ({
     >
       <form
         onSubmit={submit}
-        className="my-auto w-full max-w-sm rounded-3xl border border-zinc-200 bg-white p-5 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900"
+        className="max-h-[92dvh] w-full max-w-sm overflow-y-auto overscroll-contain rounded-t-3xl border border-zinc-200 bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl dark:border-zinc-800 dark:bg-zinc-900 sm:rounded-3xl sm:p-5"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-4 flex items-start justify-between gap-3">
-          <div className="flex items-center gap-2.5">
+          <div className="flex min-w-0 items-center gap-2.5">
             <span
-              className={`flex h-10 w-10 items-center justify-center rounded-2xl ${
+              className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${
                 danger
                   ? "bg-red-100 text-red-600 dark:bg-red-950/50 dark:text-red-400"
                   : "bg-blue-100 text-blue-600 dark:bg-blue-950/50 dark:text-blue-400"
@@ -90,10 +90,12 @@ export const PinPromptModal: React.FC<PinPromptModalProps> = ({
             >
               <KeyRound className="h-5 w-5" />
             </span>
-            <div>
-              <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-50">{title}</h3>
+            <div className="min-w-0">
+              <h3 className="break-words text-base font-bold text-zinc-900 dark:text-zinc-50 sm:text-lg">
+                {title}
+              </h3>
               {description && (
-                <p className="mt-0.5 text-[11px] leading-relaxed text-zinc-500 dark:text-zinc-400">
+                <p className="mt-0.5 text-sm leading-relaxed text-zinc-500 dark:text-zinc-400">
                   {description}
                 </p>
               )}
@@ -104,15 +106,15 @@ export const PinPromptModal: React.FC<PinPromptModalProps> = ({
             onClick={onClose}
             disabled={loading}
             aria-label="Đóng"
-            className="-mr-1 -mt-1 rounded-full p-2 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 disabled:opacity-40 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+            className="-mr-1 -mt-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-700 disabled:opacity-40 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
         <label className="block rounded-2xl border border-zinc-200 bg-zinc-50 px-3.5 py-2 dark:border-zinc-700 dark:bg-zinc-800/60">
-          <span className="mb-0.5 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-zinc-400">
-            <Lock className="h-3 w-3" />
+          <span className="mb-0.5 flex items-center gap-1.5 text-sm font-semibold text-zinc-700 dark:text-zinc-300">
+            <Lock className="h-3.5 w-3.5" />
             PIN hiện tại của bạn
           </span>
           <input
@@ -124,25 +126,32 @@ export const PinPromptModal: React.FC<PinPromptModalProps> = ({
             value={pin}
             onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 12))}
             placeholder="••••"
-            className="h-10 w-full bg-transparent font-mono text-lg font-bold tracking-[0.4em] text-zinc-900 outline-none dark:text-zinc-50"
+            className="min-h-11 w-full bg-transparent font-mono text-lg font-bold tracking-[0.4em] text-zinc-900 outline-none dark:text-zinc-50"
           />
         </label>
 
-        {error && <p className="mt-2 text-xs font-semibold text-red-600 dark:text-red-400">{error}</p>}
+        {error && (
+          <p
+            role="alert"
+            className="mt-2 rounded-xl bg-red-50 px-3 py-2.5 text-sm font-semibold text-red-600 dark:bg-red-950/40 dark:text-red-400"
+          >
+            {error}
+          </p>
+        )}
 
         <div className="mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <button
             type="button"
             onClick={onClose}
             disabled={loading}
-            className="min-h-11 rounded-xl bg-zinc-100 px-4 py-2 text-sm font-semibold text-zinc-700 transition-colors hover:bg-zinc-200 disabled:opacity-50 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
+            className="min-h-12 rounded-xl bg-zinc-100 px-4 py-2 text-base font-semibold text-zinc-700 transition-colors hover:bg-zinc-200 disabled:opacity-50 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700 sm:min-h-11 sm:text-sm"
           >
             Huỷ
           </button>
           <button
             type="submit"
             disabled={loading || pin.length < 4}
-            className={`flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-sm font-semibold text-white transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
+            className={`flex min-h-12 items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-base font-bold text-white transition-colors disabled:cursor-not-allowed disabled:opacity-40 sm:min-h-11 sm:text-sm ${
               danger ? "bg-red-600 hover:bg-red-700" : "bg-blue-600 hover:bg-blue-700"
             }`}
           >

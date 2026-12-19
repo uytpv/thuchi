@@ -455,7 +455,7 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/60 p-2 backdrop-blur-sm sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center sm:p-4"
       onClick={() => {
         if (!busy) handleClose();
       }}
@@ -464,30 +464,30 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
       aria-label="Chi tiết bill"
     >
       <div
-        className="my-auto flex max-h-[95vh] w-full max-w-4xl flex-col overflow-hidden rounded-3xl border border-zinc-200 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-900"
+        className="flex max-h-[92dvh] w-full max-w-4xl flex-col overflow-hidden rounded-t-3xl border border-zinc-200 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-900 sm:rounded-3xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3 border-b border-zinc-100 p-4 dark:border-zinc-800 sm:p-5">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">
                 <Receipt className="h-4 w-4" />
               </span>
               <h2 className="text-base font-bold text-zinc-900 dark:text-zinc-50 sm:text-lg">
                 Chi tiết bill
               </h2>
               {hasEditor && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-zinc-100 px-2 py-0.5 text-[11px] font-semibold text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
+                <span className="inline-flex items-center gap-1 rounded-full bg-zinc-100 px-2 py-0.5 text-xs font-semibold text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
                   <SourceIcon className="h-3 w-3" />
                   {SOURCE_META[sourceType].label}
                 </span>
               )}
             </div>
-            <p className="mt-1.5 truncate text-xs font-semibold text-zinc-700 dark:text-zinc-200 sm:text-sm">
+            <p className="mt-1.5 break-words text-sm font-semibold leading-relaxed text-zinc-700 dark:text-zinc-200">
               {transaction.title} · {formatMoney(txAmountMinor, transaction.currency)}
               {txDate ? ` · Ngày giao dịch ${displayDate(txDate)}` : ""}
             </p>
-            <p className="mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">
+            <p className="mt-0.5 text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
               Chi tiết bill chỉ để phân tích, không thay đổi số tiền giao dịch.
             </p>
           </div>
@@ -496,7 +496,7 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
             onClick={handleClose}
             disabled={busy}
             aria-label="Đóng"
-            className="shrink-0 rounded-full p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 disabled:opacity-40 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+            className="-mr-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-700 disabled:opacity-40 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
           >
             <X className="h-5 w-5" />
           </button>
@@ -511,7 +511,7 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
           onChange={(e) => void handleFiles(e.target.files)}
         />
 
-        <div className="flex-1 overflow-y-auto p-4 sm:p-5">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5">
           {loading ? (
             <div className="flex flex-col items-center justify-center gap-3 py-14 text-center">
               <Loader2 className="h-7 w-7 animate-spin text-blue-600" />
@@ -550,7 +550,7 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
           ) : hasEditor ? (
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-[11px] leading-relaxed text-zinc-500 dark:text-zinc-400">
+                <p className="text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
                   Đọc lại từ file khác sẽ thay bảng món bên dưới sau khi đọc xong; file lỗi không
                   làm mất dữ liệu đang nhập.
                 </p>
@@ -558,23 +558,23 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
                   disabled={reading || saving || deleting}
-                  className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-700 transition-colors hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700 disabled:opacity-40 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-blue-900 dark:hover:bg-blue-950/40 dark:hover:text-blue-300"
+                  className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3.5 py-2 text-sm font-semibold text-zinc-700 transition-colors hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700 disabled:opacity-40 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-blue-900 dark:hover:bg-blue-950/40 dark:hover:text-blue-300"
                 >
-                  <Upload className="h-3.5 w-3.5" />
+                  <Upload className="h-4 w-4" />
                   Tải file khác
                 </button>
               </div>
 
               {reading && (
                 <div className="space-y-2 rounded-2xl border border-blue-200 bg-blue-50 p-3 dark:border-blue-900/60 dark:bg-blue-950/30">
-                  <p className="flex items-center gap-2 text-xs font-semibold text-blue-800 dark:text-blue-200">
+                  <p className="flex items-center gap-2 text-sm font-semibold text-blue-800 dark:text-blue-200">
                     <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
                     {readProgress}
                   </p>
                   <button
                     type="button"
                     onClick={handleCancelRead}
-                    className="min-h-10 w-full rounded-xl border border-blue-200 bg-white px-3 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-50 dark:border-blue-900 dark:bg-zinc-900 dark:text-blue-300 sm:w-auto"
+                    className="min-h-11 w-full rounded-xl border border-blue-200 bg-white px-3 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-50 dark:border-blue-900 dark:bg-zinc-900 dark:text-blue-300 sm:w-auto"
                   >
                     Hủy đọc
                   </button>
@@ -582,13 +582,16 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
               )}
 
               {!reading && readError && (
-                <div className="rounded-2xl border border-red-200 bg-red-50 p-3 text-xs text-red-700 dark:border-red-900/60 dark:bg-red-950/30 dark:text-red-300">
+                <div
+                  role="alert"
+                  className="rounded-2xl border border-red-200 bg-red-50 p-3.5 text-sm leading-relaxed text-red-700 dark:border-red-900/60 dark:bg-red-950/30 dark:text-red-300"
+                >
                   <p className="flex items-start gap-2 font-semibold">
                     <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
                     {readError}
                   </p>
                   {readErrors.length > 0 && (
-                    <ul className="mt-2 list-disc space-y-0.5 pl-6">
+                    <ul className="mt-2 list-disc space-y-0.5 pl-6 text-xs">
                       {readErrors.slice(0, 6).map((message, idx) => (
                         <li key={`${idx}-${message}`}>{message}</li>
                       ))}
@@ -637,7 +640,7 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
                     disabled={reading}
-                    className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-blue-600 px-5 py-3 text-sm font-bold text-white shadow-md shadow-blue-500/20 transition-colors hover:bg-blue-700 disabled:opacity-50"
+                    className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-blue-600 px-5 py-3 text-base font-bold text-white shadow-md shadow-blue-500/20 transition-colors hover:bg-blue-700 disabled:opacity-50 sm:min-h-11 sm:text-sm"
                   >
                     <Upload className="h-4 w-4" />
                     Tải bill lên
@@ -646,12 +649,12 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
                     type="button"
                     onClick={startManual}
                     disabled={reading}
-                    className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-zinc-200 bg-white px-5 py-3 text-sm font-bold text-zinc-800 transition-colors hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
+                    className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-zinc-200 bg-white px-5 py-3 text-base font-bold text-zinc-800 transition-colors hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800 sm:min-h-11 sm:text-sm"
                   >
                     + Nhập tay từng món
                   </button>
                 </div>
-                <p className="mt-3 text-[11px] leading-relaxed text-zinc-500 dark:text-zinc-400">
+                <p className="mt-3 text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
                   Nhận JPG, PNG, WEBP, PDF, CSV · tối đa 10 MB/file · tối đa 4 ảnh cùng một bill.
                   <br />
                   File được đọc ngay trên thiết bị; file gốc không được tải lên máy chủ hay lưu lại.
@@ -675,7 +678,10 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
               )}
 
               {!reading && readError && (
-                <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 dark:border-red-900/60 dark:bg-red-950/30 dark:text-red-300">
+                <div
+                  role="alert"
+                  className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm leading-relaxed text-red-700 dark:border-red-900/60 dark:bg-red-950/30 dark:text-red-300"
+                >
                   <p className="flex items-start gap-2 font-semibold">
                     <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
                     {readError}
@@ -694,13 +700,13 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
         </div>
 
         {!loading && !loadError && (
-          <div className="border-t border-zinc-100 p-4 dark:border-zinc-800 sm:p-5">
+          <div className="border-t border-zinc-100 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] dark:border-zinc-800 sm:p-5">
             {deleteConfirm ? (
               <div className="space-y-3 rounded-2xl border border-red-200 bg-red-50 p-4 dark:border-red-900/60 dark:bg-red-950/30">
                 <p className="text-sm font-bold text-red-800 dark:text-red-300">
                   Xóa toàn bộ chi tiết bill?
                 </p>
-                <p className="text-xs leading-relaxed text-red-700 dark:text-red-300/90">
+                <p className="text-sm leading-relaxed text-red-700 dark:text-red-300/90">
                   Giao dịch &quot;{transaction.title}&quot; vẫn được giữ nguyên; chỉ danh sách món
                   của bill bị xóa và không thể khôi phục.
                 </p>
@@ -733,7 +739,7 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
                 <p className="text-sm font-bold text-amber-900 dark:text-amber-200">
                   Tổng món lệch {signedMoney(diffMinor, transaction.currency)} so với giao dịch
                 </p>
-                <p className="text-xs leading-relaxed text-amber-800 dark:text-amber-200/90">
+                <p className="text-sm leading-relaxed text-amber-800 dark:text-amber-200/90">
                   Có thể bill gồm món bạn không muốn tính hoặc bạn đã nhập thiếu. Vẫn lưu chi tiết
                   bill? Số tiền giao dịch sẽ không thay đổi.
                 </p>
@@ -765,7 +771,7 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
                 <p className="text-sm font-bold text-amber-900 dark:text-amber-200">
                   Bill có vẻ đã được nhập trước đó
                 </p>
-                <p className="text-xs leading-relaxed text-amber-800 dark:text-amber-200/90">
+                <p className="text-sm leading-relaxed text-amber-800 dark:text-amber-200/90">
                   Bill này trùng với giao dịch &quot;{duplicateConfirm.title}&quot;
                   {duplicateConfirm.date ? ` ngày ${displayDate(duplicateConfirm.date)}` : ""}.
                   Vẫn lưu cho giao dịch hiện tại?
@@ -798,9 +804,9 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
                 {formError && (
                   <p
                     role="alert"
-                    className="mb-3 flex items-start gap-2 rounded-xl bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 dark:bg-red-950/40 dark:text-red-300"
+                    className="mb-3 flex items-start gap-2 rounded-xl bg-red-50 px-3 py-2.5 text-sm font-semibold leading-relaxed text-red-700 dark:bg-red-950/40 dark:text-red-300"
                   >
-                    <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
                     <span>{formError}</span>
                   </p>
                 )}
@@ -816,7 +822,7 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
                           setDeleteConfirm(true);
                         }}
                         disabled={busy}
-                        className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-red-200 px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-40 dark:border-red-900 dark:text-red-400 dark:hover:bg-red-950/40 sm:w-auto"
+                        className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-red-200 px-3 py-2 text-sm font-semibold text-red-600 hover:bg-red-50 disabled:opacity-40 dark:border-red-900 dark:text-red-400 dark:hover:bg-red-950/40 sm:w-auto"
                       >
                         <Trash2 className="h-4 w-4" />
                         Xóa toàn bộ chi tiết bill

@@ -301,7 +301,7 @@ export const ProductsView: React.FC = () => {
                     key={item.id}
                     type="button"
                     onClick={() => setPreset(item.id)}
-                    className={`min-h-10 whitespace-nowrap rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                    className={`min-h-11 whitespace-nowrap rounded-xl border px-3 py-1.5 text-sm font-semibold transition-colors sm:min-h-10 sm:text-xs ${
                       active
                         ? "border-blue-500 bg-blue-600 text-white"
                         : "border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
@@ -312,8 +312,8 @@ export const ProductsView: React.FC = () => {
                 );
               })}
             </div>
-            <p className="flex items-center gap-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
-              <Calendar className="h-3.5 w-3.5" />
+            <p className="flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400">
+              <Calendar className="h-4 w-4" />
               {from && to
                 ? `${formatShortDate(from)} – ${formatShortDate(to)}`
                 : "Chọn khoảng ngày để xem"}
@@ -326,7 +326,7 @@ export const ProductsView: React.FC = () => {
                 <div>
                   <label
                     htmlFor="products-from"
-                    className="mb-1 block text-[11px] font-semibold text-zinc-500 dark:text-zinc-400"
+                    className="mb-1 block text-xs font-semibold text-zinc-500 dark:text-zinc-400"
                   >
                     Từ ngày
                   </label>
@@ -335,13 +335,13 @@ export const ProductsView: React.FC = () => {
                     type="date"
                     value={customFrom}
                     onChange={(e) => setCustomFrom(e.target.value)}
-                    className="min-h-11 rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:ring-2 focus:ring-blue-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50 sm:min-h-10"
+                    className="min-h-11 rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base text-zinc-900 outline-none focus:ring-2 focus:ring-blue-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50 sm:min-h-10 sm:text-sm"
                   />
                 </div>
                 <div>
                   <label
                     htmlFor="products-to"
-                    className="mb-1 block text-[11px] font-semibold text-zinc-500 dark:text-zinc-400"
+                    className="mb-1 block text-xs font-semibold text-zinc-500 dark:text-zinc-400"
                   >
                     Đến ngày
                   </label>
@@ -350,7 +350,7 @@ export const ProductsView: React.FC = () => {
                     type="date"
                     value={customTo}
                     onChange={(e) => setCustomTo(e.target.value)}
-                    className="min-h-11 rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:ring-2 focus:ring-blue-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50 sm:min-h-10"
+                    className="min-h-11 rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base text-zinc-900 outline-none focus:ring-2 focus:ring-blue-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50 sm:min-h-10 sm:text-sm"
                   />
                 </div>
               </div>
@@ -359,7 +359,7 @@ export const ProductsView: React.FC = () => {
             <div>
               <label
                 htmlFor="products-sort"
-                className="mb-1 block text-[11px] font-semibold text-zinc-500 dark:text-zinc-400"
+                className="mb-1 block text-xs font-semibold text-zinc-500 dark:text-zinc-400"
               >
                 Sắp xếp
               </label>
@@ -367,7 +367,7 @@ export const ProductsView: React.FC = () => {
                 id="products-sort"
                 value={sortMode}
                 onChange={(e) => setSortMode(e.target.value as SortMode)}
-                className="min-h-11 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm font-semibold text-zinc-700 outline-none focus:ring-2 focus:ring-blue-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 sm:min-h-10"
+                className="min-h-11 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-base font-semibold text-zinc-700 outline-none focus:ring-2 focus:ring-blue-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 sm:min-h-10 sm:text-sm"
               >
                 <option value="total">Tổng tiền (cao → thấp)</option>
                 <option value="count">Số lần mua</option>
@@ -397,9 +397,9 @@ export const ProductsView: React.FC = () => {
             type="button"
             onClick={() => setNotice("")}
             aria-label="Đóng thông báo"
-            className="shrink-0 rounded-full p-1 hover:bg-emerald-100 dark:hover:bg-emerald-900/50"
+            className="-mr-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:bg-emerald-100 dark:hover:bg-emerald-900/50"
           >
-            <X className="h-3.5 w-3.5" />
+            <X className="h-4 w-4" />
           </button>
         </div>
       )}
@@ -408,8 +408,8 @@ export const ProductsView: React.FC = () => {
       {!rangeError && data && (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <div className="rounded-3xl border border-blue-200 bg-gradient-to-br from-blue-600 to-indigo-700 p-4 text-white shadow-md shadow-blue-500/15 sm:p-5">
-            <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-blue-100">
-              <ShoppingBasket className="h-3.5 w-3.5" />
+            <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-blue-100">
+              <ShoppingBasket className="h-4 w-4" />
               Tổng tiền món cùng kỳ
             </p>
             {summaryCurrencies.length === 0 ? (
@@ -423,7 +423,7 @@ export const ProductsView: React.FC = () => {
                 ))}
               </div>
             )}
-            <p className="mt-1.5 text-[11px] leading-relaxed text-blue-100">
+            <p className="mt-1.5 text-xs leading-relaxed text-blue-100">
               {summaryCurrencies.length === 0
                 ? "Chưa có bill nào trong khoảng này."
                 : `Tổng cộng ${data.products.length} món trong kỳ đã chọn.`}
@@ -431,8 +431,8 @@ export const ProductsView: React.FC = () => {
           </div>
 
           <div className="rounded-3xl border border-zinc-200 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-zinc-900 sm:p-5">
-            <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
-              <Receipt className="h-3.5 w-3.5" />
+            <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
+              <Receipt className="h-4 w-4" />
               Tổng chi đi chợ (giao dịch có bill)
             </p>
             {summaryCurrencies.length === 0 ? (
@@ -449,13 +449,13 @@ export const ProductsView: React.FC = () => {
                 ))}
               </div>
             )}
-            <p className="mt-1.5 text-[11px] leading-relaxed text-zinc-500 dark:text-zinc-400">
+            <p className="mt-1.5 text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
               Cộng số tiền giao dịch chi đã hoàn thành có chi tiết bill trong cùng khoảng ngày.
             </p>
           </div>
 
           <div className="rounded-3xl border border-zinc-200 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-zinc-900 sm:p-5">
-            <p className="text-[11px] font-bold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
+            <p className="text-xs font-bold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
               Tỷ lệ so với tổng chi đi chợ
             </p>
             {!hasAnyReceipt ? (
@@ -475,7 +475,7 @@ export const ProductsView: React.FC = () => {
                         {percent !== null ? `${formatPercent(percent)}%` : "—"}
                       </p>
                       {receiptTotal !== itemsTotal && (
-                        <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                        <p className="text-xs text-zinc-500 dark:text-zinc-400">
                           Tổng các bill: {formatMoney(receiptTotal, currency)}
                         </p>
                       )}
@@ -484,7 +484,7 @@ export const ProductsView: React.FC = () => {
                 })}
               </div>
             )}
-            <p className="mt-1.5 text-[11px] leading-relaxed text-zinc-500 dark:text-zinc-400">
+            <p className="mt-1.5 text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
               Tổng tiền món chia cho tổng chi đi chợ cùng kỳ; lệch nhỏ nếu bill không khớp đúng số
               tiền giao dịch.
             </p>
@@ -496,11 +496,11 @@ export const ProductsView: React.FC = () => {
       <div className="overflow-hidden rounded-3xl border border-zinc-200 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-100 p-4 dark:border-zinc-800 sm:p-5">
           <div>
-            <h2 className="flex items-center gap-2 text-sm font-bold text-zinc-900 dark:text-zinc-100 sm:text-base">
-              <ShoppingBasket className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+            <h2 className="flex items-center gap-2 text-base font-bold text-zinc-900 dark:text-zinc-100">
+              <ShoppingBasket className="h-5 w-5 text-blue-600 dark:text-blue-400" />
               Món đã mua{data ? ` (${data.products.length})` : ""}
             </h2>
-            <p className="mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">
+            <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
               Bấm vào món để xem các lần mua; bấm bút chì để đổi tên hiển thị.
             </p>
           </div>
@@ -596,14 +596,14 @@ export const ProductsView: React.FC = () => {
                                   cancelRename();
                                 }
                               }}
-                              className="min-h-11 w-full rounded-xl border border-blue-300 bg-white px-3 py-2 text-sm font-semibold text-zinc-900 outline-none focus:ring-2 focus:ring-blue-500 dark:border-blue-800 dark:bg-zinc-900 dark:text-zinc-50 sm:min-h-10 sm:max-w-sm"
+                              className="min-h-11 w-full rounded-xl border border-blue-300 bg-white px-3 py-2 text-base font-semibold text-zinc-900 outline-none focus:ring-2 focus:ring-blue-500 dark:border-blue-800 dark:bg-zinc-900 dark:text-zinc-50 sm:min-h-10 sm:max-w-sm sm:text-sm"
                             />
                             <div className="flex items-center gap-1.5">
                               <button
                                 type="button"
                                 onClick={() => void saveRename(product.productId as string)}
                                 disabled={renameSaving}
-                                className="inline-flex min-h-11 items-center justify-center gap-1 rounded-xl bg-blue-600 px-3 py-2 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-50 sm:min-h-10"
+                                className="inline-flex min-h-11 items-center justify-center gap-1 rounded-xl bg-blue-600 px-3 py-2 text-sm font-bold text-white hover:bg-blue-700 disabled:opacity-50 sm:min-h-10 sm:text-xs"
                               >
                                 {renameSaving ? (
                                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -616,14 +616,14 @@ export const ProductsView: React.FC = () => {
                                 type="button"
                                 onClick={cancelRename}
                                 disabled={renameSaving}
-                                className="inline-flex min-h-11 items-center justify-center rounded-xl border border-zinc-200 px-3 py-2 text-xs font-semibold text-zinc-600 hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800 sm:min-h-10"
+                                className="inline-flex min-h-11 items-center justify-center rounded-xl border border-zinc-200 px-3 py-2 text-sm font-semibold text-zinc-600 hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800 sm:min-h-10 sm:text-xs"
                               >
                                 Hủy
                               </button>
                             </div>
                           </div>
                           {renameError && (
-                            <p className="text-[11px] font-semibold text-red-600 dark:text-red-400">
+                            <p role="alert" className="text-xs font-semibold text-red-600 dark:text-red-400">
                               {renameError}
                             </p>
                           )}
@@ -634,11 +634,11 @@ export const ProductsView: React.FC = () => {
                             type="button"
                             onClick={() => toggleExpanded(key)}
                             aria-expanded={isOpen}
-                            className="break-words text-left text-sm font-bold text-zinc-900 hover:text-blue-700 dark:text-zinc-50 dark:hover:text-blue-300"
+                            className="-my-1.5 inline-flex min-h-11 items-center break-words py-1.5 text-left text-base font-bold text-zinc-900 hover:text-blue-700 dark:text-zinc-50 dark:hover:text-blue-300 sm:text-sm"
                           >
                             {product.name}
                           </button>
-                          <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[10px] font-semibold text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
+                          <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-xs font-semibold text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
                             {product.currency}
                           </span>
                           {product.productId && (
@@ -647,9 +647,9 @@ export const ProductsView: React.FC = () => {
                               onClick={() => startRename(product)}
                               title="Đổi tên hiển thị món"
                               aria-label={`Đổi tên hiển thị ${product.name}`}
-                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-zinc-400 transition-colors hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-blue-950/40 dark:hover:text-blue-300"
+                              className="-my-1 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-zinc-400 transition-colors hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-blue-950/40 dark:hover:text-blue-300"
                             >
-                              <Pencil className="h-3.5 w-3.5" />
+                              <Pencil className="h-4 w-4" />
                             </button>
                           )}
                         </div>
@@ -675,7 +675,7 @@ export const ProductsView: React.FC = () => {
                         onClick={() => toggleExpanded(key)}
                         aria-expanded={isOpen}
                         aria-label={`Xem ${product.purchaseCount} lần mua của ${product.name}`}
-                        className="inline-flex min-h-11 items-center gap-1 rounded-xl border border-zinc-200 px-3 py-1.5 text-xs font-semibold text-zinc-600 transition-colors hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700 dark:border-zinc-700 dark:text-zinc-300 dark:hover:border-blue-900 dark:hover:bg-blue-950/40 dark:hover:text-blue-300 sm:min-h-9"
+                        className="inline-flex min-h-11 items-center gap-1 rounded-xl border border-zinc-200 px-3 py-1.5 text-sm font-semibold text-zinc-600 transition-colors hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700 dark:border-zinc-700 dark:text-zinc-300 dark:hover:border-blue-900 dark:hover:bg-blue-950/40 dark:hover:text-blue-300 sm:min-h-10 sm:text-xs"
                       >
                         {isOpen ? (
                           <>
@@ -694,7 +694,7 @@ export const ProductsView: React.FC = () => {
 
                   {isOpen && (
                     <div className="border-t border-zinc-100 bg-zinc-50/70 px-4 py-3 dark:border-zinc-800 dark:bg-zinc-950/30 sm:px-5">
-                      <p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
+                      <p className="mb-2 text-xs font-bold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
                         Các lần mua
                       </p>
                       {product.purchases.length === 0 ? (
@@ -706,14 +706,14 @@ export const ProductsView: React.FC = () => {
                           {product.purchases.map((purchase, purchaseIndex) => (
                             <li
                               key={`${purchase.receiptId}-${purchase.date}-${purchase.amountMinor}-${purchase.transactionId}-${purchaseIndex}`}
-                              className="flex flex-col gap-1 py-2 text-xs sm:flex-row sm:items-center sm:justify-between sm:gap-3"
+                              className="flex flex-col gap-1 py-2 text-sm sm:flex-row sm:items-center sm:justify-between sm:gap-3"
                             >
                               <div className="min-w-0">
                                 <p className="font-semibold text-zinc-800 dark:text-zinc-100">
                                   {formatShortDate(purchase.date)}
                                   {purchase.storeName ? ` · ${purchase.storeName}` : ""}
                                 </p>
-                                <p className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">
+                                <p className="text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
                                   {purchase.transactionTitle}
                                   {purchase.quantity !== null
                                     ? ` · SL ${formatQuantity(purchase.quantity)}${

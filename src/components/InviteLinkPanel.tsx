@@ -139,7 +139,7 @@ export const InviteLinkPanel: React.FC<InviteLinkPanelProps> = ({
           <p className="text-sm font-bold text-zinc-900 dark:text-zinc-50">
             Link mời cho {memberName}
           </p>
-          <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+          <p className="text-xs text-zinc-500 dark:text-zinc-400">
             <span className="font-mono font-semibold text-zinc-600 dark:text-zinc-300">
               @{memberUsername || invite?.member.username || "…"}
             </span>{" "}
@@ -150,12 +150,12 @@ export const InviteLinkPanel: React.FC<InviteLinkPanelProps> = ({
 
       {(stage === "pin" || stage === "creating") && (
         <form onSubmit={createInvite} className="mt-4 space-y-3">
-          <p className="flex items-start gap-1.5 text-[11px] leading-relaxed text-zinc-600 dark:text-zinc-400">
+          <p className="flex items-start gap-1.5 text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
             <KeyRound className="mt-0.5 h-3.5 w-3.5 shrink-0 text-blue-600" />
             Nhập PIN hiện tại của bạn để xác nhận. Mỗi lần tạo link mới, link cũ hết hiệu lực.
           </p>
           <label className="block rounded-2xl border border-blue-200 bg-white px-3.5 py-2 dark:border-blue-900/60 dark:bg-zinc-900">
-            <span className="mb-0.5 block text-[10px] font-semibold uppercase tracking-wide text-zinc-400">
+            <span className="mb-0.5 block text-xs font-semibold text-zinc-600 dark:text-zinc-300">
               PIN hiện tại
             </span>
             <input
@@ -167,16 +167,18 @@ export const InviteLinkPanel: React.FC<InviteLinkPanelProps> = ({
               value={pin}
               onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 12))}
               placeholder="••••"
-              className="h-10 w-full bg-transparent font-mono text-lg font-bold tracking-[0.4em] text-zinc-900 outline-none dark:text-zinc-50"
+              className="min-h-11 w-full rounded-lg bg-transparent font-mono text-lg font-bold tracking-[0.4em] text-zinc-900 outline-none dark:text-zinc-50"
             />
           </label>
           {pinError && (
-            <p className="text-xs font-semibold text-red-600 dark:text-red-400">{pinError}</p>
+            <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm font-semibold text-red-600 dark:bg-red-950/40 dark:text-red-400">
+              {pinError}
+            </p>
           )}
           <button
             type="submit"
             disabled={stage === "creating" || pin.length < 4}
-            className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-3 py-2 text-sm font-bold text-white hover:bg-blue-700 disabled:opacity-50"
+            className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-3 py-2 text-base font-bold text-white hover:bg-blue-700 disabled:opacity-50 sm:min-h-11 sm:text-sm"
           >
             {stage === "creating" ? (
               <>
@@ -192,8 +194,11 @@ export const InviteLinkPanel: React.FC<InviteLinkPanelProps> = ({
 
       {stage === "error" && (
         <div className="mt-4 space-y-3">
-          <p className="flex items-start gap-1.5 text-xs font-semibold text-red-600 dark:text-red-400">
-            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+          <p
+            role="alert"
+            className="flex items-start gap-1.5 rounded-xl bg-red-50 px-3 py-2.5 text-sm font-semibold text-red-600 dark:bg-red-950/40 dark:text-red-400"
+          >
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
             {error}
           </p>
           <button
@@ -203,9 +208,9 @@ export const InviteLinkPanel: React.FC<InviteLinkPanelProps> = ({
               setPin("");
               setPinError("");
             }}
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-blue-600 px-3 py-2 text-xs font-bold text-white hover:bg-blue-700"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-sm font-bold text-white hover:bg-blue-700"
           >
-            <RefreshCw className="h-3.5 w-3.5" />
+            <RefreshCw className="h-4 w-4" />
             Thử lại
           </button>
         </div>
@@ -228,7 +233,7 @@ export const InviteLinkPanel: React.FC<InviteLinkPanelProps> = ({
             )}
           </div>
 
-          <code className="block break-all rounded-xl border border-blue-200 bg-white px-3 py-2 text-[11px] leading-relaxed text-zinc-700 dark:border-blue-900/60 dark:bg-zinc-900 dark:text-zinc-300">
+          <code className="block break-all rounded-xl border border-blue-200 bg-white px-3 py-2.5 font-mono text-xs leading-relaxed text-zinc-700 dark:border-blue-900/60 dark:bg-zinc-900 dark:text-zinc-300">
             {invite.url}
           </code>
 
@@ -236,17 +241,17 @@ export const InviteLinkPanel: React.FC<InviteLinkPanelProps> = ({
             <button
               type="button"
               onClick={() => void handleCopy()}
-              className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-3 py-2 text-xs font-bold text-white hover:bg-blue-700"
+              className="inline-flex min-h-12 flex-1 items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-3 py-2 text-sm font-bold text-white hover:bg-blue-700 sm:min-h-11"
             >
-              {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+              {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
               {copied ? "Đã sao chép" : "Sao chép link"}
             </button>
             <button
               type="button"
               onClick={() => void handleShare()}
-              className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-white px-3 py-2 text-xs font-bold text-blue-700 ring-1 ring-blue-200 hover:bg-blue-50 dark:bg-zinc-900 dark:text-blue-300 dark:ring-blue-900/60 dark:hover:bg-zinc-800"
+              className="inline-flex min-h-12 flex-1 items-center justify-center gap-1.5 rounded-xl bg-white px-3 py-2 text-sm font-bold text-blue-700 ring-1 ring-blue-200 hover:bg-blue-50 dark:bg-zinc-900 dark:text-blue-300 dark:ring-blue-900/60 dark:hover:bg-zinc-800 sm:min-h-11"
             >
-              <Share2 className="h-3.5 w-3.5" />
+              <Share2 className="h-4 w-4" />
               Chia sẻ
             </button>
             <button
@@ -258,21 +263,21 @@ export const InviteLinkPanel: React.FC<InviteLinkPanelProps> = ({
                 setQr("");
               }}
               title="Tạo link mới (link cũ hết hiệu lực)"
-              className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-white px-3 py-2 text-xs font-bold text-zinc-600 ring-1 ring-zinc-200 hover:bg-zinc-50 dark:bg-zinc-900 dark:text-zinc-300 dark:ring-zinc-700 dark:hover:bg-zinc-800"
+              className="inline-flex min-h-12 items-center justify-center gap-1.5 rounded-xl bg-white px-3 py-2 text-sm font-bold text-zinc-600 ring-1 ring-zinc-200 hover:bg-zinc-50 dark:bg-zinc-900 dark:text-zinc-300 dark:ring-zinc-700 dark:hover:bg-zinc-800 sm:min-h-11"
             >
-              <RefreshCw className="h-3.5 w-3.5" />
+              <RefreshCw className="h-4 w-4" />
               Link mới
             </button>
           </div>
 
-          <ol className="space-y-1 text-[11px] leading-relaxed text-zinc-600 dark:text-zinc-400">
+          <ol className="space-y-1 text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
             <li>1. Gửi link qua Zalo / Messenger cho đúng người.</li>
             <li>2. Người nhận mở link, đặt PIN 6–12 số.</li>
             <li>3. Xong — máy đó vào thẳng, không cần nhớ mã nhà.</li>
           </ol>
 
-          <p className="flex items-start gap-1.5 text-[10px] text-amber-700 dark:text-amber-400">
-            <Clock className="mt-0.5 h-3 w-3 shrink-0" />
+          <p className="flex items-start gap-1.5 text-xs leading-relaxed text-amber-700 dark:text-amber-400">
+            <Clock className="mt-0.5 h-3.5 w-3.5 shrink-0" />
             Ai có link có thể đặt PIN mới, nên chỉ gửi cho đúng người. Tạo link mới sẽ vô hiệu hoá
             link đã gửi trước đó.
           </p>

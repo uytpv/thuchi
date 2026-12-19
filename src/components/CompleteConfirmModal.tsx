@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from "react";
-import { X, Check, Calendar, TrendingDown, TrendingUp, ArrowRightLeft } from "lucide-react";
+import { X, Check, Calendar, TrendingDown, TrendingUp, ArrowRightLeft, AlertTriangle } from "lucide-react";
 import {
   getLocalTodayISO,
   isoToDDMMYYYY,
@@ -56,6 +56,7 @@ export const CompleteConfirmModal: React.FC<CompleteConfirmModalProps> = ({
   const [payAmount, setPayAmount] = useState("");
   const [deferDisplay, setDeferDisplay] = useState("");
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
   const pickerRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -70,6 +71,7 @@ export const CompleteConfirmModal: React.FC<CompleteConfirmModalProps> = ({
           ? isoToDDMMYYYY((item.expectedDate || today).slice(0, 10))
           : ""
       );
+      setError("");
     }
   }, [item]);
 
@@ -129,14 +131,15 @@ export const CompleteConfirmModal: React.FC<CompleteConfirmModalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setError("");
     const validIso = ddmmyyyyToISO(dateDisplay) || actualDateIso;
     if (!validIso) {
-      alert("Vui lòng nhập ngày thực hiện hợp lệ theo định dạng dd/mm/yyyy");
+      setError("Vui lòng nhập ngày thực hiện hợp lệ theo định dạng dd/mm/yyyy");
       return;
     }
 
     if (payMinor === null || !Number.isFinite(payValue) || payValue <= 0) {
-      alert(
+      setError(
         isTransfer
           ? "Số tiền chuyển không hợp lệ"
           : isExpense
@@ -146,14 +149,14 @@ export const CompleteConfirmModal: React.FC<CompleteConfirmModalProps> = ({
       return;
     }
     if (payMinor > itemMinor) {
-      alert(`Số tiền vượt quá phần còn lại (${formatAmount(item.amount, item.currency)})`);
+      setError(`Số tiền vượt quá phần còn lại (${formatAmount(item.amount, item.currency)})`);
       return;
     }
     let deferredDate: string | undefined;
     if (isPartial && deferDisplay.trim()) {
       const iso = ddmmyyyyToISO(deferDisplay);
       if (!iso) {
-        alert("Ngày hẹn trả không hợp lệ theo định dạng dd/mm/yyyy");
+        setError("Ngày hẹn trả không hợp lệ theo định dạng dd/mm/yyyy");
         return;
       }
       deferredDate = iso;
@@ -164,6 +167,12 @@ export const CompleteConfirmModal: React.FC<CompleteConfirmModalProps> = ({
     try {
       await onConfirm(item, validIso, payment);
       onClose();
+    } catch (err) {
+      setError(
+        err instanceof Error && err.message
+          ? err.message
+          : "Không ghi nhận được giao dịch, vui lòng thử lại."
+      );
     } finally {
       setLoading(false);
     }
@@ -171,20 +180,20 @@ export const CompleteConfirmModal: React.FC<CompleteConfirmModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center sm:p-4"
       onClick={loading ? undefined : onClose}
       role="dialog"
       aria-modal="true"
       aria-label="Xác nhận giao dịch"
     >
       <div
-        className="bg-white dark:bg-zinc-900 rounded-3xl w-full max-w-md shadow-2xl border border-zinc-200 dark:border-zinc-800 overflow-hidden"
+        className="max-h-[92dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-t-3xl border border-zinc-200 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-900 sm:rounded-3xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="p-4 sm:p-5 border-b border-zinc-100 dark:border-zinc-800 flex items-center justify-between">
-          <div className="flex items-center gap-2">
+        <div className="flex items-center justify-between gap-2 border-b border-zinc-100 p-4 dark:border-zinc-800 sm:p-5">
+          <div className="flex min-w-0 items-center gap-2.5">
             <div
-              className={`w-8 h-8 rounded-xl flex items-center justify-center ${
+              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
                 isTransfer
                   ? "bg-blue-100 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400"
                   : isExpense
@@ -193,14 +202,14 @@ export const CompleteConfirmModal: React.FC<CompleteConfirmModalProps> = ({
               }`}
             >
               {isTransfer ? (
-                <ArrowRightLeft className="w-4 h-4" />
+                <ArrowRightLeft className="h-5 w-5" />
               ) : isExpense ? (
-                <TrendingDown className="w-4 h-4" />
+                <TrendingDown className="h-5 w-5" />
               ) : (
-                <TrendingUp className="w-4 h-4" />
+                <TrendingUp className="h-5 w-5" />
               )}
             </div>
-            <h2 className="font-bold text-base text-zinc-900 dark:text-zinc-50">
+            <h2 className="truncate text-base font-bold text-zinc-900 dark:text-zinc-50 sm:text-lg">
               {isTransfer
                 ? "Xác nhận chuyển tiền"
                 : isExpense
@@ -209,26 +218,32 @@ export const CompleteConfirmModal: React.FC<CompleteConfirmModalProps> = ({
             </h2>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-1.5 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 rounded-full hover:bg-zinc-100 dark:hover:bg-zinc-800"
+            disabled={loading}
+            aria-label="Đóng"
+            className="-mr-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-700 disabled:opacity-40 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
           >
-            <X className="w-5 h-5" />
+            <X className="h-5 w-5" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-5 space-y-4">
-          <div className="p-3.5 rounded-2xl bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700 space-y-1">
-            <div className="font-bold text-sm text-zinc-900 dark:text-zinc-100">
+        <form
+          onSubmit={handleSubmit}
+          className="space-y-4 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-5"
+        >
+          <div className="space-y-1.5 rounded-2xl border border-zinc-200 bg-zinc-50 p-3.5 dark:border-zinc-700 dark:bg-zinc-800/60">
+            <div className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
               {item.title}
             </div>
-            <div className="flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-zinc-500 dark:text-zinc-400">
               <span>
                 {item.account?.name
                   ? `Tài khoản: ${item.account.name}`
                   : "Chưa gắn tài khoản"}
               </span>
               <span
-                className={`font-black text-sm ${
+                className={`text-base font-black ${
                   isTransfer
                     ? "text-blue-600 dark:text-blue-400"
                     : isExpense
@@ -241,7 +256,7 @@ export const CompleteConfirmModal: React.FC<CompleteConfirmModalProps> = ({
               </span>
             </div>
             {isScheduled && (
-              <p className="text-[11px] text-zinc-500 dark:text-zinc-400 pt-0.5">
+              <p className="pt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
                 Tổng kỳ: {formatAmount(totalAmount, item.currency)}
                 {alreadyPaid > 0
                   ? ` • đã trả ${formatAmount(alreadyPaid, item.currency)} • còn lại ${formatAmount(
@@ -255,7 +270,7 @@ export const CompleteConfirmModal: React.FC<CompleteConfirmModalProps> = ({
 
           <div className="space-y-3">
             <div>
-              <label className="block text-xs font-semibold text-zinc-600 dark:text-zinc-400 mb-1.5">
+              <label className="mb-1.5 block text-sm font-semibold text-zinc-700 dark:text-zinc-300">
                 {isTransfer
                   ? `Số tiền chuyển lần này (${item.currency}) *`
                   : isExpense
@@ -268,10 +283,10 @@ export const CompleteConfirmModal: React.FC<CompleteConfirmModalProps> = ({
                 onChange={setPayAmount}
                 currency={item.currency}
                 placeholder="200 hoặc 100+100"
-                inputClassName="w-full px-4 py-2.5 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-sm font-bold text-zinc-900 dark:text-zinc-50 focus:ring-2 focus:ring-emerald-500 outline-none"
+                inputClassName="w-full min-h-11 rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-2.5 text-base font-bold text-zinc-900 outline-none focus:ring-2 focus:ring-emerald-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-50 sm:text-sm"
               />
               {isPartial && Number.isFinite(payValue) && (
-                <p className="text-[11px] text-amber-600 dark:text-amber-400 mt-1.5">
+                <p className="mt-1.5 text-xs leading-relaxed text-amber-700 dark:text-amber-400">
                   {isScheduled
                     ? `Còn lại ${formatAmount(item.amount - payValue, item.currency)} sẽ vẫn nằm trong dự báo.`
                     : `Còn lại ${formatAmount(item.amount - payValue, item.currency)} sẽ giữ ở trạng thái Dự kiến ("${item.title.endsWith(" (Còn lại)") ? item.title : `${item.title} (Còn lại)`}").`}
@@ -281,7 +296,7 @@ export const CompleteConfirmModal: React.FC<CompleteConfirmModalProps> = ({
 
             {isPartial && (
               <div>
-                <label className="block text-xs font-semibold text-zinc-600 dark:text-zinc-400 mb-1.5">
+                <label className="mb-1.5 block text-sm font-semibold text-zinc-700 dark:text-zinc-300">
                   {isScheduled
                     ? "Hẹn trả phần còn lại (dd/mm/yyyy, không bắt buộc)"
                     : "Ngày dự kiến phần còn lại (dd/mm/yyyy)"}
@@ -294,9 +309,9 @@ export const CompleteConfirmModal: React.FC<CompleteConfirmModalProps> = ({
                   onChange={(e) =>
                     setDeferDisplay(e.target.value.replace(/[^\d/]/g, "").slice(0, 10))
                   }
-                  className="w-full px-4 py-2.5 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-sm font-bold text-zinc-900 dark:text-zinc-50 focus:ring-2 focus:ring-emerald-500 outline-none"
+                  className="min-h-11 w-full rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-2.5 text-base font-bold text-zinc-900 outline-none focus:ring-2 focus:ring-emerald-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-50 sm:text-sm"
                 />
-                <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-1.5">
+                <p className="mt-1.5 text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
                   {isScheduled
                     ? "Dự báo sẽ dời phần còn lại sang ngày này. Bỏ trống nếu chưa biết."
                     : "Ngày dự kiến thu/chi cho khoản còn lại."}
@@ -306,7 +321,7 @@ export const CompleteConfirmModal: React.FC<CompleteConfirmModalProps> = ({
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-zinc-600 dark:text-zinc-400 mb-1.5">
+            <label className="mb-1.5 block text-sm font-semibold text-zinc-700 dark:text-zinc-300">
               Ngày thực hiện thực tế (dd/mm/yyyy) *
             </label>
             <div className="relative flex items-center">
@@ -322,7 +337,7 @@ export const CompleteConfirmModal: React.FC<CompleteConfirmModalProps> = ({
                     setDateDisplay(isoToDDMMYYYY(actualDateIso));
                   }
                 }}
-                className="w-full px-4 py-2.5 pr-10 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-sm font-bold text-zinc-900 dark:text-zinc-50 focus:ring-2 focus:ring-emerald-500 outline-none"
+                className="min-h-11 w-full rounded-xl border border-zinc-200 bg-zinc-50 py-2.5 pl-4 pr-12 text-base font-bold text-zinc-900 outline-none focus:ring-2 focus:ring-emerald-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-50 sm:text-sm"
               />
               <button
                 type="button"
@@ -337,9 +352,10 @@ export const CompleteConfirmModal: React.FC<CompleteConfirmModalProps> = ({
                   }
                 }}
                 title="Chọn trên lịch"
-                className="absolute right-2.5 p-1 text-zinc-500 hover:text-emerald-600 dark:text-zinc-400 rounded-lg"
+                aria-label="Chọn ngày trên lịch"
+                className="absolute right-1 flex h-11 w-11 items-center justify-center rounded-xl text-zinc-500 hover:text-emerald-600 dark:text-zinc-400"
               >
-                <Calendar className="w-4 h-4" />
+                <Calendar className="h-5 w-5" />
               </button>
               <input
                 ref={pickerRef}
@@ -351,7 +367,7 @@ export const CompleteConfirmModal: React.FC<CompleteConfirmModalProps> = ({
                 aria-hidden="true"
               />
             </div>
-            <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-1.5">
+            <p className="mt-1.5 text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
               {item.account?.name
                 ? `Sau khi xác nhận, số tiền sẽ được ${
                     isTransfer ? "chuyển khỏi" : isExpense ? "trừ khỏi" : "cộng vào"
@@ -360,20 +376,31 @@ export const CompleteConfirmModal: React.FC<CompleteConfirmModalProps> = ({
             </p>
           </div>
 
-          <div className="flex gap-2 pt-1">
+          {error && (
+            <p
+              role="alert"
+              className="flex items-start gap-2 rounded-xl bg-red-50 px-3 py-2.5 text-sm font-semibold text-red-700 dark:bg-red-950/40 dark:text-red-300"
+            >
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>{error}</span>
+            </p>
+          )}
+
+          <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row">
             <button
               type="button"
               onClick={onClose}
-              className="flex-1 py-2.5 bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-300 rounded-xl text-sm font-semibold transition-all"
+              disabled={loading}
+              className="min-h-12 flex-1 rounded-xl bg-zinc-100 py-2.5 text-base font-semibold text-zinc-700 transition-all hover:bg-zinc-200 disabled:opacity-50 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700 sm:min-h-11 sm:text-sm"
             >
               Hủy
             </button>
             <button
               type="submit"
               disabled={loading}
-              className="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white rounded-xl text-sm font-bold shadow-md shadow-emerald-500/20 transition-all flex items-center justify-center gap-1.5"
+              className="flex min-h-12 flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 py-2.5 text-base font-bold text-white shadow-md shadow-emerald-500/20 transition-all hover:bg-emerald-700 active:scale-[0.99] disabled:opacity-60 sm:min-h-11 sm:text-sm"
             >
-              <Check className="w-4 h-4" />
+              <Check className="h-4 w-4" />
               <span>
                 {loading
                   ? "Đang xử lý..."

@@ -54,7 +54,7 @@ export default function AboutPage() {
           </li>
           <li>
             <strong className="font-semibold text-zinc-900 dark:text-zinc-100">Nhập tiền như bấm máy tính</strong>{" "}
-            — gõ <code className="rounded bg-zinc-100 px-1 py-0.5 font-mono text-[12px] dark:bg-zinc-800">100+50</code>{" "}
+            — gõ <code className="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-xs dark:bg-zinc-800">100+50</code>{" "}
             là ra 150.
           </li>
         </ul>
@@ -103,7 +103,7 @@ export default function AboutPage() {
       <section className="space-y-2">
         <h2 className="text-lg font-bold text-zinc-900 dark:text-zinc-100">Câu hỏi thường gặp</h2>
         <details className="rounded-2xl border border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-900">
-          <summary className="cursor-pointer select-none text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+          <summary className="min-h-11 cursor-pointer select-none py-2.5 text-sm font-semibold text-zinc-900 dark:text-zinc-100 sm:min-h-0 sm:py-0">
             Có ai xem được ví của tôi không?
           </summary>
           <p className="mt-2 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
@@ -117,7 +117,7 @@ export default function AboutPage() {
           id="faq-pin"
           className="scroll-mt-24 rounded-2xl border border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-900"
         >
-          <summary className="cursor-pointer select-none text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+          <summary className="min-h-11 cursor-pointer select-none py-2.5 text-sm font-semibold text-zinc-900 dark:text-zinc-100 sm:min-h-0 sm:py-0">
             Tôi quên PIN thì làm sao?
           </summary>
           <p className="mt-2 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
@@ -127,7 +127,7 @@ export default function AboutPage() {
           </p>
         </details>
         <details className="rounded-2xl border border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-900">
-          <summary className="cursor-pointer select-none text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+          <summary className="min-h-11 cursor-pointer select-none py-2.5 text-sm font-semibold text-zinc-900 dark:text-zinc-100 sm:min-h-0 sm:py-0">
             Ứng dụng có kết nối ngân hàng không?
           </summary>
           <p className="mt-2 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
@@ -136,7 +136,7 @@ export default function AboutPage() {
           </p>
         </details>
         <details className="rounded-2xl border border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-900">
-          <summary className="cursor-pointer select-none text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+          <summary className="min-h-11 cursor-pointer select-none py-2.5 text-sm font-semibold text-zinc-900 dark:text-zinc-100 sm:min-h-0 sm:py-0">
             Dữ liệu của tôi có bị bán hoặc dùng cho quảng cáo không?
           </summary>
           <p className="mt-2 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">

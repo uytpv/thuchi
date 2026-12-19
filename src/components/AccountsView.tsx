@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { FamilyMember } from "./LoginModal";
 import { FamilySettings } from "./FamilySettings";
+import { ConfirmDialog } from "./ConfirmDialog";
 import { evaluateAmountExpression } from "@/lib/money";
 import { AmountInput } from "./AmountInput";
 
@@ -46,6 +47,7 @@ interface AccountsViewProps {
   currentUsername?: string;
   currentMemberId?: string;
   onFamilyDeleted?: () => void;
+  onOpenAddMember?: () => void;
 }
 
 export const AccountsView: React.FC<AccountsViewProps> = ({
@@ -60,6 +62,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
   currentUsername,
   currentMemberId,
   onFamilyDeleted,
+  onOpenAddMember,
 }) => {
   const isOwner = currentUserRole === "OWNER";
   const [section, setSection] = useState<"wallets" | "settings">("wallets");
@@ -68,6 +71,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
   const [editingAccountId, setEditingAccountId] = useState<string | null>(null);
   const [editBalance, setEditBalance] = useState("");
   const [showAllAccounts, setShowAllAccounts] = useState(true);
+  const [pendingDelete, setPendingDelete] = useState<Account | null>(null);
 
   // Form states cho thêm tài khoản mới
   const [name, setName] = useState("");
@@ -164,28 +168,33 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
     }
   };
 
-  const handleDelete = async (acc: Account) => {
+  const handleDelete = (acc: Account) => {
     setError("");
-    const confirmed = confirm(
-      `Lưu trữ ví "${acc.name}"?\n\nVí sẽ không còn trong danh sách và dự báo. Các giao dịch đã ghi vẫn được giữ trong lịch sử.`
-    );
-    if (!confirmed) return;
+    setPendingDelete(acc);
+  };
 
-    try {
-      if (onDeleteAccount) {
-        await onDeleteAccount(acc.id, acc.name);
-      } else {
-        const res = await fetch(`/api/accounts/${acc.id}`, { method: "DELETE" });
-        const data = await res.json();
-        if (data.success) {
-          onRefresh();
-        } else {
-          setError(data.error || "Có lỗi xảy ra khi lưu trữ ví");
-        }
+  const confirmDelete = async () => {
+    if (!pendingDelete) return;
+    const acc = pendingDelete;
+    if (onDeleteAccount) {
+      await onDeleteAccount(acc.id, acc.name);
+    } else {
+      let res: Response;
+      try {
+        res = await fetch(`/api/accounts/${acc.id}`, { method: "DELETE" });
+      } catch {
+        throw new Error("Không kết nối được máy chủ, vui lòng thử lại.");
       }
-    } catch (err) {
-      console.error(err);
-      setError("Lỗi kết nối máy chủ");
+      let data: { success?: boolean; error?: string };
+      try {
+        data = await res.json();
+      } catch {
+        throw new Error("Máy chủ trả về dữ liệu không hợp lệ, vui lòng thử lại.");
+      }
+      if (!data.success) {
+        throw new Error(data.error || "Có lỗi xảy ra khi lưu trữ ví");
+      }
+      onRefresh();
     }
   };
 
@@ -281,11 +290,12 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {selectedOwner !== "ALL" && (
               <button
+                type="button"
                 onClick={() => setShowAllAccounts(!showAllAccounts)}
-                className="text-xs px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+                className="min-h-11 rounded-xl border border-zinc-200 px-3 py-2 text-sm font-semibold text-zinc-600 transition-colors hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
               >
                 {showAllAccounts ? "Chỉ xem ví của tôi" : "Xem tất cả tài khoản"}
               </button>
@@ -293,10 +303,11 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
 
             {/* Nút Thêm tài khoản mới */}
             <button
+              type="button"
               onClick={() => setShowAddForm(!showAddForm)}
-              className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white rounded-xl text-xs sm:text-sm font-semibold shadow-md shadow-blue-500/20 transition-all whitespace-nowrap"
+              className="flex min-h-11 items-center gap-2 whitespace-nowrap rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-md shadow-blue-500/20 transition-all hover:bg-blue-700 active:scale-95"
             >
-              <PlusCircle className="w-4 h-4" />
+              <PlusCircle className="h-4 w-4" />
               {showAddForm ? "Đóng form" : "Thêm tài khoản"}
             </button>
           </div>
@@ -308,23 +319,24 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
             onSubmit={handleCreateAccount}
             className="p-5 bg-blue-50/50 dark:bg-zinc-800/60 border-2 border-blue-500/30 rounded-2xl space-y-4 animate-fadeIn"
           >
-            <div className="flex items-center justify-between">
-              <h3 className="font-bold text-sm sm:text-base text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
-                <CreditCard className="w-4 h-4 text-blue-600" />
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="flex items-center gap-2 text-base font-bold text-zinc-900 dark:text-zinc-100">
+                <CreditCard className="h-4 w-4 text-blue-600" />
                 Thêm tài khoản ngân hàng hoặc ví mới
               </h3>
               <button
                 type="button"
                 onClick={() => setShowAddForm(false)}
-                className="p-1 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200"
+                aria-label="Đóng form thêm tài khoản"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-zinc-400 hover:bg-zinc-100 hover:text-zinc-600 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
               >
-                <X className="w-4 h-4" />
+                <X className="h-5 w-5" />
               </button>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div>
-                <label className="block text-xs font-semibold mb-1 text-zinc-600 dark:text-zinc-400">
+                <label className="mb-1 block text-sm font-semibold text-zinc-700 dark:text-zinc-300">
                   Tên tài khoản / Ngân hàng
                 </label>
                 <input
@@ -333,18 +345,18 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="VD: Nordea - Uy, OP - Huệ, Ví Momo..."
-                  className="w-full px-3 py-2 bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-sm font-semibold outline-none focus:ring-2 focus:ring-blue-500"
+                  className="min-h-11 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-base font-semibold outline-none focus:ring-2 focus:ring-blue-500 dark:border-zinc-700 dark:bg-zinc-800 sm:text-sm"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold mb-1 text-zinc-600 dark:text-zinc-400">
+                <label className="mb-1 block text-sm font-semibold text-zinc-700 dark:text-zinc-300">
                   Thuộc sở hữu của ai?
                 </label>
                 <select
                   value={owner}
                   onChange={(e) => setOwner(e.target.value)}
-                  className="w-full px-3 py-2 bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-sm font-medium outline-none focus:ring-2 focus:ring-blue-500"
+                  className="min-h-11 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-base font-medium outline-none focus:ring-2 focus:ring-blue-500 dark:border-zinc-700 dark:bg-zinc-800 sm:text-sm"
                 >
                   {members.map((m) => (
                     <option key={m.id} value={m.username}>
@@ -356,13 +368,13 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold mb-1 text-zinc-600 dark:text-zinc-400">
+                <label className="mb-1 block text-sm font-semibold text-zinc-700 dark:text-zinc-300">
                   Loại tiền tệ
                 </label>
                 <select
                   value={currency}
                   onChange={(e) => setCurrency(e.target.value)}
-                  className="w-full px-3 py-2 bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-sm font-bold outline-none focus:ring-2 focus:ring-blue-500"
+                  className="min-h-11 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-base font-bold outline-none focus:ring-2 focus:ring-blue-500 dark:border-zinc-700 dark:bg-zinc-800 sm:text-sm"
                 >
                   <option value="EUR">EUR (€) - Phần Lan / Châu Âu</option>
                   <option value="VND">VND (₫) - Việt Nam</option>
@@ -370,9 +382,9 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
-                <label className="block text-xs font-semibold mb-1 text-zinc-600 dark:text-zinc-400">
+                <label className="mb-1 block text-sm font-semibold text-zinc-700 dark:text-zinc-300">
                   Số dư hiện tại
                 </label>
                 <AmountInput
@@ -380,12 +392,12 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                   onChange={setCurrentBalance}
                   currency={currency}
                   placeholder="0.00 hoặc 100+50"
-                  inputClassName="w-full px-3 py-2 bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-sm font-bold outline-none focus:ring-2 focus:ring-blue-500"
+                  inputClassName="min-h-11 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-base font-bold outline-none focus:ring-2 focus:ring-blue-500 dark:border-zinc-700 dark:bg-zinc-800 sm:text-sm"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold mb-1 text-zinc-600 dark:text-zinc-400">
+                <label className="mb-1 block text-sm font-semibold text-zinc-700 dark:text-zinc-300">
                   Số tài khoản / IBAN (Tùy chọn)
                 </label>
                 <input
@@ -393,7 +405,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                   value={accountNumber}
                   onChange={(e) => setAccountNumber(e.target.value)}
                   placeholder="VD: FI... hoặc 12345678"
-                  className="w-full px-3 py-2 bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-sm outline-none focus:ring-2 focus:ring-blue-500 font-mono"
+                  className="min-h-11 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2.5 font-mono text-base outline-none focus:ring-2 focus:ring-blue-500 dark:border-zinc-700 dark:bg-zinc-800 sm:text-sm"
                 />
               </div>
             </div>
@@ -401,9 +413,9 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
             <button
               type="submit"
               disabled={creating}
-              className="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold text-xs sm:text-sm shadow-md shadow-blue-500/20 transition-all flex items-center gap-2"
+              className="flex min-h-11 items-center gap-2 rounded-xl bg-blue-600 px-6 py-2.5 text-sm font-bold text-white shadow-md shadow-blue-500/20 transition-all hover:bg-blue-700"
             >
-              {creating ? "Đang tạo..." : <><Check className="w-4 h-4" /> Lưu tài khoản</>}
+              {creating ? "Đang tạo..." : <><Check className="h-4 w-4" /> Lưu tài khoản</>}
             </button>
           </form>
         )}
@@ -426,13 +438,13 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                   key={acc.id}
                   className="p-5 border border-zinc-200 dark:border-zinc-800 rounded-2xl bg-zinc-50/50 dark:bg-zinc-800/40 space-y-3 relative group"
                 >
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-sm text-zinc-900 dark:text-zinc-100 flex items-center gap-1.5">
-                      <CreditCard className="w-4 h-4 text-blue-500" />
-                      {acc.name}
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="flex min-w-0 items-center gap-1.5 text-base font-bold text-zinc-900 dark:text-zinc-100">
+                      <CreditCard className="h-4 w-4 shrink-0 text-blue-500" />
+                      <span className="truncate">{acc.name}</span>
                     </span>
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300">
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <span className="rounded-full bg-blue-100 px-2.5 py-1 text-xs font-semibold text-blue-700 dark:bg-blue-950 dark:text-blue-300">
                         {ownerMember
                           ? `${ownerMember.avatar} ${ownerMember.name}`
                           : acc.ownerArchived
@@ -442,47 +454,53 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                               : "Ví chung"}
                       </span>
                       <button
+                        type="button"
                         onClick={() => handleDelete(acc)}
-                        title={`Xóa tài khoản ${acc.name}`}
-                        className="p-1 text-zinc-300 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-lg transition-all opacity-0 group-hover:opacity-100"
+                        title={`Lưu trữ ví ${acc.name}`}
+                        aria-label={`Lưu trữ ví ${acc.name}`}
+                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-zinc-400 transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 dark:hover:text-red-400"
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
+                        <Trash2 className="h-4 w-4" />
                       </button>
                     </div>
                   </div>
 
                   {acc.accountNumber && (
-                    <div className="text-[11px] text-zinc-400 font-mono">
+                    <div className="font-mono text-xs text-zinc-500 dark:text-zinc-400">
                       STK: {acc.accountNumber}
                     </div>
                   )}
 
                   {isEditing ? (
-                    <div className="flex items-start gap-2">
+                    <div className="flex flex-wrap items-start gap-2">
                       <AmountInput
                         value={editBalance}
                         onChange={setEditBalance}
                         currency={acc.currency}
                         placeholder="Số dư thực tế..."
-                        className="flex-1"
-                        inputClassName="w-full px-3 py-1.5 bg-white dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-xl text-sm font-bold outline-none"
+                        className="min-w-[160px] flex-1"
+                        inputClassName="min-h-11 w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-base font-bold outline-none focus:ring-2 focus:ring-blue-500 dark:border-zinc-700 dark:bg-zinc-800 sm:text-sm"
                       />
                       <button
+                        type="button"
                         onClick={() => handleUpdateBalance(acc.id)}
-                        className="p-2 bg-blue-600 text-white rounded-xl"
+                        aria-label="Lưu số dư đối soát"
+                        title="Lưu số dư đối soát"
+                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white hover:bg-blue-700"
                       >
-                        <Check className="w-4 h-4" />
+                        <Check className="h-4 w-4" />
                       </button>
                       <button
+                        type="button"
                         onClick={() => setEditingAccountId(null)}
-                        className="p-2 text-zinc-400 hover:text-zinc-600"
+                        className="flex min-h-11 shrink-0 items-center rounded-xl px-3 text-sm font-semibold text-zinc-500 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
                       >
                         Hủy
                       </button>
                     </div>
                   ) : (
-                    <div className="flex items-baseline justify-between">
-                      <div>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="min-w-0">
                         <div
                           className={`text-xl font-black ${
                             acc.currentBalance < 0
@@ -499,11 +517,12 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                         )}
                       </div>
                       <button
+                        type="button"
                         onClick={() => {
                           setEditingAccountId(acc.id);
                           setEditBalance(acc.currentBalance.toString());
                         }}
-                        className="text-xs text-blue-600 dark:text-blue-400 font-semibold hover:underline"
+                        className="inline-flex min-h-11 shrink-0 items-center rounded-xl border border-blue-200 bg-white px-3 py-2 text-sm font-semibold text-blue-700 transition-colors hover:bg-blue-50 dark:border-blue-900 dark:bg-zinc-900 dark:text-blue-300 dark:hover:bg-blue-950/40"
                       >
                         Đối soát / Sửa
                       </button>
@@ -534,9 +553,9 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
             </p>
           </div>
 
-          <form onSubmit={handleSaveSettings} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <form onSubmit={handleSaveSettings} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label className="block text-xs font-semibold mb-1 text-zinc-600 dark:text-zinc-400">
+              <label className="mb-1 block text-sm font-semibold text-zinc-700 dark:text-zinc-300">
                 Tỷ giá quy đổi (1 EUR = bao nhiêu VND)
               </label>
               <AmountInput
@@ -545,12 +564,12 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                 onChange={setEurVndRate}
                 currency="VND"
                 placeholder="27000"
-                inputClassName="w-full px-4 py-2.5 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-sm font-bold outline-none"
+                inputClassName="min-h-11 w-full rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-2.5 text-base font-bold outline-none focus:ring-2 focus:ring-blue-500 dark:border-zinc-700 dark:bg-zinc-800 sm:text-sm"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold mb-1 text-zinc-600 dark:text-zinc-400">
+              <label className="mb-1 block text-sm font-semibold text-zinc-700 dark:text-zinc-300">
                 Ngưỡng cảnh báo số dư an toàn tối thiểu (€)
               </label>
               <AmountInput
@@ -559,7 +578,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                 onChange={setWarningThreshold}
                 currency="EUR"
                 placeholder="200"
-                inputClassName="w-full px-4 py-2.5 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-sm font-bold outline-none"
+                inputClassName="min-h-11 w-full rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-2.5 text-base font-bold outline-none focus:ring-2 focus:ring-blue-500 dark:border-zinc-700 dark:bg-zinc-800 sm:text-sm"
               />
             </div>
 
@@ -567,7 +586,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
               <button
                 type="submit"
                 disabled={savingSettings}
-                className="min-h-11 px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold text-xs sm:text-sm shadow-md shadow-blue-500/20 transition-all"
+                className="min-h-11 rounded-xl bg-blue-600 px-6 py-2.5 text-sm font-bold text-white shadow-md shadow-blue-500/20 transition-all hover:bg-blue-700"
               >
                 {savingSettings ? "Đang lưu..." : "Lưu cài đặt tỷ giá & cảnh báo"}
               </button>
@@ -587,10 +606,21 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
           onFamilyNameSaved={onRefresh}
           onMembersChanged={onRefresh}
           onFamilyDeleted={() => onFamilyDeleted?.()}
+          onOpenAddMember={onOpenAddMember}
         />
       )}
       </>
       )}
+
+      <ConfirmDialog
+        open={Boolean(pendingDelete)}
+        title={`Lưu trữ ví "${pendingDelete?.name ?? ""}"?`}
+        description="Ví sẽ không còn trong danh sách và dự báo. Các giao dịch đã ghi vẫn được giữ trong lịch sử."
+        confirmLabel="Lưu trữ ví"
+        tone="danger"
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={confirmDelete}
+      />
     </div>
   );
 };

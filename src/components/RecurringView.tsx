@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { FamilyMember } from "./LoginModal";
 import { AmountInput } from "./AmountInput";
+import { ConfirmDialog } from "./ConfirmDialog";
 import { generateOccurrences, horizonDaysForCount, isoToDDMMYYYY } from "@/lib/schedule";
 import { addDaysISO } from "@/lib/dates";
 
@@ -144,6 +145,7 @@ export const RecurringView: React.FC<RecurringViewProps> = ({
   const [showOptions, setShowOptions] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<RecurringRule | null>(null);
 
   const formatCurrency = (value: number, currency: string = "EUR") => {
     const isVnd = currency === "VND";
@@ -221,27 +223,33 @@ export const RecurringView: React.FC<RecurringViewProps> = ({
     }
   };
 
-  const handleDelete = async (r: RecurringRule) => {
-    const confirmed = confirm(
-      `Lưu trữ khoản định kỳ "${r.title}"?\n\nCác kỳ dự kiến trong tương lai sẽ không còn trong dự báo. Các kỳ đã ghi nhận vẫn giữ nguyên trong lịch sử.`
-    );
-    if (!confirmed) return;
+  const handleDelete = (r: RecurringRule) => {
+    setError("");
+    setPendingDelete(r);
+  };
 
-    try {
-      if (onDeleteRule) {
-        await onDeleteRule(r.id, r.title);
-      } else {
-        const res = await fetch(`/api/recurring/${r.id}`, { method: "DELETE" });
-        const data = await res.json();
-        if (data.success) {
-          onRefresh();
-        } else {
-          setError(data.error || "Có lỗi xảy ra");
-        }
+  const confirmDelete = async () => {
+    if (!pendingDelete) return;
+    const r = pendingDelete;
+    if (onDeleteRule) {
+      await onDeleteRule(r.id, r.title);
+    } else {
+      let res: Response;
+      try {
+        res = await fetch(`/api/recurring/${r.id}`, { method: "DELETE" });
+      } catch {
+        throw new Error("Không kết nối được máy chủ, vui lòng thử lại.");
       }
-    } catch (err) {
-      console.error(err);
-      setError("Lỗi lưu trữ khoản định kỳ");
+      let data: { success?: boolean; error?: string };
+      try {
+        data = await res.json();
+      } catch {
+        throw new Error("Máy chủ trả về dữ liệu không hợp lệ, vui lòng thử lại.");
+      }
+      if (!data.success) {
+        throw new Error(data.error || "Có lỗi xảy ra khi lưu trữ khoản định kỳ");
+      }
+      onRefresh();
     }
   };
 
@@ -296,9 +304,9 @@ export const RecurringView: React.FC<RecurringViewProps> = ({
               type="button"
               onClick={closeForm}
               aria-label="Đóng form"
-              className="rounded-full p-2 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-600 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+              className="flex h-11 w-11 items-center justify-center rounded-full text-zinc-400 hover:bg-zinc-100 hover:text-zinc-600 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
             >
-              <X className="h-4 w-4" />
+              <X className="h-5 w-5" />
             </button>
           </div>
 
@@ -306,7 +314,7 @@ export const RecurringView: React.FC<RecurringViewProps> = ({
             <button
               type="button"
               onClick={() => setType("EXPENSE")}
-              className={`flex min-h-10 items-center justify-center gap-2 rounded-xl text-sm font-bold transition-all ${
+              className={`flex min-h-11 items-center justify-center gap-2 rounded-xl text-sm font-bold transition-all ${
                 type === "EXPENSE"
                   ? "bg-red-600 text-white shadow-md shadow-red-500/20"
                   : "text-zinc-600 dark:text-zinc-400"
@@ -317,7 +325,7 @@ export const RecurringView: React.FC<RecurringViewProps> = ({
             <button
               type="button"
               onClick={() => setType("INCOME")}
-              className={`flex min-h-10 items-center justify-center gap-2 rounded-xl text-sm font-bold transition-all ${
+              className={`flex min-h-11 items-center justify-center gap-2 rounded-xl text-sm font-bold transition-all ${
                 type === "INCOME"
                   ? "bg-emerald-600 text-white shadow-md shadow-emerald-500/20"
                   : "text-zinc-600 dark:text-zinc-400"
@@ -419,20 +427,20 @@ export const RecurringView: React.FC<RecurringViewProps> = ({
             onToggle={(e) => setShowOptions((e.target as HTMLDetailsElement).open)}
             className="rounded-2xl border border-zinc-200 bg-zinc-50/60 dark:border-zinc-700 dark:bg-zinc-800/30"
           >
-            <summary className="flex cursor-pointer select-none items-center justify-between px-3.5 py-2.5 text-sm font-semibold text-zinc-700 dark:text-zinc-300">
+            <summary className="flex min-h-11 cursor-pointer select-none items-center justify-between px-3.5 py-2.5 text-sm font-semibold text-zinc-700 dark:text-zinc-300">
               <span>Tuỳ chọn khác</span>
               <ChevronDown className="h-4 w-4" />
             </summary>
             <div className="space-y-3 border-t border-zinc-200 px-3.5 py-3 dark:border-zinc-700">
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-zinc-600 dark:text-zinc-400">
+                  <label className="mb-1 block text-sm font-semibold text-zinc-700 dark:text-zinc-300">
                     Chu kỳ lặp lại
                   </label>
                   <select
                     value={frequency}
                     onChange={(e) => setFrequency(e.target.value as typeof frequency)}
-                    className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm font-medium outline-none focus:ring-2 focus:ring-blue-500 dark:border-zinc-700 dark:bg-zinc-900"
+                    className="min-h-11 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-base font-medium outline-none focus:ring-2 focus:ring-blue-500 dark:border-zinc-700 dark:bg-zinc-900 sm:text-sm"
                   >
                     <option value="MONTHLY">Mỗi tháng 1 lần</option>
                     <option value="TWICE_MONTHLY">Mỗi tháng 2 lần</option>
@@ -442,7 +450,7 @@ export const RecurringView: React.FC<RecurringViewProps> = ({
 
                 {frequency === "TWICE_MONTHLY" && (
                   <div>
-                    <label className="mb-1 block text-xs font-semibold text-zinc-600 dark:text-zinc-400">
+                    <label className="mb-1 block text-sm font-semibold text-zinc-700 dark:text-zinc-300">
                       Ngày thứ hai trong tháng
                     </label>
                     <input
@@ -452,7 +460,7 @@ export const RecurringView: React.FC<RecurringViewProps> = ({
                       required
                       value={secondDueDay}
                       onChange={(e) => setSecondDueDay(e.target.value)}
-                      className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm font-bold outline-none focus:ring-2 focus:ring-blue-500 dark:border-zinc-700 dark:bg-zinc-900"
+                      className="min-h-11 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-base font-bold outline-none focus:ring-2 focus:ring-blue-500 dark:border-zinc-700 dark:bg-zinc-900 sm:text-sm"
                     />
                   </div>
                 )}
@@ -460,13 +468,13 @@ export const RecurringView: React.FC<RecurringViewProps> = ({
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-zinc-600 dark:text-zinc-400">
+                  <label className="mb-1 block text-sm font-semibold text-zinc-700 dark:text-zinc-300">
                     {type === "INCOME" ? "Ai nhận tiền?" : "Ai phụ trách chi?"}
                   </label>
                   <select
                     value={payer}
                     onChange={(e) => setPayer(e.target.value)}
-                    className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm font-medium outline-none focus:ring-2 focus:ring-blue-500 dark:border-zinc-700 dark:bg-zinc-900"
+                    className="min-h-11 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-base font-medium outline-none focus:ring-2 focus:ring-blue-500 dark:border-zinc-700 dark:bg-zinc-900 sm:text-sm"
                   >
                     <option value="chung">🏠 Gia đình chung</option>
                     {members.map((m) => (
@@ -478,13 +486,13 @@ export const RecurringView: React.FC<RecurringViewProps> = ({
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-zinc-600 dark:text-zinc-400">
+                  <label className="mb-1 block text-sm font-semibold text-zinc-700 dark:text-zinc-300">
                     Dành cho ai?
                   </label>
                   <select
                     value={beneficiary}
                     onChange={(e) => setBeneficiary(e.target.value)}
-                    className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm font-medium outline-none focus:ring-2 focus:ring-blue-500 dark:border-zinc-700 dark:bg-zinc-900"
+                    className="min-h-11 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-base font-medium outline-none focus:ring-2 focus:ring-blue-500 dark:border-zinc-700 dark:bg-zinc-900 sm:text-sm"
                   >
                     <option value="chung">🏠 Gia đình chung</option>
                     {members.map((m) => (
@@ -497,7 +505,7 @@ export const RecurringView: React.FC<RecurringViewProps> = ({
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-semibold text-zinc-600 dark:text-zinc-400">
+                <label className="mb-1 block text-sm font-semibold text-zinc-700 dark:text-zinc-300">
                   Ghi chú
                 </label>
                 <input
@@ -505,7 +513,7 @@ export const RecurringView: React.FC<RecurringViewProps> = ({
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   placeholder="VD: Lương nhận 2 kỳ mỗi tháng…"
-                  className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500 dark:border-zinc-700 dark:bg-zinc-900"
+                  className="min-h-11 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-base outline-none focus:ring-2 focus:ring-blue-500 dark:border-zinc-700 dark:bg-zinc-900 sm:text-sm"
                 />
               </div>
             </div>
@@ -585,12 +593,12 @@ export const RecurringView: React.FC<RecurringViewProps> = ({
                     <h3 className="flex flex-wrap items-center gap-2 text-base font-bold text-zinc-900 dark:text-zinc-50">
                       {r.title}
                       {!r.active && (
-                        <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-700 dark:bg-amber-950/60 dark:text-amber-300">
+                        <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-700 dark:bg-amber-950/60 dark:text-amber-300">
                           Tạm dừng · không tính dự báo
                         </span>
                       )}
                     </h3>
-                    <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-zinc-500">
+                    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-zinc-600 dark:text-zinc-400">
                       <span className="flex items-center gap-1 font-semibold text-blue-600 dark:text-blue-400">
                         <Clock className="h-3.5 w-3.5" /> {scheduleText}
                       </span>
@@ -611,7 +619,7 @@ export const RecurringView: React.FC<RecurringViewProps> = ({
                     {isExpense ? "-" : "+"}
                     {formatCurrency(r.amount, r.currency)}
                   </span>
-                  <div className="text-[11px] font-medium text-zinc-400">
+                  <div className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
                     {payerMember
                       ? `${payerMember.avatar} ${payerMember.name}`
                       : r.payerName
@@ -622,17 +630,18 @@ export const RecurringView: React.FC<RecurringViewProps> = ({
               </div>
 
               {r.notes && (
-                <p className="rounded-xl border border-zinc-100 bg-zinc-50 p-2.5 text-xs text-zinc-600 dark:border-zinc-800 dark:bg-zinc-800/60 dark:text-zinc-400">
+                <p className="rounded-xl border border-zinc-100 bg-zinc-50 p-3 text-sm text-zinc-600 dark:border-zinc-800 dark:bg-zinc-800/60 dark:text-zinc-400">
                   {r.notes}
                 </p>
               )}
 
               <div className="flex justify-end">
                 <button
+                  type="button"
                   onClick={() => handleDelete(r)}
-                  className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-zinc-200 px-3 py-1.5 text-xs font-semibold text-zinc-500 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-600 dark:border-zinc-700 dark:hover:border-red-900 dark:hover:bg-red-950/40 dark:hover:text-red-400"
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-zinc-200 px-4 py-2 text-sm font-semibold text-zinc-600 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-600 dark:border-zinc-700 dark:text-zinc-300 dark:hover:border-red-900 dark:hover:bg-red-950/40 dark:hover:text-red-400"
                 >
-                  <Archive className="h-3.5 w-3.5" />
+                  <Archive className="h-4 w-4" />
                   Lưu trữ
                 </button>
               </div>
@@ -646,6 +655,16 @@ export const RecurringView: React.FC<RecurringViewProps> = ({
           Chưa có khoản định kỳ nào. Thêm tiền nhà hoặc lương để dự báo chính xác hơn.
         </p>
       )}
+
+      <ConfirmDialog
+        open={Boolean(pendingDelete)}
+        title={`Lưu trữ khoản định kỳ "${pendingDelete?.title ?? ""}"?`}
+        description="Các kỳ dự kiến trong tương lai sẽ không còn trong dự báo. Các kỳ đã ghi nhận vẫn giữ nguyên trong lịch sử."
+        confirmLabel="Lưu trữ"
+        tone="danger"
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={confirmDelete}
+      />
     </div>
   );
 };
