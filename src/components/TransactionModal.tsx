@@ -7,6 +7,7 @@ import {
   Check,
   TrendingUp,
   TrendingDown,
+  ArrowRightLeft,
   Repeat,
   Calendar,
   AlertTriangle,
@@ -48,6 +49,7 @@ interface TransactionModalProps {
 }
 
 const ACCOUNT_ERROR = "Vui lòng chọn ví";
+const TO_ACCOUNT_ERROR = "Vui lòng chọn ví đích";
 
 export const TransactionModal: React.FC<TransactionModalProps> = ({
   isOpen,
@@ -57,7 +59,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
   currentUser,
   onSuccess,
 }) => {
-  const [type, setType] = useState<"EXPENSE" | "INCOME">("EXPENSE");
+  const [type, setType] = useState<"EXPENSE" | "INCOME" | "TRANSFER" | null>(null);
   const [title, setTitle] = useState("");
   const [amount, setAmount] = useState("");
   const [currency, setCurrency] = useState("EUR");
@@ -65,6 +67,8 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
   const [beneficiary, setBeneficiary] = useState("chung");
   // Không mặc định sẵn ví nào: người dùng phải chủ động chọn ví cho giao dịch.
   const [accountId, setAccountId] = useState("");
+  const [toAccountId, setToAccountId] = useState("");
+  const [toAmount, setToAmount] = useState("");
   const [date, setDate] = useState(() => getLocalTodayISO());
   // Mặc định ngày hôm nay là đã thu/chi; chỉ ngày tương lai mới là dự kiến.
   const [isConfirmed, setIsConfirmed] = useState(true);
@@ -85,13 +89,15 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
   /** Đóng form = bỏ bản nháp, tránh lần sau mở lại thấy dữ liệu cũ. */
   const resetDraft = () => {
     const today = getLocalTodayISO();
-    setType("EXPENSE");
+    setType(null);
     setTitle("");
     setAmount("");
     setCurrency("EUR");
     setPayer(currentUser?.username || "");
     setBeneficiary("chung");
     setAccountId("");
+    setToAccountId("");
+    setToAmount("");
     setDate(today);
     setDateDisplay(isoToDDMMYYYY(today));
     setIsConfirmed(true);
@@ -122,7 +128,10 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
     setIsConfirmed(true);
     setError("");
     setShowDetails(false);
+    setType(null);
     setAccountId("");
+    setToAccountId("");
+    setToAmount("");
     const parsed = new Date(`${getLocalTodayISO()}T12:00:00`);
     if (!Number.isNaN(parsed.getTime())) setFixedDay(parsed.getDate());
     if (currentUser) setPayer(currentUser.username);
@@ -135,7 +144,11 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
       // eslint-disable-next-line react-hooks/set-state-in-effect -- bỏ chọn ví không còn hợp lệ
       setAccountId("");
     }
-  }, [isOpen, accounts, accountId]);
+    if (toAccountId && !accounts.some((a) => a.id === toAccountId)) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- bỏ chọn ví đích không còn hợp lệ
+      setToAccountId("");
+    }
+  }, [isOpen, accounts, accountId, toAccountId]);
 
   // Đóng bằng Esc hoặc bấm ra ngoài.
   useEscapeClose(isOpen, handleClose, loading);
@@ -196,6 +209,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!type) return;
     setError("");
     if (!title.trim() || !amount.trim()) {
       setError("Vui lòng nhập nội dung và số tiền");
@@ -204,6 +218,16 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
     if (!accountId) {
       setError(ACCOUNT_ERROR);
       return;
+    }
+    if (type === "TRANSFER") {
+      if (!toAccountId) {
+        setError(TO_ACCOUNT_ERROR);
+        return;
+      }
+      if (accountId === toAccountId) {
+        setError("Ví nguồn và ví đích phải khác nhau");
+        return;
+      }
     }
 
     const parsedRepeatCount = parseInt(repeatCount, 10);
@@ -225,6 +249,8 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
           payer: payer || "chung",
           beneficiary: beneficiary || "chung",
           accountId,
+          toAccountId: type === "TRANSFER" ? toAccountId : undefined,
+          toAmount: type === "TRANSFER" && toAmount.trim() !== "" ? toAmount.trim() : undefined,
           status,
           expectedDate: status === "PLANNED" || isRepeating ? date : undefined,
           actualDate: status === "COMPLETED" ? date : undefined,
@@ -277,7 +303,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
               Nhập giao dịch
             </h2>
             <p className="mt-0.5 text-sm text-zinc-500 dark:text-zinc-400">
-              Chỉ cần số tiền, nội dung, ngày và ví.
+              {type ? "Chỉ cần số tiền, nội dung, ngày và ví." : "Chọn loại giao dịch để bắt đầu."}
             </p>
           </div>
           <button
@@ -295,12 +321,12 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
           onSubmit={handleSubmit}
           className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-6"
         >
-          {/* Chọn Loại: Thu hoặc Chi */}
-          <div className="grid grid-cols-2 gap-2 rounded-2xl bg-zinc-100 p-1 dark:bg-zinc-800">
+          {/* Chọn Loại: Chi, Thu hoặc Chuyển tiền */}
+          <div className="grid grid-cols-3 gap-2 rounded-2xl bg-zinc-100 p-1 dark:bg-zinc-800">
             <button
               type="button"
               onClick={() => setType("EXPENSE")}
-              className={`flex min-h-12 items-center justify-center gap-2 rounded-xl py-2.5 text-base font-bold transition-all sm:text-sm ${
+              className={`flex min-h-12 items-center justify-center gap-1.5 rounded-xl py-2.5 text-sm font-bold transition-all ${
                 type === "EXPENSE"
                   ? "bg-red-600 text-white shadow-md shadow-red-500/20"
                   : "text-zinc-600 dark:text-zinc-400"
@@ -311,7 +337,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
             <button
               type="button"
               onClick={() => setType("INCOME")}
-              className={`flex min-h-12 items-center justify-center gap-2 rounded-xl py-2.5 text-base font-bold transition-all sm:text-sm ${
+              className={`flex min-h-12 items-center justify-center gap-1.5 rounded-xl py-2.5 text-sm font-bold transition-all ${
                 type === "INCOME"
                   ? "bg-emerald-600 text-white shadow-md shadow-emerald-500/20"
                   : "text-zinc-600 dark:text-zinc-400"
@@ -319,7 +345,21 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
             >
               <TrendingUp className="h-4 w-4" /> Khoản thu
             </button>
+            <button
+              type="button"
+              onClick={() => setType("TRANSFER")}
+              className={`flex min-h-12 items-center justify-center gap-1.5 rounded-xl py-2.5 text-sm font-bold transition-all ${
+                type === "TRANSFER"
+                  ? "bg-blue-600 text-white shadow-md shadow-blue-500/20"
+                  : "text-zinc-600 dark:text-zinc-400"
+              }`}
+            >
+              <ArrowRightLeft className="h-4 w-4" /> Chuyển tiền
+            </button>
           </div>
+
+          {type && (
+            <>
 
           <div>
             <label className="mb-1 block text-sm font-semibold text-zinc-700 dark:text-zinc-300">
@@ -356,7 +396,11 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
               required
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="VD: Tiền nhà, Wolt, tiền điện, đi chợ…"
+              placeholder={
+                type === "TRANSFER"
+                  ? "VD: Rút tiền ATM, chuyển khoản nội bộ…"
+                  : "VD: Tiền nhà, Wolt, tiền điện, đi chợ…"
+              }
               className="w-full rounded-2xl border border-zinc-200 bg-zinc-50 px-4 py-3 text-base text-zinc-900 outline-none focus:ring-2 focus:ring-blue-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-50"
             />
           </div>
@@ -407,7 +451,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
 
             <div>
               <label className="mb-1 block text-sm font-semibold text-zinc-700 dark:text-zinc-300">
-                Ví <span className="text-red-500">*</span>
+                {type === "TRANSFER" ? "Ví nguồn" : "Ví"} <span className="text-red-500">*</span>
               </label>
               <select
                 value={accountId}
@@ -445,6 +489,67 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
             </div>
           </div>
 
+          {type === "TRANSFER" && (() => {
+            const sourceAcc = accounts.find((a) => a.id === accountId);
+            const destAcc = accounts.find((a) => a.id === toAccountId);
+            const diffCurrency = sourceAcc && destAcc && sourceAcc.currency !== destAcc.currency;
+            return (
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className={diffCurrency ? "" : "sm:col-span-2"}>
+                  <label className="mb-1 block text-sm font-semibold text-zinc-700 dark:text-zinc-300">
+                    Ví đích <span className="text-red-500">*</span>
+                  </label>
+                  <select
+                    value={toAccountId}
+                    onChange={(e) => {
+                      setToAccountId(e.target.value);
+                      if (error === TO_ACCOUNT_ERROR) setError("");
+                    }}
+                    required
+                    aria-required="true"
+                    aria-invalid={error === TO_ACCOUNT_ERROR}
+                    className={`min-h-11 w-full rounded-xl border bg-zinc-50 px-3 py-2.5 text-base font-medium text-zinc-900 outline-none focus:ring-2 focus:ring-blue-500 dark:bg-zinc-800 dark:text-zinc-50 sm:text-sm ${
+                      error === TO_ACCOUNT_ERROR
+                        ? "border-red-400 dark:border-red-700"
+                        : "border-zinc-200 dark:border-zinc-700"
+                    }`}
+                  >
+                    <option value="" disabled>
+                      {accounts.length < 2 ? "Cần ít nhất 2 ví" : "— Chọn ví đích —"}
+                    </option>
+                    {accounts
+                      .filter((acc) => acc.id !== accountId)
+                      .map((acc) => (
+                        <option key={acc.id} value={acc.id}>
+                          {acc.name} ({acc.currency})
+                        </option>
+                      ))}
+                  </select>
+                  {error === TO_ACCOUNT_ERROR && (
+                    <p className="mt-1 text-sm font-semibold text-red-600 dark:text-red-400">
+                      {TO_ACCOUNT_ERROR}
+                    </p>
+                  )}
+                </div>
+
+                {diffCurrency && (
+                  <div>
+                    <label className="mb-1 block text-sm font-semibold text-zinc-700 dark:text-zinc-300">
+                      Số tiền nhận ({destAcc.currency})
+                    </label>
+                    <AmountInput
+                      value={toAmount}
+                      onChange={setToAmount}
+                      currency={destAcc.currency}
+                      placeholder="Tự quy đổi nếu để trống"
+                      inputClassName="min-h-11 w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-base font-semibold text-zinc-900 outline-none focus:ring-2 focus:ring-blue-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-50 sm:text-sm"
+                    />
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+
           <div>
             <span className="mb-1 block text-sm font-semibold text-zinc-700 dark:text-zinc-300">
               Trạng thái
@@ -460,7 +565,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                     : "border-zinc-200 bg-white text-zinc-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-400"
                 }`}
               >
-                {type === "INCOME" ? "Đã thu" : "Đã chi"}
+                {type === "INCOME" ? "Đã thu" : type === "TRANSFER" ? "Đã chuyển" : "Đã chi"}
               </button>
               <button
                 type="button"
@@ -724,6 +829,8 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
               </>
             )}
           </button>
+            </>
+          )}
         </form>
       </div>
     </div>
