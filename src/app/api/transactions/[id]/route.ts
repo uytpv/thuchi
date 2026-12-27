@@ -319,8 +319,13 @@ export async function PUT(req: NextRequest, context: { params: Promise<{ id: str
       }
     }
 
-    let toAmountMinor: number | undefined;
-    if (body.toAmount !== undefined && body.toAmount !== null && body.toAmount !== "") {
+    let toAmountMinor: number | null | undefined;
+    if (type !== "TRANSFER") {
+      toAmountMinor = null;
+    } else if (currency === toAccountCurrency) {
+      // Cùng loại tiền tệ: số tiền nhận luôn bằng số tiền chuyển.
+      toAmountMinor = amountMinor;
+    } else if (body.toAmount !== undefined && body.toAmount !== null && body.toAmount !== "") {
       const parsed = parseAmountToMinor(body.toAmount, toAccountCurrency);
       if (parsed === null || parsed <= 0) return badRequest("Số tiền nhận không hợp lệ");
       toAmountMinor = parsed;

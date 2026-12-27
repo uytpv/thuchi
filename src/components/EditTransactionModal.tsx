@@ -191,7 +191,13 @@ export const EditTransactionModal: React.FC<EditTransactionModalProps> = ({
           currency,
           accountId: accountId || null,
           toAccountId: type === "TRANSFER" ? toAccountId || null : null,
-          toAmount: type === "TRANSFER" && toAmount !== "" ? evaluateAmountExpression(toAmount) : undefined,
+          toAmount:
+            type === "TRANSFER" &&
+            accounts.find((a) => a.id === accountId)?.currency !==
+              accounts.find((a) => a.id === toAccountId)?.currency &&
+            toAmount !== ""
+              ? evaluateAmountExpression(toAmount)
+              : undefined,
           categoryId: categoryId || null,
           payer,
           beneficiary,
@@ -406,20 +412,25 @@ export const EditTransactionModal: React.FC<EditTransactionModalProps> = ({
             )}
           </div>
 
-          {type === "TRANSFER" && (
-            <div>
-              <label className={LABEL_CLASS}>
-                Số tiền nhận ở ví đích (nếu khác tiền tệ)
-              </label>
-              <AmountInput
-                value={toAmount}
-                onChange={setToAmount}
-                currency={accounts.find((a) => a.id === toAccountId)?.currency ?? currency}
-                placeholder="Để trống = tự quy đổi"
-                inputClassName="min-h-11 w-full rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-2 text-base text-zinc-900 outline-none focus:ring-2 focus:ring-blue-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-50 sm:text-sm"
-              />
-            </div>
-          )}
+          {type === "TRANSFER" && (() => {
+            const sourceAcc = accounts.find((a) => a.id === accountId);
+            const destAcc = accounts.find((a) => a.id === toAccountId);
+            if (!sourceAcc || !destAcc || sourceAcc.currency === destAcc.currency) return null;
+            return (
+              <div>
+                <label className={LABEL_CLASS}>
+                  Số tiền nhận ở ví đích ({destAcc.currency})
+                </label>
+                <AmountInput
+                  value={toAmount}
+                  onChange={setToAmount}
+                  currency={destAcc.currency}
+                  placeholder="Để trống = tự quy đổi theo tỷ giá nhà"
+                  inputClassName="min-h-11 w-full rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-2 text-base text-zinc-900 outline-none focus:ring-2 focus:ring-blue-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-50 sm:text-sm"
+                />
+              </div>
+            );
+          })()}
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>

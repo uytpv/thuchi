@@ -6,6 +6,7 @@ import { formatMoney, parseAmountToMinor } from "@/lib/money";
 import {
   TrendingUp,
   TrendingDown,
+  ArrowRightLeft,
   Calendar,
   Check,
   CheckCircle2,
@@ -53,6 +54,7 @@ interface Transaction {
   iban?: string;
   viite?: string;
   account?: Account;
+  toAccount?: Account | null;
   toAccountId?: string | null;
   toAmount?: number | null;
   categoryId?: string | null;
@@ -155,6 +157,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
 
   const renderTransactionRow = (tx: Transaction) => {
     const isExpense = tx.type === "EXPENSE";
+    const isTransfer = tx.type === "TRANSFER";
     const isCompleted = tx.status === "COMPLETED";
     const isOverdue =
       !isCompleted &&
@@ -188,12 +191,16 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
         <div className="flex items-start gap-3">
           <div
             className={`mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl ${
-              isExpense
+              isTransfer
+                ? "bg-blue-100 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400"
+                : isExpense
                 ? "bg-red-100 text-red-600 dark:bg-red-950/60 dark:text-red-400"
                 : "bg-emerald-100 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400"
             }`}
           >
-            {isExpense ? (
+            {isTransfer ? (
+              <ArrowRightLeft className="h-5 w-5" />
+            ) : isExpense ? (
               <TrendingDown className="h-5 w-5" />
             ) : (
               <TrendingUp className="h-5 w-5" />
@@ -206,7 +213,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                 {tx.title}
               </span>
               <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-xs font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400">
-                {`${formatOwnerLabel(tx.payer)} ${isExpense ? "chi" : "thu"}`}
+                {`${formatOwnerLabel(tx.payer)} ${isTransfer ? "chuyển" : isExpense ? "chi" : "thu"}`}
               </span>
               {tx.beneficiary && (
                 <span className="rounded-full bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-600 dark:bg-blue-950 dark:text-blue-300">
@@ -222,7 +229,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
               >
                 {isCompleted ? (
                   <>
-                    <CheckCircle2 className="h-3.5 w-3.5" /> Đã thu/chi
+                    <CheckCircle2 className="h-3.5 w-3.5" /> {isTransfer ? "Đã chuyển" : "Đã thu/chi"}
                   </>
                 ) : (
                   <>
@@ -241,7 +248,11 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
               <span className="flex items-center gap-1">
                 <Calendar className="h-4 w-4" /> {displayDate}
               </span>
-              {tx.account && <span>• Tài khoản: {tx.account.name}</span>}
+              {tx.account && (
+                <span>
+                  • {isTransfer && tx.toAccount ? `${tx.account.name} → ${tx.toAccount.name}` : `Tài khoản: ${tx.account.name}`}
+                </span>
+              )}
             </div>
 
             {tx.notes && (
@@ -256,12 +267,14 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
           <div className="text-right">
             <span
               className={`text-lg font-black sm:text-base ${
-                isExpense
+                isTransfer
+                  ? "text-zinc-700 dark:text-zinc-200"
+                  : isExpense
                   ? "text-red-600 dark:text-red-400"
                   : "text-emerald-600 dark:text-emerald-400"
               }`}
             >
-              {isExpense ? "-" : "+"}
+              {isTransfer ? "" : isExpense ? "-" : "+"}
               {formatCurrency(tx.amount, tx.currency)}
             </span>
           </div>
@@ -273,11 +286,17 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                 onClick={async () => {
                   await onMarkComplete(tx.id, tx);
                 }}
-                title={isExpense ? "Xác nhận đã chi & nhập ngày thực tế" : "Xác nhận đã thu & nhập ngày thực tế"}
+                title={
+                  isTransfer
+                    ? "Xác nhận đã chuyển & nhập ngày thực tế"
+                    : isExpense
+                    ? "Xác nhận đã chi & nhập ngày thực tế"
+                    : "Xác nhận đã thu & nhập ngày thực tế"
+                }
                 className="flex min-h-11 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-emerald-600 px-3 py-2 text-sm font-semibold text-white shadow-sm transition-all hover:bg-emerald-700 active:scale-95 sm:w-auto sm:min-h-9 sm:px-2.5 sm:py-1.5 sm:text-xs"
               >
                 <Check className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
-                <span>{isExpense ? "Xác nhận đã chi" : "Xác nhận đã thu"}</span>
+                <span>{isTransfer ? "Xác nhận đã chuyển" : isExpense ? "Xác nhận đã chi" : "Xác nhận đã thu"}</span>
               </button>
             )}
 

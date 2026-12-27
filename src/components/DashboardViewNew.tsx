@@ -244,8 +244,9 @@ const DashboardView: React.FC<Props> = ({
     .filter((a) => !a.readAt && a.kind !== "DEFICIT" && a.kind !== "LOW_BALANCE")
     .slice(0, 3);
 
-  // Nhà mới chưa có giao dịch nào: chỉ hiện một thẻ bắt đầu, không bày biểu đồ 0 €.
-  const isEmptyHouse = data.recentTransactions.length === 0 && f.nextEvents.length === 0;
+  // Nhà mới chưa có giao dịch nào và chưa có số dư ví: chỉ hiện một thẻ bắt đầu, không bày biểu đồ 0 €.
+  const hasWalletBalance = data.accounts.some((a) => a.currentBalance !== 0);
+  const isEmptyHouse = data.recentTransactions.length === 0 && f.nextEvents.length === 0 && !hasWalletBalance;
   if (isEmptyHouse) {
     return (
       <div className="mx-auto max-w-xl py-4 sm:py-8">
@@ -656,18 +657,21 @@ const DashboardView: React.FC<Props> = ({
                       {money(account.currentBalance, account.currency)}
                     </p>
                   </div>
-                  {fc && (
-                    <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-xs leading-relaxed text-zinc-500">
-                      <span>
-                        Thấp nhất dự kiến:{" "}
-                        <span className={fc.minBalanceMinor < 0 ? "font-semibold text-red-600" : "font-medium"}>
-                          {money(fc.minBalanceMinor / 100, account.currency)}
-                        </span>{" "}
-                        ({formatDDMMYYYY(fc.minBalanceDate)})
-                      </span>
-                      {fc.reservedMinor > 0 && <span>Để dành: {money(fc.reservedMinor / 100, account.currency)}</span>}
-                    </div>
-                  )}
+                  {fc && (() => {
+                    const div = account.currency === "VND" ? 1 : 100;
+                    return (
+                      <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-xs leading-relaxed text-zinc-500">
+                        <span>
+                          Thấp nhất dự kiến:{" "}
+                          <span className={fc.minBalanceMinor < 0 ? "font-semibold text-red-600" : "font-medium"}>
+                            {money(fc.minBalanceMinor / div, account.currency)}
+                          </span>{" "}
+                          ({formatDDMMYYYY(fc.minBalanceDate)})
+                        </span>
+                        {fc.reservedMinor > 0 && <span>Để dành: {money(fc.reservedMinor / div, account.currency)}</span>}
+                      </div>
+                    );
+                  })()}
                 </div>
               );
             })}
