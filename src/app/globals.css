@@ -1,11 +1,16 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-  /* Font hệ thống cơ bản, hỗ trợ đầy đủ dấu tiếng Việt. */
-  --app-font-sans: Arial, Tahoma, "Segoe UI", Helvetica, sans-serif;
-  --app-font-mono: "Courier New", Consolas, monospace;
+  --background: #f8fafc;
+  --foreground: #0f172a;
+  --surface: #ffffff;
+  --surface-subtle: #f1f5f9;
+  --border-subtle: #e2e8f0;
+  --muted: #64748b;
+  --accent: #0f766e;
+  --accent-hover: #115e59;
+  --app-font-sans: var(--font-sans-loaded, "Be Vietnam Pro", "Inter", system-ui, -apple-system, sans-serif);
+  --app-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
 @theme inline {
@@ -17,8 +22,14 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --background: #09090b;
+    --foreground: #fafafa;
+    --surface: #111114;
+    --surface-subtle: #18181b;
+    --border-subtle: #27272a;
+    --muted: #a1a1aa;
+    --accent: #14b8a6;
+    --accent-hover: #0d9488;
   }
 }
 
@@ -31,7 +42,18 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--app-font-sans);
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   -webkit-tap-highlight-color: transparent;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--foreground);
+}
+
+.num,
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
 
 button,

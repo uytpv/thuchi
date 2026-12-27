@@ -280,20 +280,18 @@ const DashboardView: React.FC<Props> = ({
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       {/* 1. SỐ AN TOÀN ĐỂ CHI */}
-      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-zinc-900 via-indigo-950 to-zinc-900 text-white p-6 sm:p-8 shadow-xl">
-        <div className="absolute -top-10 -right-10 w-52 h-52 bg-blue-500/20 rounded-full blur-3xl pointer-events-none" />
-        <div className="relative z-10 grid gap-6 lg:grid-cols-[1.2fr_1fr]">
+      <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface)] p-6 sm:p-8">
+        <div className="grid gap-6 lg:grid-cols-[1.2fr_1fr]">
           <div>
-            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-blue-200/80">
-              <ShieldCheck className="w-4 h-4" />
+            <div className="text-xs font-semibold uppercase tracking-wider text-[var(--muted)]">
               An toàn để chi 7 ngày tới
             </div>
-            <div className="mt-2 break-words text-4xl font-black leading-tight tracking-tight tabular-nums sm:text-6xl">
+            <div className="mt-2 break-words text-4xl font-bold leading-tight tracking-tight text-[var(--foreground)] tabular-nums sm:text-5xl">
               {money(f.safeToSpend.eur)}
             </div>
-            <p className="mt-3 max-w-md text-sm leading-relaxed text-zinc-300">
+            <p className="mt-3 max-w-md text-sm leading-relaxed text-[var(--muted)]">
               {f.safeToSpend.eur > 0
                 ? `Chi tối đa ${money(f.safeToSpend.eur)} trong 7 ngày tới thì ${
                     f.bindingAccountName ? `ví ${f.bindingAccountName}` : "mọi ví"
@@ -303,52 +301,51 @@ const DashboardView: React.FC<Props> = ({
 
             <div className="mt-4 flex flex-wrap items-center gap-2">
               <span
-                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ${confidence.className}`}
+                className={`inline-flex items-center rounded-md px-2.5 py-1 text-xs font-semibold ${confidence.className}`}
                 title={confidence.hint}
               >
-                <Info className="h-3.5 w-3.5 shrink-0" />
                 {confidence.text}
               </span>
-              <span className="rounded-full bg-white/10 px-2.5 py-1 text-xs text-zinc-200">
+              <span className="rounded-md bg-[var(--surface-subtle)] px-2.5 py-1 text-xs font-medium text-[var(--muted)]">
                 {f.confidence.historyMonths} tháng lịch sử
               </span>
-              <span className="rounded-full bg-white/10 px-2.5 py-1 text-xs text-zinc-200">
+              <span className="rounded-md bg-[var(--surface-subtle)] px-2.5 py-1 text-xs font-medium text-[var(--muted)] tabular-nums">
                 Ngưỡng an toàn {money(data.family.warningThreshold)}
               </span>
             </div>
-            <p className="mt-2 text-xs leading-relaxed text-zinc-300">{confidence.hint}</p>
+            <p className="mt-2 text-xs leading-relaxed text-[var(--muted)]">{confidence.hint}</p>
 
-            <details className="mt-4 rounded-2xl bg-white/5 px-3 py-1 text-xs leading-relaxed text-zinc-300 ring-1 ring-white/10">
-              <summary className="flex min-h-11 cursor-pointer select-none items-center font-semibold text-zinc-200">
+            <details className="mt-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-3.5 py-1 text-xs leading-relaxed text-[var(--muted)]">
+              <summary className="flex min-h-10 cursor-pointer select-none items-center font-semibold text-[var(--foreground)]">
                 Cách tính “an toàn để chi” (7 ngày: {f.definitions?.days7 ?? "hôm nay + 6 ngày"})
               </summary>
-              <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 rounded-xl bg-black/15 p-2.5">
+              <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 rounded-lg bg-[var(--surface)] p-3 border border-[var(--border-subtle)]">
                 <span>Số dư hiện tại</span>
-                <span className="text-right font-mono text-zinc-100">{money(f.totals.balanceEur)}</span>
+                <span className="text-right font-mono tabular-nums text-[var(--foreground)]">{money(f.totals.balanceEur)}</span>
                 <span>Tiền đã để dành (trừ ra)</span>
-                <span className="text-right font-mono text-zinc-100">−{money(f.totals.reservedEur)}</span>
+                <span className="text-right font-mono tabular-nums text-[var(--foreground)]">−{money(f.totals.reservedEur)}</span>
                 <span>Ngưỡng an toàn (trừ ra)</span>
-                <span className="text-right font-mono text-zinc-100">−{money(f.totals.thresholdEur)}</span>
+                <span className="text-right font-mono tabular-nums text-[var(--foreground)]">−{money(f.totals.thresholdEur)}</span>
                 <span>Thu 30 ngày (gồm hôm nay)</span>
-                <span className="text-right font-mono text-emerald-300">+{money(f.totals.income30)}</span>
+                <span className="text-right font-mono tabular-nums text-emerald-600 dark:text-emerald-400">+{money(f.totals.income30)}</span>
                 {f.totals.todayIncome > 0 && (
                   <>
-                    <span className="pl-3 text-zinc-400">… trong đó đã thu hôm nay</span>
-                    <span className="text-right font-mono text-zinc-400">+{money(f.totals.todayIncome)}</span>
+                    <span className="pl-3 text-[var(--muted)]">… trong đó đã thu hôm nay</span>
+                    <span className="text-right font-mono tabular-nums text-[var(--muted)]">+{money(f.totals.todayIncome)}</span>
                   </>
                 )}
                 <span>Chi 30 ngày (gồm hôm nay)</span>
-                <span className="text-right font-mono text-red-300">−{money(f.totals.expense30)}</span>
+                <span className="text-right font-mono tabular-nums text-rose-600 dark:text-rose-400">−{money(f.totals.expense30)}</span>
                 {f.totals.todayExpense > 0 && (
                   <>
-                    <span className="pl-3 text-zinc-400">… trong đó đã chi hôm nay</span>
-                    <span className="text-right font-mono text-zinc-400">−{money(f.totals.todayExpense)}</span>
+                    <span className="pl-3 text-[var(--muted)]">… trong đó đã chi hôm nay</span>
+                    <span className="text-right font-mono tabular-nums text-[var(--muted)]">−{money(f.totals.todayExpense)}</span>
                   </>
                 )}
-                <span className="pl-3 text-zinc-400">… trong đó chi thường ngày</span>
-                <span className="text-right font-mono text-zinc-400">−{money(f.totals.dailyBurn30)}</span>
+                <span className="pl-3 text-[var(--muted)]">… trong đó chi thường ngày</span>
+                <span className="text-right font-mono tabular-nums text-[var(--muted)]">−{money(f.totals.dailyBurn30)}</span>
                 <span>Dự kiến cuối 30 ngày</span>
-                <span className="text-right font-mono text-zinc-100">{money(f.totals.end30)}</span>
+                <span className="text-right font-mono tabular-nums text-[var(--foreground)]">{money(f.totals.end30)}</span>
               </div>
               <ul className="mt-2 space-y-1">
                 <li>
