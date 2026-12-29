@@ -81,6 +81,14 @@ export const FamilySettings: React.FC<FamilySettingsProps> = ({
 }) => {
   const [name, setName] = useState(family.name);
   const [savingName, setSavingName] = useState(false);
+  const [primaryCurrency, setPrimaryCurrency] = useState("EUR");
+  const [rates, setRates] = useState<{ VND: string; USD: string; CAD: string }>({
+    VND: "27000",
+    USD: "1.08",
+    CAD: "1.50",
+  });
+  const [savingRates, setSavingRates] = useState(false);
+  const [rateMessage, setRateMessage] = useState("");
   const [copied, setCopied] = useState(false);
   const [confirmName, setConfirmName] = useState("");
   const [error, setError] = useState("");
@@ -117,7 +125,55 @@ export const FamilySettings: React.FC<FamilySettingsProps> = ({
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- tải danh sách thành viên đã lưu trữ từ API
     loadArchived();
+    fetch("/api/family")
+      .then((r) => r.json())
+      .then((data) => {
+        if (data.success && data.data) {
+          if (data.data.currency) setPrimaryCurrency(data.data.currency);
+          if (data.data.exchangeRates) {
+            setRates({
+              VND: String(data.data.exchangeRates.VND ?? data.data.eurVndRate ?? 27000),
+              USD: String(data.data.exchangeRates.USD ?? 1.08),
+              CAD: String(data.data.exchangeRates.CAD ?? 1.5),
+            });
+          }
+        }
+      })
+      .catch(() => {});
   }, [loadArchived]);
+
+  const handleSaveCurrencySettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!isOwner) return;
+    setSavingRates(true);
+    setRateMessage("");
+    setError("");
+    try {
+      const res = await fetch("/api/family", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          currency: primaryCurrency,
+          exchangeRates: {
+            VND: Number(rates.VND),
+            USD: Number(rates.USD),
+            CAD: Number(rates.CAD),
+          },
+        }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setRateMessage("Đã lưu cài đặt tiền tệ & tỷ giá");
+        await onFamilyNameSaved();
+      } else {
+        setError(data.error || "Không lưu được cài đặt tiền tệ");
+      }
+    } catch {
+      setError("Lỗi kết nối máy chủ");
+    } finally {
+      setSavingRates(false);
+    }
+  };
 
   const handleCopyInvite = async () => {
     try {
@@ -317,6 +373,95 @@ export const FamilySettings: React.FC<FamilySettingsProps> = ({
           {error}
         </p>
       )}
+
+      {/* TIỀN TỆ & TỶ GIÁ */}
+      <section className="rounded-3xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
+        <h3 className="text-base font-bold text-zinc-900 dark:text-zinc-50">
+          Tiền tệ & Tỷ giá quy đổi
+        </h3>
+        <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
+          Chọn tiền tệ hiển thị chính và tỷ giá quy đổi theo 1 EUR làm chuẩn.
+        </p>
+        <form onSubmit={handleSaveCurrencySettings} className="mt-4 space-y-4">
+          <div>
+            <label className="mb-1 block text-sm font-semibold text-zinc-700 dark:text-zinc-300">
+              Tiền tệ hiển thị chính
+            </label>
+            <select
+              value={primaryCurrency}
+              onChange={(e) => setPrimaryCurrency(e.target.value)}
+              disabled={!isOwner}
+              className="min-h-11 w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm font-semibold text-zinc-900 outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-50 sm:max-w-xs"
+            >
+              <option value="EUR">EUR (€) - Euro</option>
+              <option value="USD">USD ($) - Đô la Mỹ</option>
+              <option value="CAD">CAD (CA$) - Đô la Canada</option>
+              <option value="VND">VND (₫) - Việt Nam Đồng</option>
+            </select>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-zinc-600 dark:text-zinc-400">
+                1 EUR = ? VND
+              </label>
+              <input
+                type="number"
+                step="any"
+                min="1"
+                disabled={!isOwner}
+                value={rates.VND}
+                onChange={(e) => setRates((r) => ({ ...r, VND: e.target.value }))}
+                className="min-h-10 w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm font-semibold text-zinc-900 outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-50"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-zinc-600 dark:text-zinc-400">
+                1 EUR = ? USD
+              </label>
+              <input
+                type="number"
+                step="any"
+                min="0.0001"
+                disabled={!isOwner}
+                value={rates.USD}
+                onChange={(e) => setRates((r) => ({ ...r, USD: e.target.value }))}
+                className="min-h-10 w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm font-semibold text-zinc-900 outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-50"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-zinc-600 dark:text-zinc-400">
+                1 EUR = ? CAD
+              </label>
+              <input
+                type="number"
+                step="any"
+                min="0.0001"
+                disabled={!isOwner}
+                value={rates.CAD}
+                onChange={(e) => setRates((r) => ({ ...r, CAD: e.target.value }))}
+                className="min-h-10 w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm font-semibold text-zinc-900 outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-50"
+              />
+            </div>
+          </div>
+
+          {rateMessage && (
+            <p className="text-sm font-semibold text-emerald-600 dark:text-emerald-400">
+              {rateMessage}
+            </p>
+          )}
+
+          {isOwner && (
+            <button
+              type="submit"
+              disabled={savingRates}
+              className="min-h-10 rounded-xl bg-blue-600 px-4 py-2 text-sm font-bold text-white shadow-sm transition-colors hover:bg-blue-700 disabled:opacity-60"
+            >
+              {savingRates ? "Đang lưu..." : "Lưu tiền tệ & tỷ giá"}
+            </button>
+          )}
+        </form>
+      </section>
       {/* Thông tin nhà & mã mời dự phòng */}
       <div className="rounded-2xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 sm:p-5">
         <div className="mb-4 flex items-center gap-2">

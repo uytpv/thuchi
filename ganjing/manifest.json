@@ -1,0 +1,13 @@
+{
+  "id": "thu-chi-gia-dinh",
+  "name": "THU CHI — Sổ thu chi gia đình",
+  "description": "Dự báo dòng tiền gia đình 7/30/90 ngày, an toàn để chi, cả nhà cùng một sổ.",
+  "version": "1.0.0",
+  "category": "Tools",
+  "session_type": "open-ended",
+  "minutes_per_day": 5,
+  "age_rating": "18+",
+  "language": "vi",
+  "orientation": "portrait",
+  "tags": ["tai-chinh", "thu-chi", "gia-dinh", "ngan-sach", "du-bao"]
+}

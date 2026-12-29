@@ -82,9 +82,63 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
   onOpenReceipt,
   onOpenImport,
 }) => {
-  const [subTab, setSubTab] = useState<"ledger" | "products">("ledger");
-  const [filterType, setFilterType] = useState<"ALL" | "INCOME" | "EXPENSE">("ALL");
-  const [filterStatus, setFilterStatus] = useState<"ALL" | "PLANNED" | "COMPLETED">("ALL");
+  const [subTab, setSubTabState] = useState<"ledger" | "products">(() =>
+    typeof window !== "undefined" && window.location.pathname.startsWith("/transactions/products")
+      ? "products"
+      : "ledger"
+  );
+  const [filterType, setFilterTypeState] = useState<"ALL" | "INCOME" | "EXPENSE">(() => {
+    if (typeof window === "undefined") return "ALL";
+    const t = new URLSearchParams(window.location.search).get("type");
+    return t === "INCOME" || t === "EXPENSE" ? t : "ALL";
+  });
+  const [filterStatus, setFilterStatusState] = useState<"ALL" | "PLANNED" | "COMPLETED">(() => {
+    if (typeof window === "undefined") return "ALL";
+    const s = new URLSearchParams(window.location.search).get("status");
+    return s === "PLANNED" || s === "COMPLETED" ? s : "ALL";
+  });
+
+  const syncUrl = (nextSub: "ledger" | "products", nextType: string, nextStatus: string) => {
+    if (typeof window === "undefined") return;
+    const url = new URL(window.location.href);
+    url.pathname = nextSub === "products" ? "/transactions/products" : "/transactions";
+    if (nextType === "ALL") url.searchParams.delete("type");
+    else url.searchParams.set("type", nextType);
+    if (nextStatus === "ALL") url.searchParams.delete("status");
+    else url.searchParams.set("status", nextStatus);
+    const next = `${url.pathname}${url.search}`;
+    if (next !== `${window.location.pathname}${window.location.search}`) {
+      window.history.pushState({}, "", next);
+    }
+  };
+
+  const setSubTab = (next: "ledger" | "products") => {
+    setSubTabState(next);
+    syncUrl(next, filterType, filterStatus);
+  };
+  const setFilterType = (next: "ALL" | "INCOME" | "EXPENSE") => {
+    setFilterTypeState(next);
+    syncUrl(subTab, next, filterStatus);
+  };
+  const setFilterStatus = (next: "ALL" | "PLANNED" | "COMPLETED") => {
+    setFilterStatusState(next);
+    syncUrl(subTab, filterType, next);
+  };
+
+  React.useEffect(() => {
+    const onPopState = () => {
+      setSubTabState(
+        window.location.pathname.startsWith("/transactions/products") ? "products" : "ledger"
+      );
+      const params = new URLSearchParams(window.location.search);
+      const t = params.get("type");
+      setFilterTypeState(t === "INCOME" || t === "EXPENSE" ? t : "ALL");
+      const s = params.get("status");
+      setFilterStatusState(s === "PLANNED" || s === "COMPLETED" ? s : "ALL");
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
   const [searchTerm, setSearchTerm] = useState("");
   const [plannedCollapsed, setPlannedCollapsed] = useState(false);
   const [completedCollapsed, setCompletedCollapsed] = useState(false);

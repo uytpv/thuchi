@@ -13,7 +13,6 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import { FamilyMember } from "./LoginModal";
-import { FamilySettings } from "./FamilySettings";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { evaluateAmountExpression } from "@/lib/money";
 import { AmountInput } from "./AmountInput";
@@ -239,33 +238,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* Tách rõ hai việc: quản lý ví và cài đặt của nhà. */}
-      <div className="grid grid-cols-2 gap-2 rounded-2xl border border-zinc-200 bg-white p-1.5 dark:border-zinc-800 dark:bg-zinc-900">
-        <button
-          type="button"
-          onClick={() => setSection("wallets")}
-          className={`flex min-h-11 items-center justify-center gap-2 rounded-xl text-sm font-bold transition-colors ${
-            section === "wallets"
-              ? "bg-blue-600 text-white shadow-md shadow-blue-500/20"
-              : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800"
-          }`}
-        >
-          <Wallet className="h-4 w-4" />
-          Ví ({accounts.length})
-        </button>
-        <button
-          type="button"
-          onClick={() => setSection("settings")}
-          className={`flex min-h-11 items-center justify-center gap-2 rounded-xl text-sm font-bold transition-colors ${
-            section === "settings"
-              ? "bg-blue-600 text-white shadow-md shadow-blue-500/20"
-              : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800"
-          }`}
-        >
-          <Settings className="h-4 w-4" />
-          Cài đặt nhà
-        </button>
-      </div>
+      {/* Quản lý ví */}
 
       {error && (
         <p className="flex items-start gap-2 rounded-xl bg-red-50 px-3 py-2 text-sm font-medium text-red-700 dark:bg-red-950/40 dark:text-red-300">
@@ -377,6 +350,8 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                   className="min-h-11 w-full rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-base font-bold outline-none focus:ring-2 focus:ring-blue-500 dark:border-zinc-700 dark:bg-zinc-800 sm:text-sm"
                 >
                   <option value="EUR">EUR (€) - Phần Lan / Châu Âu</option>
+                  <option value="USD">USD ($) - Mỹ</option>
+                  <option value="CAD">CAD (CA$) - Canada</option>
                   <option value="VND">VND (₫) - Việt Nam</option>
                 </select>
               </div>
@@ -595,20 +570,6 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
         </div>
       )}
 
-      {/* THÔNG TIN NHÀ & QUYỀN RIÊNG TƯ */}
-      {family && (
-        <FamilySettings
-          family={family}
-          members={members}
-          isOwner={isOwner}
-          currentUsername={currentUsername}
-          currentMemberId={currentMemberId}
-          onFamilyNameSaved={onRefresh}
-          onMembersChanged={onRefresh}
-          onFamilyDeleted={() => onFamilyDeleted?.()}
-          onOpenAddMember={onOpenAddMember}
-        />
-      )}
       </>
       )}
 

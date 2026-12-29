@@ -1,7 +1,7 @@
 // Xác thực: PIN băm bằng scrypt, session là token ký HMAC (không cần thư viện ngoài).
 
 import { createHash, createHmac, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import type { NextResponse } from "next/server";
 
 export const SESSION_COOKIE = "thuchi_session";
@@ -93,8 +93,14 @@ export function readSessionToken(token: string | undefined | null): SessionPaylo
   }
 }
 
-/** Đọc session hiện tại từ cookie (dùng trong server component / route handler). */
+/** Đọc session hiện tại từ cookie hoặc Authorization: Bearer <token>. */
 export async function getSession(): Promise<SessionPayload | null> {
+  const hdrs = await headers();
+  const authHeader = hdrs.get("authorization");
+  if (authHeader && authHeader.startsWith("Bearer ")) {
+    const bearer = readSessionToken(authHeader.slice(7).trim());
+    if (bearer) return bearer;
+  }
   const store = await cookies();
   return readSessionToken(store.get(SESSION_COOKIE)?.value);
 }

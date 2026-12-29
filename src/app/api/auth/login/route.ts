@@ -132,7 +132,7 @@ export async function POST(req: NextRequest) {
     const sessionTtl = rememberDevice ? SESSION_MAX_AGE : 60 * 60 * 24;
 
     const token = createSessionToken(member.id, family.id, sessionTtl);
-    const response = NextResponse.json({ success: true, data: memberDTO(member, family) });
+    const response = NextResponse.json({ success: true, data: memberDTO(member, family), token });
 
     if (rememberDevice) {
       const deviceToken = await issueTrustedDevice({

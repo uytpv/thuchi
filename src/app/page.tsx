@@ -17,6 +17,7 @@ import DashboardView from "@/components/DashboardViewNew";
 import { TransactionsView } from "@/components/TransactionsView";
 import { RecurringView } from "@/components/RecurringView";
 import { AccountsView } from "@/components/AccountsView";
+import { FamilySettings } from "@/components/FamilySettings";
 import { TransactionModal } from "@/components/TransactionModal";
 import { EditTransactionModal } from "@/components/EditTransactionModal";
 import { ImportCsvModal } from "@/components/ImportCsvModal";
@@ -32,7 +33,23 @@ import { ReceiptModal, type ReceiptDTO } from "@/components/ReceiptModal";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { Loader2 } from "lucide-react";
 
-type Tab = "dashboard" | "transactions" | "recurring" | "accounts";
+type Tab = "dashboard" | "transactions" | "recurring" | "accounts" | "settings";
+
+const TAB_TO_PATH: Record<Tab, string> = {
+  dashboard: "/",
+  transactions: "/transactions",
+  recurring: "/recurring",
+  accounts: "/wallets",
+  settings: "/settings",
+};
+
+function pathToTab(pathname: string): Tab {
+  if (pathname.startsWith("/transactions")) return "transactions";
+  if (pathname.startsWith("/recurring")) return "recurring";
+  if (pathname.startsWith("/wallets")) return "accounts";
+  if (pathname.startsWith("/settings")) return "settings";
+  return "dashboard";
+}
 
 type PendingConfirm = {
   title: string;
@@ -86,8 +103,48 @@ type RecurringProps = React.ComponentProps<typeof RecurringView>;
 type AccountsProps = React.ComponentProps<typeof AccountsView>;
 
 export default function HomePage() {
-  const [activeTab, setActiveTab] = useState<Tab>("dashboard");
-  const [selectedOwner, setSelectedOwner] = useState<string>("ALL");
+  const [activeTab, setActiveTabState] = useState<Tab>(() =>
+    typeof window !== "undefined" ? pathToTab(window.location.pathname) : "dashboard"
+  );
+
+  const setActiveTab = useCallback((tab: Tab) => {
+    setActiveTabState(tab);
+    if (typeof window !== "undefined") {
+      const targetPath = TAB_TO_PATH[tab];
+      if (window.location.pathname !== targetPath) {
+        window.history.pushState({ tab }, "", `${targetPath}${window.location.search}`);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    const onPopState = () => {
+      setActiveTabState(pathToTab(window.location.pathname));
+      setSelectedOwnerState(new URLSearchParams(window.location.search).get("owner") || "ALL");
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+  const [selectedOwner, setSelectedOwnerState] = useState<string>(() => {
+    if (typeof window === "undefined") return "ALL";
+    return new URLSearchParams(window.location.search).get("owner") || "ALL";
+  });
+
+  const setSelectedOwner = useCallback((action: React.SetStateAction<string>) => {
+    setSelectedOwnerState((prev) => {
+      const owner = typeof action === "function" ? action(prev) : action;
+      if (typeof window !== "undefined") {
+        const url = new URL(window.location.href);
+        if (owner === "ALL") url.searchParams.delete("owner");
+        else url.searchParams.set("owner", owner);
+        const next = `${url.pathname}${url.search}`;
+        if (next !== `${window.location.pathname}${window.location.search}`) {
+          window.history.pushState({ owner }, "", next);
+        }
+      }
+      return owner;
+    });
+  }, []);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [confirmingTx, setConfirmingTx] = useState<ConfirmableTransaction | null>(null);
@@ -601,7 +658,7 @@ export default function HomePage() {
               </Link>
             </div>
           </section>
-        </main>
+      </main>
 
         <footer className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 border-t border-zinc-200 px-4 py-5 text-xs text-zinc-500 dark:border-zinc-800 dark:text-zinc-400 sm:px-6">
           <p>© {new Date().getFullYear()} THU CHI · Ứng dụng thu chi gia đình</p>
@@ -733,6 +790,19 @@ export default function HomePage() {
             currentUserRole={currentUser.role}
             currentUsername={currentUser.username}
             currentMemberId={currentUser.id}
+            onFamilyDeleted={handleLogout}
+            onOpenAddMember={() => setIsAddMemberModalOpen(true)}
+          />
+        )}
+        {activeTab === "settings" && currentUser.family && (
+          <FamilySettings
+            family={currentUser.family}
+            members={members}
+            isOwner={currentUser.role === "OWNER"}
+            currentUsername={currentUser.username}
+            currentMemberId={currentUser.id}
+            onFamilyNameSaved={() => loadData()}
+            onMembersChanged={() => loadData()}
             onFamilyDeleted={handleLogout}
             onOpenAddMember={() => setIsAddMemberModalOpen(true)}
           />

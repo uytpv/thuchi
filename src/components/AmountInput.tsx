@@ -34,6 +34,10 @@ export const AmountInput: React.FC<AmountInputProps> = ({
   const hasExpr = showPreview && isAmountExpression(value);
   const minor = hasExpr ? parseAmountToMinor(value, currency) : null;
 
+  const appendOperator = (op: string) => {
+    onChange(`${value}${op}`);
+  };
+
   return (
     <div className={className}>
       <input
@@ -49,6 +53,25 @@ export const AmountInput: React.FC<AmountInputProps> = ({
         placeholder={placeholder}
         className={inputClassName}
       />
+      <div className="mt-1.5 flex items-center gap-1.5 sm:hidden">
+        {[
+          { label: "+", op: "+" },
+          { label: "−", op: "-" },
+          { label: "×", op: "x" },
+          { label: "÷", op: "/" },
+        ].map((item) => (
+          <button
+            key={item.op}
+            type="button"
+            disabled={disabled}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => appendOperator(item.op)}
+            className="flex h-8 flex-1 items-center justify-center rounded-lg border border-zinc-200 bg-zinc-100 text-sm font-bold text-zinc-700 active:scale-95 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200"
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
       {hasExpr &&
         (minor !== null ? (
           <p

@@ -10,7 +10,7 @@ import {
   verifyCurrentPin,
 } from "@/lib/api";
 import { clearDeviceCookie, clearSessionCookie } from "@/lib/auth";
-import { parseAmountToMinor } from "@/lib/money";
+import { CURRENCIES, parseAmountToMinor, parseExchangeRates } from "@/lib/money";
 import { writeFamilyAudit } from "@/lib/family-audit";
 import { LIMITS, tooLong } from "@/lib/validation";
 
@@ -32,6 +32,7 @@ export async function GET() {
       inviteCode: auth.family.inviteCode,
       currency: auth.family.currency,
       eurVndRate: auth.family.eurVndRate,
+      exchangeRates: parseExchangeRates(auth.family.exchangeRates, auth.family.eurVndRate),
       warningThreshold: auth.family.warningThresholdMinor / 100,
       timezone: auth.family.timezone,
       members,
@@ -57,6 +58,32 @@ export async function PATCH(req: NextRequest) {
       const name = String(body.name).trim();
       if (!name || tooLong(name, LIMITS.familyName)) return badRequest("Tên nhà không hợp lệ");
       data.name = name;
+    }
+    if (body.currency !== undefined) {
+      const curr = String(body.currency).trim().toUpperCase();
+      if (!CURRENCIES.includes(curr as (typeof CURRENCIES)[number])) {
+        return badRequest("Tiền tệ chính không hợp lệ");
+      }
+      data.currency = curr;
+    }
+    if (body.exchangeRates !== undefined && typeof body.exchangeRates === "object" && body.exchangeRates !== null) {
+      const current = parseExchangeRates(auth.family.exchangeRates, auth.family.eurVndRate);
+      const next: Record<string, number> = { ...current };
+      for (const c of CURRENCIES) {
+        if (c === "EUR") continue;
+        const rawVal = (body.exchangeRates as Record<string, unknown>)[c];
+        if (rawVal !== undefined) {
+          const val = Number(rawVal);
+          if (!Number.isFinite(val) || val <= 0 || val > 1_000_000_000) {
+            return badRequest(`Tỷ giá ${c} không hợp lệ`);
+          }
+          next[c] = val;
+        }
+      }
+      data.exchangeRates = JSON.stringify(next);
+      if (next.VND) {
+        data.eurVndRate = Math.round(next.VND);
+      }
     }
     if (body.eurVndRate !== undefined) {
       const rate = Math.round(Number(body.eurVndRate));

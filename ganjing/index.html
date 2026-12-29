@@ -1,0 +1,592 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <title>THU CHI — Sổ thu chi gia đình</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --text: #111827;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --primary: #2563eb;
+      --green: #059669;
+      --red: #dc2626;
+      --amber: #d97706;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 76px;
+    }
+    .wrap { max-width: 540px; margin: 0 auto; padding: 14px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 16px;
+      margin-bottom: 12px;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+    }
+    h1, h2, h3 { margin: 0 0 8px; }
+    h1 { font-size: 20px; }
+    h2 { font-size: 16px; }
+    p { margin: 0 0 8px; color: var(--muted); font-size: 14px; line-height: 1.45; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      min-height: 44px; padding: 10px 16px; border-radius: 12px; border: 1px solid var(--border);
+      background: #fff; color: var(--text); font-size: 14px; font-weight: 700; cursor: pointer;
+      width: 100%;
+    }
+    .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .btn-green { background: var(--green); color: #fff; border-color: var(--green); }
+    .btn-red { background: var(--red); color: #fff; border-color: var(--red); }
+    .btn-sm { min-height: 36px; padding: 6px 12px; font-size: 13px; width: auto; }
+    .row { display: flex; gap: 8px; align-items: center; }
+    .between { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .field { margin-bottom: 12px; }
+    .field label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 4px; color: #374151; }
+    input, select {
+      width: 100%; min-height: 44px; padding: 10px 12px; border-radius: 12px;
+      border: 1px solid var(--border); background: #f9fafb; font-size: 15px; color: var(--text);
+    }
+    .tabs {
+      position: fixed; bottom: 0; left: 0; right: 0; background: #fff; border-top: 1px solid var(--border);
+      display: grid; grid-template-columns: repeat(5, 1fr); z-index: 40;
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    .tab-btn {
+      min-height: 56px; border: 0; background: transparent; color: var(--muted);
+      font-size: 11px; font-weight: 700; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 2px; cursor: pointer;
+    }
+    .tab-btn.active { color: var(--primary); }
+    .pill {
+      display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700;
+      background: #f3f4f6; color: #4b5563;
+    }
+    .pill-green { background: #d1fae5; color: #065f46; }
+    .pill-amber { background: #fef3c7; color: #92400e; }
+    .pill-red { background: #fee2e2; color: #991b1b; }
+    .amt-in { color: var(--green); font-weight: 800; }
+    .amt-out { color: var(--red); font-weight: 800; }
+    .amt-tr { color: #4b5563; font-weight: 800; }
+    .alert {
+      background: #fee2e2; color: #991b1b; padding: 10px 12px; border-radius: 12px;
+      font-size: 13px; font-weight: 600; margin-bottom: 10px;
+    }
+    .notice {
+      background: #d1fae5; color: #065f46; padding: 10px 12px; border-radius: 12px;
+      font-size: 13px; font-weight: 600; margin-bottom: 10px;
+    }
+    .op-bar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 6px; }
+    .op-btn {
+      min-height: 36px; border-radius: 10px; border: 1px solid var(--border);
+      background: #f3f4f6; font-weight: 800; font-size: 15px; cursor: pointer;
+    }
+    .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; background: #f3f4f6; padding: 4px; border-radius: 14px; margin-bottom: 12px; }
+    .seg button { min-height: 40px; border: 0; border-radius: 10px; background: transparent; font-weight: 700; font-size: 13px; cursor: pointer; }
+    .seg button.active-exp { background: var(--red); color: #fff; }
+    .seg button.active-inc { background: var(--green); color: #fff; }
+    .seg button.active-tr { background: var(--primary); color: #fff; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div id="app" class="wrap"></div>
+  <nav id="nav" class="tabs hidden">
+    <button class="tab-btn" data-tab="dashboard">Tổng quan</button>
+    <button class="tab-btn" data-tab="add">+ Nhập</button>
+    <button class="tab-btn" data-tab="transactions">Sổ</button>
+    <button class="tab-btn" data-tab="recurring">Định kỳ</button>
+    <button class="tab-btn" data-tab="wallets">Ví &amp; Nhà</button>
+  </nav>
+
+  <script>
+  (function () {
+    const API_BASE = "https://thuchi-eight.vercel.app";
+    const STORAGE_KEY = "thuchi_gjw_token";
+
+    const state = {
+      token: localStorage.getItem(STORAGE_KEY) || "",
+      user: null,
+      tab: "welcome", // welcome | login | create | dashboard | add | transactions | recurring | wallets | privacy
+      demoMode: false,
+      dashboard: null,
+      accounts: [],
+      transactions: [],
+      recurring: [],
+      loading: false,
+      error: "",
+      notice: "",
+      addType: "EXPENSE",
+      progressStep: 0,
+    };
+
+    function reportProgress(pct, label) {
+      try {
+        if (window.GJW && typeof window.GJW.setProgress === "function") {
+          const next = Math.max(state.progressStep, pct);
+          state.progressStep = next;
+          window.GJW.setProgress({ percentage: next, overall: label });
+        }
+      } catch (_) {}
+    }
+
+    function fmtMoney(amount, currency) {
+      const c = currency || "EUR";
+      const val = Number(amount || 0);
+      if (c === "VND") return new Intl.NumberFormat("vi-VN").format(Math.round(val)) + " ₫";
+      if (c === "USD") return "$" + new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(val);
+      if (c === "CAD") return "CA$" + new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(val);
+      return new Intl.NumberFormat("fi-FI", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(val) + " €";
+    }
+
+    async function api(path, opts) {
+      const headers = Object.assign({ "Content-Type": "application/json" }, (opts && opts.headers) || {});
+      if (state.token) headers["Authorization"] = "Bearer " + state.token;
+      const res = await fetch(API_BASE + path, Object.assign({}, opts, { headers }));
+      const data = await res.json().catch(() => ({ success: false, error: "Phản hồi không hợp lệ" }));
+      if (res.status === 401 && !state.demoMode) {
+        state.token = "";
+        localStorage.removeItem(STORAGE_KEY);
+        state.user = null;
+        state.tab = "welcome";
+        state.error = "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.";
+        render();
+      }
+      return data;
+    }
+
+    function loadDemoData() {
+      state.demoMode = true;
+      state.user = { name: "Người xem Demo", username: "demo", role: "OWNER", family: { id: "demo", name: "Nhà Demo", inviteCode: "DEMO" } };
+      state.accounts = [
+        { id: "d1", name: "Ngân hàng EUR", currency: "EUR", currentBalance: 1850 },
+        { id: "d2", name: "Tiền mặt", currency: "EUR", currentBalance: 250 },
+        { id: "d3", name: "Thẻ Việt Nam", currency: "VND", currentBalance: 15000000 },
+      ];
+      state.dashboard = {
+        safeToSpend: 920,
+        forecast: {
+          days7: { minBalance: 1820 },
+          days30: { minBalance: 1450 },
+          days90: { minBalance: 1100 },
+        },
+        recentTransactions: [
+          { id: "t1", title: "Lương tháng", type: "INCOME", amount: 2400, currency: "EUR", status: "COMPLETED", actualDate: "2026-12-25" },
+          { id: "t2", title: "Đi chợ siêu thị", type: "EXPENSE", amount: 85.5, currency: "EUR", status: "COMPLETED", actualDate: "2026-12-27" },
+          { id: "t3", title: "Rút tiền ATM", type: "TRANSFER", amount: 200, currency: "EUR", status: "COMPLETED", actualDate: "2026-12-28" },
+        ],
+      };
+      state.transactions = state.dashboard.recentTransactions;
+      state.recurring = [
+        { id: "r1", title: "Tiền thuê nhà", type: "EXPENSE", amount: 850, currency: "EUR", dayOfMonth: 1 },
+      ];
+      state.tab = "dashboard";
+      reportProgress(25, "Đang xem bản demo");
+      render();
+    }
+
+    async function loadAllData() {
+      if (state.demoMode) return;
+      state.loading = true;
+      state.error = "";
+      render();
+      try {
+        const [dash, acc, tx, rec] = await Promise.all([
+          api("/api/dashboard"),
+          api("/api/accounts"),
+          api("/api/transactions"),
+          api("/api/recurring"),
+        ]);
+        if (dash.success) state.dashboard = dash.data;
+        if (acc.success) state.accounts = acc.data.accounts || [];
+        if (tx.success) state.transactions = tx.data.transactions || [];
+        if (rec.success) state.recurring = rec.data.rules || [];
+        reportProgress(75, "Đã tải sổ thu chi");
+      } catch (_) {
+        state.error = "Không kết nối được máy chủ. Vui lòng thử lại.";
+      } finally {
+        state.loading = false;
+        render();
+      }
+    }
+
+    async function init() {
+      if (state.token) {
+        const me = await api("/api/auth/me");
+        if (me.success && me.data) {
+          state.user = me.data;
+          state.tab = "dashboard";
+          await loadAllData();
+          return;
+        }
+        state.token = "";
+        localStorage.removeItem(STORAGE_KEY);
+      }
+      render();
+    }
+
+    function esc(s) {
+      return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+
+    function render() {
+      const root = document.getElementById("app");
+      const nav = document.getElementById("nav");
+      const loggedIn = Boolean(state.user);
+      nav.classList.toggle("hidden", !loggedIn);
+      nav.querySelectorAll(".tab-btn").forEach((b) => {
+        b.classList.toggle("active", b.dataset.tab === state.tab);
+        b.onclick = () => { state.error = ""; state.notice = ""; state.tab = b.dataset.tab; render(); };
+      });
+
+      let html = "";
+      if (state.error) html += `<div class="alert">${esc(state.error)}</div>`;
+      if (state.notice) html += `<div class="notice">${esc(state.notice)}</div>`;
+
+      if (!loggedIn) {
+        if (state.tab === "login") {
+          html += `
+            <div class="card">
+              <h1>Đăng nhập nhà đã có</h1>
+              <form id="login-form">
+                <div class="field"><label>Mã nhà (tùy chọn nếu chỉ 1 nhà)</label><input name="inviteCode" placeholder="VD: NHACUATOI" /></div>
+                <div class="field"><label>Tên đăng nhập</label><input name="username" required placeholder="VD: uy" /></div>
+                <div class="field"><label>Mã PIN</label><input name="pin" type="password" inputmode="numeric" required placeholder="4-12 chữ số" /></div>
+                <button class="btn btn-primary" type="submit">Đăng nhập</button>
+              </form>
+              <button class="btn" style="margin-top:8px" data-go="welcome">Quay lại</button>
+            </div>`;
+        } else if (state.tab === "create") {
+          html += `
+            <div class="card">
+              <h1>Tạo nhà mới bằng mã mời</h1>
+              <form id="create-form">
+                <div class="field"><label>Mã mời Beta</label><input name="betaCode" required placeholder="Nhập mã mời" /></div>
+                <div class="field"><label>Tên nhà</label><input name="familyName" required placeholder="VD: Gia đình An" /></div>
+                <div class="field"><label>Tên của bạn</label><input name="ownerName" required placeholder="VD: An" /></div>
+                <div class="field"><label>Tên đăng nhập</label><input name="username" required placeholder="VD: an" /></div>
+                <div class="field"><label>Mã PIN (4-12 số)</label><input name="pin" type="password" inputmode="numeric" required /></div>
+                <button class="btn btn-primary" type="submit">Tạo nhà</button>
+              </form>
+              <button class="btn" style="margin-top:8px" data-go="welcome">Quay lại</button>
+            </div>`;
+        } else if (state.tab === "privacy") {
+          html += `
+            <div class="card">
+              <h1>Quyền riêng tư &amp; Dữ liệu</h1>
+              <p>Không có trang quản trị để xem ví của bạn. Dữ liệu tài chính được lưu trên máy chủ bảo mật của THU CHI (Postgres) và chỉ truy cập qua tài khoản nhà của bạn.</p>
+              <p>Bạn có thể xuất toàn bộ dữ liệu JSON hoặc xóa vĩnh viễn nhà bất kỳ lúc nào trong mục Ví &amp; Nhà.</p>
+              <button class="btn" data-go="welcome">Quay lại</button>
+            </div>`;
+        } else {
+          html += `
+            <div class="card">
+              <h1>THU CHI — Sổ thu chi gia đình</h1>
+              <p>Dự báo dòng tiền 7/30/90 ngày, an toàn để chi, cả nhà dùng chung một sổ.</p>
+              <div style="display:grid;gap:8px;margin-top:12px">
+                <button class="btn btn-primary" data-go="login">Đăng nhập nhà đã có</button>
+                <button class="btn" data-go="create">Tạo nhà bằng mã mời</button>
+                <button class="btn btn-green" id="btn-demo">Xem bản demo</button>
+                <button class="btn btn-sm" data-go="privacy">Quyền riêng tư</button>
+              </div>
+            </div>`;
+        }
+        root.innerHTML = html;
+        bindWelcomeEvents();
+        return;
+      }
+
+      if (state.tab === "dashboard") {
+        const totalEur = state.accounts.reduce((s, a) => s + (a.currency === "VND" ? a.currentBalance / 27000 : a.currentBalance), 0);
+        const safe = state.dashboard?.safeToSpend ?? totalEur;
+        html += `
+          <div class="card">
+            <div class="between">
+              <div><p style="margin:0">An toàn để chi</p><h1 style="color:var(--green);margin:2px 0">${fmtMoney(safe, "EUR")}</h1></div>
+              <button class="btn btn-sm" id="btn-refresh">Làm mới</button>
+            </div>
+            <p style="margin-top:6px">Tổng tài sản ước tính: <strong>${fmtMoney(totalEur, "EUR")}</strong> (${state.accounts.length} ví)</p>
+          </div>
+          <div class="card">
+            <h2>Ví hiện có</h2>
+            ${state.accounts.map((a) => `<div class="between" style="padding:6px 0;border-bottom:1px solid var(--border)"><span>${esc(a.name)}</span><strong>${fmtMoney(a.currentBalance, a.currency)}</strong></div>`).join("") || "<p>Chưa có ví nào.</p>"}
+          </div>
+          <div class="card">
+            <h2>Giao dịch gần đây</h2>
+            ${(state.transactions || []).slice(0, 5).map((t) => renderTxRow(t)).join("") || "<p>Chưa có giao dịch.</p>"}
+          </div>`;
+      } else if (state.tab === "add") {
+        html += `
+          <div class="card">
+            <h2>Nhập giao dịch</h2>
+            <div class="seg">
+              <button type="button" class="${state.addType === "EXPENSE" ? "active-exp" : ""}" data-type="EXPENSE">Khoản chi</button>
+              <button type="button" class="${state.addType === "INCOME" ? "active-inc" : ""}" data-type="INCOME">Khoản thu</button>
+              <button type="button" class="${state.addType === "TRANSFER" ? "active-tr" : ""}" data-type="TRANSFER">Chuyển tiền</button>
+            </div>
+            <form id="add-form">
+              <div class="field">
+                <label>Số tiền</label>
+                <input id="inp-amount" name="amount" inputmode="decimal" required placeholder="15 hoặc 10x2" />
+                <div class="op-bar">
+                  <button type="button" class="op-btn" data-op="+">+</button>
+                  <button type="button" class="op-btn" data-op="-">−</button>
+                  <button type="button" class="op-btn" data-op="x">×</button>
+                  <button type="button" class="op-btn" data-op="/">÷</button>
+                </div>
+              </div>
+              <div class="field"><label>Nội dung</label><input name="title" required placeholder="VD: Đi chợ, Rút ATM..." /></div>
+              <div class="field">
+                <label>${state.addType === "TRANSFER" ? "Ví nguồn" : "Ví"}</label>
+                <select name="accountId" required>
+                  <option value="">— Chọn ví —</option>
+                  ${state.accounts.map((a) => `<option value="${esc(a.id)}">${esc(a.name)} (${esc(a.currency)})</option>`).join("")}
+                </select>
+              </div>
+              ${state.addType === "TRANSFER" ? `
+                <div class="field">
+                  <label>Ví đích</label>
+                  <select name="toAccountId" required>
+                    <option value="">— Chọn ví đích —</option>
+                    ${state.accounts.map((a) => `<option value="${esc(a.id)}">${esc(a.name)} (${esc(a.currency)})</option>`).join("")}
+                  </select>
+                </div>
+                <div class="field"><label>Số tiền nhận (nếu khác tiền tệ)</label><input name="toAmount" inputmode="decimal" placeholder="Để trống = tự quy đổi" /></div>
+              ` : ""}
+              <button class="btn btn-primary" type="submit">Lưu giao dịch</button>
+            </form>
+          </div>`;
+      } else if (state.tab === "transactions") {
+        html += `
+          <div class="card">
+            <h2>Sổ giao dịch (${state.transactions.length})</h2>
+            ${state.transactions.map((t) => renderTxRow(t)).join("") || "<p>Chưa có giao dịch.</p>"}
+          </div>`;
+      } else if (state.tab === "recurring") {
+        html += `
+          <div class="card">
+            <h2>Khoản định kỳ (${state.recurring.length})</h2>
+            ${state.recurring.map((r) => `<div class="between" style="padding:8px 0;border-bottom:1px solid var(--border)"><div><strong>${esc(r.title)}</strong><p style="margin:0">Ngày ${r.dayOfMonth || 1} hàng tháng</p></div><strong>${fmtMoney(r.amount, r.currency)}</strong></div>`).join("") || "<p>Chưa có khoản định kỳ.</p>"}
+          </div>`;
+      } else if (state.tab === "wallets") {
+        html += `
+          <div class="card">
+            <h2>Nhà: ${esc(state.user?.family?.name || "")}</h2>
+            <p>Thành viên: <strong>${esc(state.user?.name || "")}</strong> ${state.demoMode ? "(Chế độ Demo)" : ""}</p>
+            ${!state.demoMode ? `
+              <form id="add-wallet-form" style="margin-top:10px">
+                <div class="row">
+                  <input name="name" required placeholder="Tên ví mới" />
+                  <select name="currency" style="max-width:100px"><option value="EUR">EUR</option><option value="USD">USD</option><option value="CAD">CAD</option><option value="VND">VND</option></select>
+                </div>
+                <button class="btn btn-primary" style="margin-top:8px" type="submit">+ Thêm ví</button>
+              </form>
+            ` : ""}
+          </div>
+          <div class="card">
+            <h2>Dữ liệu &amp; Tài khoản</h2>
+            <div style="display:grid;gap:8px">
+              <button class="btn" id="btn-export">Xuất dữ liệu JSON</button>
+              <button class="btn btn-red" id="btn-logout">${state.demoMode ? "Thoát chế độ Demo" : "Đăng xuất"}</button>
+            </div>
+          </div>`;
+      }
+
+      root.innerHTML = html;
+      bindAppEvents();
+    }
+
+    function renderTxRow(t) {
+      const isExp = t.type === "EXPENSE";
+      const isTr = t.type === "TRANSFER";
+      const cls = isTr ? "amt-tr" : isExp ? "amt-out" : "amt-in";
+      const sign = isTr ? "" : isExp ? "-" : "+";
+      const sub = isTr && t.account && t.toAccount ? `${esc(t.account.name)} → ${esc(t.toAccount.name)}` : esc(t.account?.name || "");
+      return `<div class="between" style="padding:8px 0;border-bottom:1px solid var(--border)">
+        <div><strong>${esc(t.title)}</strong><p style="margin:0">${isTr ? "Chuyển tiền" : isExp ? "Chi" : "Thu"} ${sub ? "• " + sub : ""}</p></div>
+        <span class="${cls}">${sign}${fmtMoney(t.amount, t.currency)}</span>
+      </div>`;
+    }
+
+    function bindWelcomeEvents() {
+      document.querySelectorAll("[data-go]").forEach((b) => {
+        b.onclick = () => { state.error = ""; state.tab = b.dataset.go; render(); };
+      });
+      const demoBtn = document.getElementById("btn-demo");
+      if (demoBtn) demoBtn.onclick = loadDemoData;
+
+      const loginForm = document.getElementById("login-form");
+      if (loginForm) {
+        loginForm.onsubmit = async (e) => {
+          e.preventDefault();
+          const fd = new FormData(loginForm);
+          const res = await api("/api/auth/login", {
+            method: "POST",
+            body: JSON.stringify({
+              inviteCode: fd.get("inviteCode"),
+              username: fd.get("username"),
+              pin: fd.get("pin"),
+              rememberDevice: true,
+            }),
+          });
+          if (res.success && res.token) {
+            state.token = res.token;
+            localStorage.setItem(STORAGE_KEY, res.token);
+            state.user = res.data;
+            state.demoMode = false;
+            state.tab = "dashboard";
+            reportProgress(30, "Đã đăng nhập nhà");
+            await loadAllData();
+          } else {
+            state.error = res.error || "Đăng nhập thất bại";
+            render();
+          }
+        };
+      }
+
+      const createForm = document.getElementById("create-form");
+      if (createForm) {
+        createForm.onsubmit = async (e) => {
+          e.preventDefault();
+          const fd = new FormData(createForm);
+          const res = await api("/api/families", {
+            method: "POST",
+            body: JSON.stringify({
+              betaCode: fd.get("betaCode"),
+              familyName: fd.get("familyName"),
+              ownerName: fd.get("ownerName"),
+              username: fd.get("username"),
+              pin: fd.get("pin"),
+            }),
+          });
+          if (res.success) {
+            state.notice = "Tạo nhà thành công! Vui lòng đăng nhập.";
+            state.tab = "login";
+            reportProgress(30, "Đã tạo nhà mới");
+          } else {
+            state.error = res.error || "Không tạo được nhà";
+          }
+          render();
+        };
+      }
+    }
+
+    function bindAppEvents() {
+      const refBtn = document.getElementById("btn-refresh");
+      if (refBtn) refBtn.onclick = loadAllData;
+
+      document.querySelectorAll("[data-type]").forEach((b) => {
+        b.onclick = () => { state.addType = b.dataset.type; render(); };
+      });
+      document.querySelectorAll("[data-op]").forEach((b) => {
+        b.onclick = () => {
+          const inp = document.getElementById("inp-amount");
+          if (inp) { inp.value += b.dataset.op; inp.focus(); }
+        };
+      });
+
+      const addForm = document.getElementById("add-form");
+      if (addForm) {
+        addForm.onsubmit = async (e) => {
+          e.preventDefault();
+          if (state.demoMode) {
+            state.notice = "Bản demo chỉ xem, không lưu lên máy chủ.";
+            state.tab = "dashboard";
+            render();
+            return;
+          }
+          const fd = new FormData(addForm);
+          const acc = state.accounts.find((a) => a.id === fd.get("accountId"));
+          const res = await api("/api/transactions", {
+            method: "POST",
+            body: JSON.stringify({
+              type: state.addType,
+              amount: fd.get("amount"),
+              currency: acc?.currency || "EUR",
+              title: fd.get("title"),
+              accountId: fd.get("accountId"),
+              toAccountId: state.addType === "TRANSFER" ? fd.get("toAccountId") : undefined,
+              toAmount: state.addType === "TRANSFER" && fd.get("toAmount") ? fd.get("toAmount") : undefined,
+            }),
+          });
+          if (res.success) {
+            state.notice = "Đã lưu giao dịch!";
+            state.tab = "dashboard";
+            reportProgress(90, "Đã ghi giao dịch");
+            await loadAllData();
+          } else {
+            state.error = res.error || "Không lưu được giao dịch";
+            render();
+          }
+        };
+      }
+
+      const walletForm = document.getElementById("add-wallet-form");
+      if (walletForm) {
+        walletForm.onsubmit = async (e) => {
+          e.preventDefault();
+          const fd = new FormData(walletForm);
+          const res = await api("/api/accounts", {
+            method: "POST",
+            body: JSON.stringify({ name: fd.get("name"), currency: fd.get("currency"), initialBalance: 0 }),
+          });
+          if (res.success) {
+            state.notice = "Đã thêm ví mới!";
+            reportProgress(60, "Đã tạo ví");
+            await loadAllData();
+          } else {
+            state.error = res.error || "Không thêm được ví";
+            render();
+          }
+        };
+      }
+
+      const exportBtn = document.getElementById("btn-export");
+      if (exportBtn) {
+        exportBtn.onclick = async () => {
+          const payload = state.demoMode
+            ? { demo: true, accounts: state.accounts, transactions: state.transactions }
+            : await api("/api/family/export");
+          const json = JSON.stringify(payload, null, 2);
+          try {
+            if (window.GJW && typeof window.GJW.download === "function") {
+              await window.GJW.download({ filename: "thu-chi-export.json", content: json, mimeType: "application/json" });
+              state.notice = "Đã xuất dữ liệu qua Ganjing!";
+              render();
+              return;
+            }
+          } catch (_) {}
+          const blob = new Blob([json], { type: "application/json" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url; a.download = "thu-chi-export.json"; a.click();
+          URL.revokeObjectURL(url);
+        };
+      }
+
+      const logoutBtn = document.getElementById("btn-logout");
+      if (logoutBtn) {
+        logoutBtn.onclick = () => {
+          state.token = "";
+          state.demoMode = false;
+          state.user = null;
+          state.tab = "welcome";
+          localStorage.removeItem(STORAGE_KEY);
+          render();
+        };
+      }
+    }
+
+    init();
+  })();
+  </script>
+</body>
+</html>

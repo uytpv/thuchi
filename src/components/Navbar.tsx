@@ -3,8 +3,8 @@ import { Plus, UserPlus, Upload } from "lucide-react";
 import { FamilyMember } from "./LoginModal";
 
 interface NavbarProps {
-  activeTab: "dashboard" | "transactions" | "recurring" | "accounts";
-  setActiveTab: (tab: "dashboard" | "transactions" | "recurring" | "accounts") => void;
+  activeTab: "dashboard" | "transactions" | "recurring" | "accounts" | "settings";
+  setActiveTab: (tab: "dashboard" | "transactions" | "recurring" | "accounts" | "settings") => void;
   selectedOwner: string;
   setSelectedOwner: (owner: string) => void;
   currentUser: FamilyMember | null;
@@ -111,7 +111,8 @@ export const Navbar: React.FC<NavbarProps> = ({
             { id: "dashboard", label: "Tổng quan" },
             { id: "transactions", label: "Sổ giao dịch" },
             { id: "recurring", label: "Khoản định kỳ" },
-            { id: "accounts", label: "Ví & Cài đặt" },
+            { id: "accounts", label: "Ví" },
+            { id: "settings", label: "Cài đặt" },
           ].map((tab) => {
             const isActive = activeTab === tab.id;
             return (
@@ -202,6 +203,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             { id: "transactions", label: "Giao dịch" },
             { id: "recurring", label: "Định kỳ" },
             { id: "accounts", label: "Ví" },
+            { id: "settings", label: "Cài đặt" },
           ].map((tab) => {
             const isActive = activeTab === tab.id;
             return (

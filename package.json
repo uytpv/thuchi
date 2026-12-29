@@ -8,12 +8,13 @@
     "start": "next start",
     "lint": "eslint",
     "postinstall": "prisma generate",
-    "vercel-build": "prisma generate && prisma migrate deploy && next build",
+    "vercel-build": "prisma generate && prisma db push && next build",
     "db:push": "prisma db push",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:seed": "tsx prisma/seed.ts",
-    "db:import-legacy": "node scripts/import-legacy.mjs"
+    "db:import-legacy": "node scripts/import-legacy.mjs",
+    "ganjing:package": "node scripts/package-ganjing.mjs"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",

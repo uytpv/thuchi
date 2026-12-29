@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { badRequest, getAuth, notFound, serverError, unauthorized } from "@/lib/api";
+import { normalizeProductName } from "@/lib/receipt-parser";
 
 export async function PATCH(req: NextRequest, context: { params: Promise<{ id: string }> }) {
   const auth = await getAuth();
@@ -19,9 +20,30 @@ export async function PATCH(req: NextRequest, context: { params: Promise<{ id: s
     });
     if (!product) return notFound("Không tìm thấy món");
 
+    const normalizedName = normalizeProductName(name);
+    const duplicate = await prisma.product.findFirst({
+      where: {
+        familyId: auth.family.id,
+        normalizedName,
+        id: { not: product.id },
+      },
+      select: { id: true, name: true, normalizedName: true },
+    });
+
+    if (duplicate) {
+      await prisma.$transaction([
+        prisma.receiptItem.updateMany({
+          where: { productId: product.id },
+          data: { productId: duplicate.id },
+        }),
+        prisma.product.delete({ where: { id: product.id } }),
+      ]);
+      return NextResponse.json({ success: true, data: duplicate, merged: true });
+    }
+
     const updated = await prisma.product.update({
       where: { id: product.id },
-      data: { name },
+      data: { name, normalizedName },
       select: { id: true, name: true, normalizedName: true },
     });
 

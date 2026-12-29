@@ -308,6 +308,8 @@ export const EditTransactionModal: React.FC<EditTransactionModalProps> = ({
                 className="min-h-11 shrink-0 rounded-2xl border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-base font-semibold text-zinc-900 outline-none focus:ring-2 focus:ring-blue-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-50 sm:text-sm"
               >
                 <option value="EUR">EUR (€)</option>
+                <option value="USD">USD ($)</option>
+                <option value="CAD">CAD (CA$)</option>
                 <option value="VND">VND (₫)</option>
               </select>
             </div>

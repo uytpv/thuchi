@@ -1,9 +1,37 @@
 // Tiện ích tiền tệ: mọi số tiền lưu dạng số nguyên "minor unit".
 // EUR -> cent, VND -> đồng (không có phần lẻ).
 
-export type Currency = "EUR" | "VND";
+export type Currency = "EUR" | "VND" | "USD" | "CAD";
 
-export const CURRENCIES: Currency[] = ["EUR", "VND"];
+export const CURRENCIES: Currency[] = ["EUR", "VND", "USD", "CAD"];
+
+export type ExchangeRates = Partial<Record<Currency, number>>;
+
+export const DEFAULT_EXCHANGE_RATES: Record<Currency, number> = {
+  EUR: 1,
+  VND: 27000,
+  USD: 1.08,
+  CAD: 1.5,
+};
+
+export function parseExchangeRates(raw: string | null | undefined, eurVndRate?: number): Record<Currency, number> {
+  const base: Record<Currency, number> = {
+    ...DEFAULT_EXCHANGE_RATES,
+    ...(eurVndRate && eurVndRate > 0 ? { VND: eurVndRate } : {}),
+  };
+  if (!raw) return base;
+  try {
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    for (const c of CURRENCIES) {
+      if (c === "EUR") continue;
+      const val = Number(parsed[c]);
+      if (Number.isFinite(val) && val > 0) base[c] = val;
+    }
+  } catch {
+    // ignore invalid JSON
+  }
+  return base;
+}
 
 /** Số chữ số thập phân của một đơn vị tiền tệ. */
 export function minorDigits(currency: string): number {
@@ -154,35 +182,56 @@ export function minorToNumber(minor: number, currency: string): number {
 export function formatMoney(minor: number, currency: string, opts?: { withSymbol?: boolean }): string {
   const withSymbol = opts?.withSymbol ?? true;
   const value = minorToNumber(minor, currency);
-  const formatted = new Intl.NumberFormat(currency === "VND" ? "vi-VN" : "fi-FI", {
+  const locale = currency === "VND" ? "vi-VN" : currency === "USD" || currency === "CAD" ? "en-US" : "fi-FI";
+  const formatted = new Intl.NumberFormat(locale, {
     minimumFractionDigits: minorDigits(currency),
     maximumFractionDigits: minorDigits(currency),
   }).format(value);
   if (!withSymbol) return formatted;
-  return currency === "VND" ? `${formatted} ₫` : `${formatted} €`;
+  if (currency === "VND") return `${formatted} ₫`;
+  if (currency === "USD") return `$${formatted}`;
+  if (currency === "CAD") return `CA$${formatted}`;
+  return `${formatted} €`;
 }
 
 /**
  * Giá trị của 1 minor unit quy ra EUR minor unit.
  * - EUR: 1
  * - VND: 1 EUR = eurVndRate VND -> 1 VND = 100 / eurVndRate cent
+ * - USD/CAD: 1 EUR = rate USD/CAD -> 1 cent = 1 / rate EUR cent
  */
-export function fxToEur(currency: string, eurVndRate: number): number {
+export function fxToEur(currency: string, eurVndRate: number, rates?: ExchangeRates): number {
   if (currency === "VND") {
-    const rate = eurVndRate > 0 ? eurVndRate : 27000;
+    const rate = rates?.VND && rates.VND > 0 ? rates.VND : eurVndRate > 0 ? eurVndRate : 27000;
     return 100 / rate;
+  }
+  if (currency === "USD" || currency === "CAD") {
+    const rate = rates?.[currency] && rates[currency]! > 0 ? rates[currency]! : DEFAULT_EXCHANGE_RATES[currency];
+    return 1 / rate;
   }
   return 1;
 }
 
 /** Quy đổi một số tiền minor unit sang EUR minor unit. */
-export function toEurMinor(amountMinor: number, currency: string, eurVndRate: number): number {
-  return Math.round(amountMinor * fxToEur(currency, eurVndRate));
+export function toEurMinor(amountMinor: number, currency: string, eurVndRate: number, rates?: ExchangeRates): number {
+  return Math.round(amountMinor * fxToEur(currency, eurVndRate, rates));
 }
 
 /** Quy đổi EUR minor -> tiền tệ đích (dùng cho hiển thị tổng). */
-export function eurMinorToCurrency(eurMinor: number, currency: string, eurVndRate: number): number {
-  if (currency === "VND") return Math.round((eurMinor / 100) * eurVndRate);
+export function eurMinorToCurrency(
+  eurMinor: number,
+  currency: string,
+  eurVndRate: number,
+  rates?: ExchangeRates
+): number {
+  if (currency === "VND") {
+    const rate = rates?.VND && rates.VND > 0 ? rates.VND : eurVndRate > 0 ? eurVndRate : 27000;
+    return Math.round((eurMinor / 100) * rate);
+  }
+  if (currency === "USD" || currency === "CAD") {
+    const rate = rates?.[currency] && rates[currency]! > 0 ? rates[currency]! : DEFAULT_EXCHANGE_RATES[currency];
+    return Math.round(eurMinor * rate);
+  }
   return eurMinor;
 }
 
@@ -191,9 +240,10 @@ export function convertMinor(
   amountMinor: number,
   fromCurrency: string,
   toCurrency: string,
-  eurVndRate: number
+  eurVndRate: number,
+  rates?: ExchangeRates
 ): number {
   if (fromCurrency === toCurrency) return amountMinor;
-  const eurMinor = toEurMinor(amountMinor, fromCurrency, eurVndRate);
-  return eurMinorToCurrency(eurMinor, toCurrency, eurVndRate);
+  const eurMinor = toEurMinor(amountMinor, fromCurrency, eurVndRate, rates);
+  return eurMinorToCurrency(eurMinor, toCurrency, eurVndRate, rates);
 }

@@ -23,6 +23,7 @@ model Family {
   timezone              String   @default("Europe/Helsinki")
   currency              String   @default("EUR")
   eurVndRate            Int      @default(27000) // 1 EUR = ? VND
+  exchangeRates         String   @default("{}") // JSON: {"USD": 1.08, "CAD": 1.5}
   warningThresholdMinor Int      @default(20000) // ngưỡng an toàn mặc định cho mọi ví (200,00 €)
   createdAt             DateTime @default(now())
   updatedAt             DateTime @updatedAt
