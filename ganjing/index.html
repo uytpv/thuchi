@@ -46,9 +46,13 @@
     .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
     .btn-green { background: var(--green); color: #fff; border-color: var(--green); }
     .btn-red { background: var(--red); color: #fff; border-color: var(--red); }
-    .btn-sm { min-height: 36px; padding: 6px 12px; font-size: 13px; width: auto; }
+    .btn-sm { min-height: 36px; padding: 6px 10px; font-size: 12px; width: auto; }
     .row { display: flex; gap: 8px; align-items: center; }
     .between { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+    .fbox { background: #f9fafb; border: 1px solid var(--border); border-radius: 12px; padding: 8px; text-align: center; }
+    .fbox small { display: block; color: var(--muted); font-size: 11px; }
+    .fbox strong { font-size: 13px; }
     .field { margin-bottom: 12px; }
     .field label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 4px; color: #374151; }
     input, select {
@@ -66,13 +70,6 @@
       align-items: center; justify-content: center; gap: 2px; cursor: pointer;
     }
     .tab-btn.active { color: var(--primary); }
-    .pill {
-      display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700;
-      background: #f3f4f6; color: #4b5563;
-    }
-    .pill-green { background: #d1fae5; color: #065f46; }
-    .pill-amber { background: #fef3c7; color: #92400e; }
-    .pill-red { background: #fee2e2; color: #991b1b; }
     .amt-in { color: var(--green); font-weight: 800; }
     .amt-out { color: var(--red); font-weight: 800; }
     .amt-tr { color: #4b5563; font-weight: 800; }
@@ -115,16 +112,20 @@
     const state = {
       token: localStorage.getItem(STORAGE_KEY) || "",
       user: null,
-      tab: "welcome", // welcome | login | create | dashboard | add | transactions | recurring | wallets | privacy
+      tab: "welcome",
       demoMode: false,
       dashboard: null,
       accounts: [],
       transactions: [],
       recurring: [],
+      members: [],
+      editingTx: null,
+      editingRec: null,
       loading: false,
       error: "",
       notice: "",
       addType: "EXPENSE",
+      addSourceId: "",
       progressStep: 0,
     };
 
@@ -145,6 +146,10 @@
       if (c === "USD") return "$" + new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(val);
       if (c === "CAD") return "CA$" + new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(val);
       return new Intl.NumberFormat("fi-FI", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(val) + " €";
+    }
+
+    function esc(s) {
+      return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     }
 
     async function api(path, opts) {
@@ -172,22 +177,22 @@
         { id: "d3", name: "Thẻ Việt Nam", currency: "VND", currentBalance: 15000000 },
       ];
       state.dashboard = {
-        safeToSpend: 920,
         forecast: {
-          days7: { minBalance: 1820 },
-          days30: { minBalance: 1450 },
-          days90: { minBalance: 1100 },
+          safeToSpend: { eur: 920 },
+          days7: { minBalanceEur: 1820 },
+          days30: { minBalanceEur: 1450 },
+          days90: { minBalanceEur: 1100 },
         },
-        recentTransactions: [
-          { id: "t1", title: "Lương tháng", type: "INCOME", amount: 2400, currency: "EUR", status: "COMPLETED", actualDate: "2026-12-25" },
-          { id: "t2", title: "Đi chợ siêu thị", type: "EXPENSE", amount: 85.5, currency: "EUR", status: "COMPLETED", actualDate: "2026-12-27" },
-          { id: "t3", title: "Rút tiền ATM", type: "TRANSFER", amount: 200, currency: "EUR", status: "COMPLETED", actualDate: "2026-12-28" },
-        ],
       };
-      state.transactions = state.dashboard.recentTransactions;
+      state.transactions = [
+        { id: "t1", title: "Lương tháng", type: "INCOME", amount: 2400, currency: "EUR", status: "COMPLETED", account: { name: "Ngân hàng EUR" } },
+        { id: "t2", title: "Đi chợ siêu thị", type: "EXPENSE", amount: 85.5, currency: "EUR", status: "COMPLETED", account: { name: "Ngân hàng EUR" } },
+        { id: "t3", title: "Rút tiền ATM", type: "TRANSFER", amount: 200, currency: "EUR", status: "COMPLETED", account: { name: "Ngân hàng EUR" }, toAccount: { name: "Tiền mặt" } },
+      ];
       state.recurring = [
         { id: "r1", title: "Tiền thuê nhà", type: "EXPENSE", amount: 850, currency: "EUR", dayOfMonth: 1 },
       ];
+      state.members = [{ id: "m1", name: "Người xem Demo", username: "demo", role: "OWNER" }];
       state.tab = "dashboard";
       reportProgress(25, "Đang xem bản demo");
       render();
@@ -199,16 +204,21 @@
       state.error = "";
       render();
       try {
-        const [dash, acc, tx, rec] = await Promise.all([
+        const [dash, acc, tx, rec, fam] = await Promise.all([
           api("/api/dashboard"),
           api("/api/accounts"),
           api("/api/transactions"),
           api("/api/recurring"),
+          api("/api/family"),
         ]);
         if (dash.success) state.dashboard = dash.data;
-        if (acc.success) state.accounts = acc.data.accounts || [];
-        if (tx.success) state.transactions = tx.data.transactions || [];
-        if (rec.success) state.recurring = rec.data.rules || [];
+        if (acc.success) state.accounts = acc.data?.accounts || (Array.isArray(acc.data) ? acc.data : []);
+        if (tx.success) state.transactions = Array.isArray(tx.data) ? tx.data : (tx.data?.transactions || []);
+        if (rec.success) state.recurring = Array.isArray(rec.data) ? rec.data : (rec.data?.rules || []);
+        if (fam.success && fam.data) {
+          state.members = fam.data.members || [];
+          if (state.user && state.user.family) state.user.family.inviteCode = fam.data.inviteCode;
+        }
         reportProgress(75, "Đã tải sổ thu chi");
       } catch (_) {
         state.error = "Không kết nối được máy chủ. Vui lòng thử lại.";
@@ -233,10 +243,6 @@
       render();
     }
 
-    function esc(s) {
-      return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-    }
-
     function render() {
       const root = document.getElementById("app");
       const nav = document.getElementById("nav");
@@ -244,7 +250,10 @@
       nav.classList.toggle("hidden", !loggedIn);
       nav.querySelectorAll(".tab-btn").forEach((b) => {
         b.classList.toggle("active", b.dataset.tab === state.tab);
-        b.onclick = () => { state.error = ""; state.notice = ""; state.tab = b.dataset.tab; render(); };
+        b.onclick = () => {
+          state.error = ""; state.notice = ""; state.editingTx = null; state.editingRec = null;
+          state.tab = b.dataset.tab; render();
+        };
       });
 
       let html = "";
@@ -259,7 +268,7 @@
               <form id="login-form">
                 <div class="field"><label>Mã nhà (tùy chọn nếu chỉ 1 nhà)</label><input name="inviteCode" placeholder="VD: NHACUATOI" /></div>
                 <div class="field"><label>Tên đăng nhập</label><input name="username" required placeholder="VD: uy" /></div>
-                <div class="field"><label>Mã PIN</label><input name="pin" type="password" inputmode="numeric" required placeholder="4-12 chữ số" /></div>
+                <div class="field"><label>Mã PIN (6–12 chữ số)</label><input name="pin" type="password" inputmode="numeric" minlength="6" maxlength="12" required placeholder="6–12 chữ số" /></div>
                 <button class="btn btn-primary" type="submit">Đăng nhập</button>
               </form>
               <button class="btn" style="margin-top:8px" data-go="welcome">Quay lại</button>
@@ -273,7 +282,7 @@
                 <div class="field"><label>Tên nhà</label><input name="familyName" required placeholder="VD: Gia đình An" /></div>
                 <div class="field"><label>Tên của bạn</label><input name="ownerName" required placeholder="VD: An" /></div>
                 <div class="field"><label>Tên đăng nhập</label><input name="username" required placeholder="VD: an" /></div>
-                <div class="field"><label>Mã PIN (4-12 số)</label><input name="pin" type="password" inputmode="numeric" required /></div>
+                <div class="field"><label>Mã PIN (6–12 chữ số)</label><input name="pin" type="password" inputmode="numeric" minlength="6" maxlength="12" required placeholder="6–12 chữ số" /></div>
                 <button class="btn btn-primary" type="submit">Tạo nhà</button>
               </form>
               <button class="btn" style="margin-top:8px" data-go="welcome">Quay lại</button>
@@ -282,8 +291,10 @@
           html += `
             <div class="card">
               <h1>Quyền riêng tư &amp; Dữ liệu</h1>
-              <p>Không có trang quản trị để xem ví của bạn. Dữ liệu tài chính được lưu trên máy chủ bảo mật của THU CHI (Postgres) và chỉ truy cập qua tài khoản nhà của bạn.</p>
-              <p>Bạn có thể xuất toàn bộ dữ liệu JSON hoặc xóa vĩnh viễn nhà bất kỳ lúc nào trong mục Ví &amp; Nhà.</p>
+              <p><strong>Nơi lưu trữ:</strong> Dữ liệu tài chính được lưu trên máy chủ bảo mật của THU CHI (Postgres) và chỉ truy cập qua tài khoản nhà của bạn.</p>
+              <p><strong>Không trang quản trị:</strong> Không có trang quản trị để xem ví của bạn.</p>
+              <p><strong>Thời gian lưu giữ:</strong> Dữ liệu được giữ cho đến khi bạn tự xóa từng giao dịch hoặc xóa vĩnh viễn nhà.</p>
+              <p><strong>Cách xóa &amp; xuất:</strong> Trong mục <em>Ví &amp; Nhà</em>, bạn có thể xuất toàn bộ dữ liệu JSON hoặc xóa vĩnh viễn nhà (cần nhập lại mã PIN).</p>
               <button class="btn" data-go="welcome">Quay lại</button>
             </div>`;
         } else {
@@ -306,14 +317,23 @@
 
       if (state.tab === "dashboard") {
         const totalEur = state.accounts.reduce((s, a) => s + (a.currency === "VND" ? a.currentBalance / 27000 : a.currentBalance), 0);
-        const safe = state.dashboard?.safeToSpend ?? totalEur;
+        const fc = state.dashboard?.forecast;
+        const safe = fc?.safeToSpend?.eur ?? totalEur;
+        const d7 = fc?.days7?.minBalanceEur ?? safe;
+        const d30 = fc?.days30?.minBalanceEur ?? safe;
+        const d90 = fc?.days90?.minBalanceEur ?? safe;
         html += `
           <div class="card">
             <div class="between">
               <div><p style="margin:0">An toàn để chi</p><h1 style="color:var(--green);margin:2px 0">${fmtMoney(safe, "EUR")}</h1></div>
               <button class="btn btn-sm" id="btn-refresh">Làm mới</button>
             </div>
-            <p style="margin-top:6px">Tổng tài sản ước tính: <strong>${fmtMoney(totalEur, "EUR")}</strong> (${state.accounts.length} ví)</p>
+            <p style="margin-top:4px">Tổng tài sản ước tính: <strong>${fmtMoney(totalEur, "EUR")}</strong> (${state.accounts.length} ví)</p>
+            <div class="grid-3">
+              <div class="fbox"><small>Dự báo 7 ngày</small><strong>${fmtMoney(d7, "EUR")}</strong></div>
+              <div class="fbox"><small>Dự báo 30 ngày</small><strong>${fmtMoney(d30, "EUR")}</strong></div>
+              <div class="fbox"><small>Dự báo 90 ngày</small><strong>${fmtMoney(d90, "EUR")}</strong></div>
+            </div>
           </div>
           <div class="card">
             <h2>Ví hiện có</h2>
@@ -321,9 +341,10 @@
           </div>
           <div class="card">
             <h2>Giao dịch gần đây</h2>
-            ${(state.transactions || []).slice(0, 5).map((t) => renderTxRow(t)).join("") || "<p>Chưa có giao dịch.</p>"}
+            ${(state.transactions || []).slice(0, 5).map((t) => renderTxRow(t, false)).join("") || "<p>Chưa có giao dịch.</p>"}
           </div>`;
       } else if (state.tab === "add") {
+        const destAccounts = state.accounts.filter((a) => a.id !== state.addSourceId);
         html += `
           <div class="card">
             <h2>Nhập giao dịch</h2>
@@ -346,9 +367,9 @@
               <div class="field"><label>Nội dung</label><input name="title" required placeholder="VD: Đi chợ, Rút ATM..." /></div>
               <div class="field">
                 <label>${state.addType === "TRANSFER" ? "Ví nguồn" : "Ví"}</label>
-                <select name="accountId" required>
+                <select id="sel-source" name="accountId" required>
                   <option value="">— Chọn ví —</option>
-                  ${state.accounts.map((a) => `<option value="${esc(a.id)}">${esc(a.name)} (${esc(a.currency)})</option>`).join("")}
+                  ${state.accounts.map((a) => `<option value="${esc(a.id)}" ${state.addSourceId === a.id ? "selected" : ""}>${esc(a.name)} (${esc(a.currency)})</option>`).join("")}
                 </select>
               </div>
               ${state.addType === "TRANSFER" ? `
@@ -356,7 +377,7 @@
                   <label>Ví đích</label>
                   <select name="toAccountId" required>
                     <option value="">— Chọn ví đích —</option>
-                    ${state.accounts.map((a) => `<option value="${esc(a.id)}">${esc(a.name)} (${esc(a.currency)})</option>`).join("")}
+                    ${destAccounts.map((a) => `<option value="${esc(a.id)}">${esc(a.name)} (${esc(a.currency)})</option>`).join("")}
                   </select>
                 </div>
                 <div class="field"><label>Số tiền nhận (nếu khác tiền tệ)</label><input name="toAmount" inputmode="decimal" placeholder="Để trống = tự quy đổi" /></div>
@@ -365,27 +386,72 @@
             </form>
           </div>`;
       } else if (state.tab === "transactions") {
+        if (state.editingTx) {
+          const t = state.editingTx;
+          html += `
+            <div class="card">
+              <h2>Sửa giao dịch</h2>
+              <form id="edit-tx-form">
+                <div class="field"><label>Nội dung</label><input name="title" required value="${esc(t.title)}" /></div>
+                <div class="field"><label>Số tiền (${esc(t.currency)})</label><input name="amount" inputmode="decimal" required value="${esc(t.amount)}" /></div>
+                <div class="row">
+                  <button class="btn btn-primary" type="submit">Lưu thay đổi</button>
+                  <button class="btn" type="button" id="btn-cancel-edit-tx">Hủy</button>
+                </div>
+              </form>
+            </div>`;
+        }
         html += `
           <div class="card">
             <h2>Sổ giao dịch (${state.transactions.length})</h2>
-            ${state.transactions.map((t) => renderTxRow(t)).join("") || "<p>Chưa có giao dịch.</p>"}
+            ${state.transactions.map((t) => renderTxRow(t, true)).join("") || "<p>Chưa có giao dịch.</p>"}
           </div>`;
       } else if (state.tab === "recurring") {
+        const er = state.editingRec;
         html += `
           <div class="card">
-            <h2>Khoản định kỳ (${state.recurring.length})</h2>
-            ${state.recurring.map((r) => `<div class="between" style="padding:8px 0;border-bottom:1px solid var(--border)"><div><strong>${esc(r.title)}</strong><p style="margin:0">Ngày ${r.dayOfMonth || 1} hàng tháng</p></div><strong>${fmtMoney(r.amount, r.currency)}</strong></div>`).join("") || "<p>Chưa có khoản định kỳ.</p>"}
+            <h2>${er ? "Sửa khoản định kỳ" : "Thêm khoản định kỳ"}</h2>
+            <form id="rec-form">
+              <div class="field"><label>Nội dung</label><input name="title" required value="${esc(er?.title || "")}" placeholder="VD: Tiền thuê nhà" /></div>
+              <div class="row">
+                <div class="field" style="flex:1"><label>Số tiền</label><input name="amount" inputmode="decimal" required value="${esc(er?.amount || "")}" /></div>
+                <div class="field" style="width:110px"><label>Ngày/tháng</label><input name="dayOfMonth" type="number" min="1" max="31" value="${esc(er?.dayOfMonth || 1)}" /></div>
+              </div>
+              <div class="field"><label>Ví</label>
+                <select name="accountId" required>
+                  <option value="">— Chọn ví —</option>
+                  ${state.accounts.map((a) => `<option value="${esc(a.id)}" ${er?.accountId === a.id ? "selected" : ""}>${esc(a.name)} (${esc(a.currency)})</option>`).join("")}
+                </select>
+              </div>
+              <div class="row">
+                <button class="btn btn-primary" type="submit">${er ? "Cập nhật" : "+ Thêm định kỳ"}</button>
+                ${er ? `<button class="btn" type="button" id="btn-cancel-edit-rec">Hủy</button>` : ""}
+              </div>
+            </form>
+          </div>
+          <div class="card">
+            <h2>Danh sách định kỳ (${state.recurring.length})</h2>
+            ${state.recurring.map((r) => `
+              <div class="between" style="padding:8px 0;border-bottom:1px solid var(--border)">
+                <div><strong>${esc(r.title)}</strong><p style="margin:0">Ngày ${r.dayOfMonth || 1} hàng tháng</p></div>
+                <div class="row">
+                  <strong>${fmtMoney(r.amount, r.currency)}</strong>
+                  <button class="btn btn-sm" data-edit-rec="${esc(r.id)}">Sửa</button>
+                </div>
+              </div>`).join("") || "<p>Chưa có khoản định kỳ.</p>"}
           </div>`;
       } else if (state.tab === "wallets") {
         html += `
           <div class="card">
             <h2>Nhà: ${esc(state.user?.family?.name || "")}</h2>
-            <p>Thành viên: <strong>${esc(state.user?.name || "")}</strong> ${state.demoMode ? "(Chế độ Demo)" : ""}</p>
+            <p>Mã mời nhà: <strong>${esc(state.user?.family?.inviteCode || "—")}</strong></p>
+            <p>Thành viên (${state.members.length}): ${state.members.map((m) => esc(m.name)).join(", ") || esc(state.user?.name || "")}</p>
             ${!state.demoMode ? `
               <form id="add-wallet-form" style="margin-top:10px">
                 <div class="row">
                   <input name="name" required placeholder="Tên ví mới" />
-                  <select name="currency" style="max-width:100px"><option value="EUR">EUR</option><option value="USD">USD</option><option value="CAD">CAD</option><option value="VND">VND</option></select>
+                  <input name="initialBalance" inputmode="decimal" placeholder="Số dư đầu" style="max-width:110px" />
+                  <select name="currency" style="max-width:90px"><option value="EUR">EUR</option><option value="USD">USD</option><option value="CAD">CAD</option><option value="VND">VND</option></select>
                 </div>
                 <button class="btn btn-primary" style="margin-top:8px" type="submit">+ Thêm ví</button>
               </form>
@@ -396,6 +462,15 @@
             <div style="display:grid;gap:8px">
               <button class="btn" id="btn-export">Xuất dữ liệu JSON</button>
               <button class="btn btn-red" id="btn-logout">${state.demoMode ? "Thoát chế độ Demo" : "Đăng xuất"}</button>
+              ${!state.demoMode && state.user?.role === "OWNER" ? `
+                <form id="delete-family-form" style="margin-top:8px;border-top:1px solid var(--border);padding-top:10px">
+                  <label style="font-size:12px;font-weight:600;color:var(--red)">Xóa vĩnh viễn nhà (nhập PIN để xác nhận)</label>
+                  <div class="row" style="margin-top:4px">
+                    <input name="pin" type="password" inputmode="numeric" minlength="6" maxlength="12" required placeholder="Mã PIN" />
+                    <button class="btn btn-red btn-sm" type="submit">Xóa nhà</button>
+                  </div>
+                </form>
+              ` : ""}
             </div>
           </div>`;
       }
@@ -404,15 +479,18 @@
       bindAppEvents();
     }
 
-    function renderTxRow(t) {
+    function renderTxRow(t, withActions) {
       const isExp = t.type === "EXPENSE";
       const isTr = t.type === "TRANSFER";
       const cls = isTr ? "amt-tr" : isExp ? "amt-out" : "amt-in";
       const sign = isTr ? "" : isExp ? "-" : "+";
       const sub = isTr && t.account && t.toAccount ? `${esc(t.account.name)} → ${esc(t.toAccount.name)}` : esc(t.account?.name || "");
       return `<div class="between" style="padding:8px 0;border-bottom:1px solid var(--border)">
-        <div><strong>${esc(t.title)}</strong><p style="margin:0">${isTr ? "Chuyển tiền" : isExp ? "Chi" : "Thu"} ${sub ? "• " + sub : ""}</p></div>
-        <span class="${cls}">${sign}${fmtMoney(t.amount, t.currency)}</span>
+        <div style="min-width:0"><strong>${esc(t.title)}</strong><p style="margin:0">${isTr ? "Chuyển tiền" : isExp ? "Chi" : "Thu"} ${sub ? "• " + sub : ""}</p></div>
+        <div class="row" style="shrink:0">
+          <span class="${cls}">${sign}${fmtMoney(t.amount, t.currency)}</span>
+          ${withActions ? `<button class="btn btn-sm" data-edit-tx="${esc(t.id)}">Sửa</button><button class="btn btn-sm" data-del-tx="${esc(t.id)}">Lưu trữ</button>` : ""}
+        </div>
       </div>`;
     }
 
@@ -486,6 +564,10 @@
       document.querySelectorAll("[data-type]").forEach((b) => {
         b.onclick = () => { state.addType = b.dataset.type; render(); };
       });
+      const selSource = document.getElementById("sel-source");
+      if (selSource) {
+        selSource.onchange = () => { state.addSourceId = selSource.value; render(); };
+      }
       document.querySelectorAll("[data-op]").forEach((b) => {
         b.onclick = () => {
           const inp = document.getElementById("inp-amount");
@@ -504,7 +586,14 @@
             return;
           }
           const fd = new FormData(addForm);
-          const acc = state.accounts.find((a) => a.id === fd.get("accountId"));
+          const accId = fd.get("accountId");
+          const toAccId = fd.get("toAccountId");
+          if (state.addType === "TRANSFER" && accId === toAccId) {
+            state.error = "Ví nguồn và ví đích phải khác nhau";
+            render();
+            return;
+          }
+          const acc = state.accounts.find((a) => a.id === accId);
           const res = await api("/api/transactions", {
             method: "POST",
             body: JSON.stringify({
@@ -512,8 +601,8 @@
               amount: fd.get("amount"),
               currency: acc?.currency || "EUR",
               title: fd.get("title"),
-              accountId: fd.get("accountId"),
-              toAccountId: state.addType === "TRANSFER" ? fd.get("toAccountId") : undefined,
+              accountId: accId,
+              toAccountId: state.addType === "TRANSFER" ? toAccId : undefined,
               toAmount: state.addType === "TRANSFER" && fd.get("toAmount") ? fd.get("toAmount") : undefined,
             }),
           });
@@ -529,6 +618,89 @@
         };
       }
 
+      document.querySelectorAll("[data-edit-tx]").forEach((b) => {
+        b.onclick = () => {
+          state.editingTx = state.transactions.find((t) => t.id === b.dataset.editTx) || null;
+          render();
+        };
+      });
+      const cancelEditTx = document.getElementById("btn-cancel-edit-tx");
+      if (cancelEditTx) cancelEditTx.onclick = () => { state.editingTx = null; render(); };
+
+      const editTxForm = document.getElementById("edit-tx-form");
+      if (editTxForm && state.editingTx) {
+        editTxForm.onsubmit = async (e) => {
+          e.preventDefault();
+          const fd = new FormData(editTxForm);
+          const res = await api("/api/transactions/" + state.editingTx.id, {
+            method: "PUT",
+            body: JSON.stringify({ title: fd.get("title"), amount: fd.get("amount") }),
+          });
+          if (res.success) {
+            state.editingTx = null;
+            state.notice = "Đã cập nhật giao dịch!";
+            await loadAllData();
+          } else {
+            state.error = res.error || "Không cập nhật được";
+            render();
+          }
+        };
+      }
+
+      document.querySelectorAll("[data-del-tx]").forEach((b) => {
+        b.onclick = async () => {
+          if (state.demoMode) return;
+          const res = await api("/api/transactions/" + b.dataset.delTx, { method: "DELETE" });
+          if (res.success) {
+            state.notice = "Đã lưu trữ giao dịch!";
+            await loadAllData();
+          } else {
+            state.error = res.error || "Không lưu trữ được";
+            render();
+          }
+        };
+      });
+
+      document.querySelectorAll("[data-edit-rec]").forEach((b) => {
+        b.onclick = () => {
+          state.editingRec = state.recurring.find((r) => r.id === b.dataset.editRec) || null;
+          render();
+        };
+      });
+      const cancelEditRec = document.getElementById("btn-cancel-edit-rec");
+      if (cancelEditRec) cancelEditRec.onclick = () => { state.editingRec = null; render(); };
+
+      const recForm = document.getElementById("rec-form");
+      if (recForm) {
+        recForm.onsubmit = async (e) => {
+          e.preventDefault();
+          if (state.demoMode) return;
+          const fd = new FormData(recForm);
+          const acc = state.accounts.find((a) => a.id === fd.get("accountId"));
+          const path = state.editingRec ? "/api/recurring/" + state.editingRec.id : "/api/recurring";
+          const method = state.editingRec ? "PUT" : "POST";
+          const res = await api(path, {
+            method,
+            body: JSON.stringify({
+              title: fd.get("title"),
+              amount: fd.get("amount"),
+              currency: acc?.currency || "EUR",
+              dayOfMonth: Number(fd.get("dayOfMonth") || 1),
+              accountId: fd.get("accountId"),
+              type: state.editingRec?.type || "EXPENSE",
+            }),
+          });
+          if (res.success) {
+            state.editingRec = null;
+            state.notice = "Đã lưu khoản định kỳ!";
+            await loadAllData();
+          } else {
+            state.error = res.error || "Không lưu được khoản định kỳ";
+            render();
+          }
+        };
+      }
+
       const walletForm = document.getElementById("add-wallet-form");
       if (walletForm) {
         walletForm.onsubmit = async (e) => {
@@ -536,7 +708,11 @@
           const fd = new FormData(walletForm);
           const res = await api("/api/accounts", {
             method: "POST",
-            body: JSON.stringify({ name: fd.get("name"), currency: fd.get("currency"), initialBalance: 0 }),
+            body: JSON.stringify({
+              name: fd.get("name"),
+              currency: fd.get("currency"),
+              initialBalance: fd.get("initialBalance") || 0,
+            }),
           });
           if (res.success) {
             state.notice = "Đã thêm ví mới!";
@@ -544,6 +720,29 @@
             await loadAllData();
           } else {
             state.error = res.error || "Không thêm được ví";
+            render();
+          }
+        };
+      }
+
+      const delFamForm = document.getElementById("delete-family-form");
+      if (delFamForm) {
+        delFamForm.onsubmit = async (e) => {
+          e.preventDefault();
+          const fd = new FormData(delFamForm);
+          const res = await api("/api/family", {
+            method: "DELETE",
+            body: JSON.stringify({ pin: fd.get("pin") }),
+          });
+          if (res.success) {
+            state.token = "";
+            state.user = null;
+            state.tab = "welcome";
+            localStorage.removeItem(STORAGE_KEY);
+            state.notice = "Đã xóa nhà vĩnh viễn.";
+            render();
+          } else {
+            state.error = res.error || "Không xóa được nhà";
             render();
           }
         };
