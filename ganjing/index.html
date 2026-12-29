@@ -156,17 +156,21 @@
     async function api(path, opts) {
       const headers = Object.assign({ "Content-Type": "application/json" }, (opts && opts.headers) || {});
       if (state.token) headers["Authorization"] = "Bearer " + state.token;
-      const res = await fetch(API_BASE + path, Object.assign({}, opts, { headers }));
-      const data = await res.json().catch(() => ({ success: false, error: "Phản hồi không hợp lệ" }));
-      if (res.status === 401 && !state.demoMode) {
-        state.token = "";
-        localStorage.removeItem(STORAGE_KEY);
-        state.user = null;
-        state.tab = "welcome";
-        state.error = "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.";
-        render();
+      try {
+        const res = await fetch(API_BASE + path, Object.assign({}, opts, { headers }));
+        const data = await res.json().catch(() => ({ success: false, error: "Phản hồi không hợp lệ" }));
+        if (res.status === 401 && !state.demoMode) {
+          state.token = "";
+          localStorage.removeItem(STORAGE_KEY);
+          state.user = null;
+          state.tab = "welcome";
+          state.error = "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.";
+          render();
+        }
+        return data;
+      } catch (_) {
+        return { success: false, error: "Không kết nối được máy chủ. Vui lòng kiểm tra mạng và thử lại." };
       }
-      return data;
     }
 
     function loadDemoData() {
@@ -521,6 +525,8 @@
       if (loginForm) {
         loginForm.onsubmit = async (e) => {
           e.preventDefault();
+          const btn = loginForm.querySelector('button[type="submit"]');
+          if (btn) { btn.disabled = true; btn.textContent = "Đang đăng nhập..."; }
           const fd = new FormData(loginForm);
           const res = await api("/api/auth/login", {
             method: "POST",
@@ -550,13 +556,15 @@
       if (createForm) {
         createForm.onsubmit = async (e) => {
           e.preventDefault();
+          const btn = createForm.querySelector('button[type="submit"]');
+          if (btn) { btn.disabled = true; btn.textContent = "Đang tạo nhà..."; }
           const fd = new FormData(createForm);
           const res = await api("/api/families", {
             method: "POST",
             body: JSON.stringify({
               betaCode: fd.get("betaCode"),
               familyName: fd.get("familyName"),
-              ownerName: fd.get("ownerName"),
+              name: fd.get("ownerName"),
               username: fd.get("username"),
               pin: fd.get("pin"),
             }),
