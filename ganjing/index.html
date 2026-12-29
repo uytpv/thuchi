@@ -180,9 +180,12 @@
       state.dashboard = {
         forecast: {
           safeToSpend: { eur: 920 },
-          days7: { minBalanceEur: 1820 },
-          days30: { minBalanceEur: 1450 },
-          days90: { minBalanceEur: 1100 },
+          daily: [
+            { totalEur: 1850 },
+            { totalEur: 1820 },
+            { totalEur: 1840 },
+          ],
+          totals: { end30: 1450, end90: 1100 },
         },
       };
       state.transactions = [
@@ -326,15 +329,15 @@
         }, 0);
         const fc = state.dashboard?.forecast;
         const safe = fc?.safeToSpend?.eur ?? totalEur;
-        const series = Array.isArray(fc?.series) ? fc.series : [];
+        const daily = Array.isArray(fc?.daily) ? fc.daily : [];
         const minIn = (n) => {
-          const slice = series.slice(0, n);
+          const slice = daily.slice(0, n);
           if (!slice.length) return null;
-          return Math.min(...slice.map((p) => Number(p.totalEurMinor ?? 0))) / 100;
+          return Math.min(...slice.map((p) => Number(p.totalEur ?? 0)));
         };
-        const d7 = minIn(7) ?? fc?.days7?.minBalanceEur ?? safe;
-        const d30 = (fc?.end30?.totalEurMinor != null ? fc.end30.totalEurMinor / 100 : null) ?? minIn(30) ?? fc?.days30?.minBalanceEur ?? safe;
-        const d90 = (fc?.end90?.totalEurMinor != null ? fc.end90.totalEurMinor / 100 : null) ?? minIn(90) ?? fc?.days90?.minBalanceEur ?? safe;
+        const d7 = minIn(7) ?? safe;
+        const d30 = fc?.totals?.end30 ?? minIn(30) ?? safe;
+        const d90 = fc?.totals?.end90 ?? minIn(90) ?? safe;
         html += `
           <div class="card">
             <div class="between">
