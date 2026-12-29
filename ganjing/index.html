@@ -119,6 +119,7 @@
       transactions: [],
       recurring: [],
       members: [],
+      exchangeRates: { VND: 27000, USD: 1.08, CAD: 1.5 },
       editingTx: null,
       editingRec: null,
       loading: false,
@@ -217,6 +218,7 @@
         if (rec.success) state.recurring = Array.isArray(rec.data) ? rec.data : (rec.data?.rules || []);
         if (fam.success && fam.data) {
           state.members = fam.data.members || [];
+          state.exchangeRates = fam.data.exchangeRates || { VND: fam.data.eurVndRate || 27000 };
           if (state.user && state.user.family) state.user.family.inviteCode = fam.data.inviteCode;
         }
         reportProgress(75, "Đã tải sổ thu chi");
@@ -316,12 +318,23 @@
       }
 
       if (state.tab === "dashboard") {
-        const totalEur = state.accounts.reduce((s, a) => s + (a.currency === "VND" ? a.currentBalance / 27000 : a.currentBalance), 0);
+        const rates = state.exchangeRates || { VND: 27000 };
+        const totalEur = state.accounts.reduce((s, a) => {
+          if (a.currency === "EUR") return s + a.currentBalance;
+          const r = rates[a.currency];
+          return r && r > 0 ? s + a.currentBalance / r : s;
+        }, 0);
         const fc = state.dashboard?.forecast;
         const safe = fc?.safeToSpend?.eur ?? totalEur;
-        const d7 = fc?.days7?.minBalanceEur ?? safe;
-        const d30 = fc?.days30?.minBalanceEur ?? safe;
-        const d90 = fc?.days90?.minBalanceEur ?? safe;
+        const series = Array.isArray(fc?.series) ? fc.series : [];
+        const minIn = (n) => {
+          const slice = series.slice(0, n);
+          if (!slice.length) return null;
+          return Math.min(...slice.map((p) => Number(p.totalEurMinor ?? 0))) / 100;
+        };
+        const d7 = minIn(7) ?? fc?.days7?.minBalanceEur ?? safe;
+        const d30 = (fc?.end30?.totalEurMinor != null ? fc.end30.totalEurMinor / 100 : null) ?? minIn(30) ?? fc?.days30?.minBalanceEur ?? safe;
+        const d90 = (fc?.end90?.totalEurMinor != null ? fc.end90.totalEurMinor / 100 : null) ?? minIn(90) ?? fc?.days90?.minBalanceEur ?? safe;
         html += `
           <div class="card">
             <div class="between">
@@ -415,7 +428,7 @@
               <div class="field"><label>Nội dung</label><input name="title" required value="${esc(er?.title || "")}" placeholder="VD: Tiền thuê nhà" /></div>
               <div class="row">
                 <div class="field" style="flex:1"><label>Số tiền</label><input name="amount" inputmode="decimal" required value="${esc(er?.amount || "")}" /></div>
-                <div class="field" style="width:110px"><label>Ngày/tháng</label><input name="dayOfMonth" type="number" min="1" max="31" value="${esc(er?.dayOfMonth || 1)}" /></div>
+                <div class="field" style="width:110px"><label>Ngày/tháng</label><input name="dueDay" type="number" min="1" max="31" value="${esc(er?.dueDay || er?.dayOfMonth || 1)}" /></div>
               </div>
               <div class="field"><label>Ví</label>
                 <select name="accountId" required>
@@ -433,7 +446,7 @@
             <h2>Danh sách định kỳ (${state.recurring.length})</h2>
             ${state.recurring.map((r) => `
               <div class="between" style="padding:8px 0;border-bottom:1px solid var(--border)">
-                <div><strong>${esc(r.title)}</strong><p style="margin:0">Ngày ${r.dayOfMonth || 1} hàng tháng</p></div>
+                <div><strong>${esc(r.title)}</strong><p style="margin:0">Ngày ${r.dueDay || r.dayOfMonth || 1} hàng tháng</p></div>
                 <div class="row">
                   <strong>${fmtMoney(r.amount, r.currency)}</strong>
                   <button class="btn btn-sm" data-edit-rec="${esc(r.id)}">Sửa</button>
@@ -685,7 +698,7 @@
               title: fd.get("title"),
               amount: fd.get("amount"),
               currency: acc?.currency || "EUR",
-              dayOfMonth: Number(fd.get("dayOfMonth") || 1),
+              dueDay: Number(fd.get("dueDay") || 1),
               accountId: fd.get("accountId"),
               type: state.editingRec?.type || "EXPENSE",
             }),

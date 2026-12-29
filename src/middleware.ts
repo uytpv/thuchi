@@ -4,6 +4,7 @@ const STATIC_ALLOWED_ORIGINS = new Set([
   "https://thuchi-eight.vercel.app",
   "https://www.ganjingworld.com",
   "https://ganjingworld.com",
+  "http://localhost:3000",
 ]);
 
 function isAllowedOrigin(origin: string | null): boolean {
