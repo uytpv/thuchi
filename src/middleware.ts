@@ -2,8 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 const STATIC_ALLOWED_ORIGINS = new Set([
   "https://thuchi-eight.vercel.app",
-  "https://www.ganjingworld.com",
-  "https://ganjingworld.com",
+  "https://thu-chi-gia-dinh.ganjingworld.net",
   "http://localhost:3000",
 ]);
 
