@@ -157,7 +157,7 @@
       const headers = Object.assign({ "Content-Type": "application/json" }, (opts && opts.headers) || {});
       if (state.token) headers["Authorization"] = "Bearer " + state.token;
       try {
-        const res = await fetch(API_BASE + path, Object.assign({}, opts, { headers }));
+        const res = await fetch(API_BASE + path, Object.assign({ cache: "no-store" }, opts, { headers }));
         const data = await res.json().catch(() => ({ success: false, error: "Phản hồi không hợp lệ" }));
         if (res.status === 401 && !state.demoMode) {
           state.token = "";
@@ -220,7 +220,11 @@
           api("/api/family"),
         ]);
         if (dash.success) state.dashboard = dash.data;
-        if (acc.success) state.accounts = acc.data?.accounts || (Array.isArray(acc.data) ? acc.data : []);
+        if (dash.success && Array.isArray(dash.data?.accounts) && dash.data.accounts.length > 0) {
+          state.accounts = dash.data.accounts;
+        } else if (acc.success) {
+          state.accounts = acc.data?.accounts || (Array.isArray(acc.data) ? acc.data : []);
+        }
         if (tx.success) state.transactions = Array.isArray(tx.data) ? tx.data : (tx.data?.transactions || []);
         if (rec.success) state.recurring = Array.isArray(rec.data) ? rec.data : (rec.data?.rules || []);
         if (fam.success && fam.data) {
@@ -389,7 +393,7 @@
                 <label>${state.addType === "TRANSFER" ? "Ví nguồn" : "Ví"}</label>
                 <select id="sel-source" name="accountId" required>
                   <option value="">— Chọn ví —</option>
-                  ${state.accounts.map((a) => `<option value="${esc(a.id)}" ${state.addSourceId === a.id ? "selected" : ""}>${esc(a.name)} (${esc(a.currency)})</option>`).join("")}
+                  ${state.accounts.map((a) => `<option value="${esc(a.id)}" ${state.addSourceId === a.id ? "selected" : ""}>${esc(a.name)} (${fmtMoney(a.currentBalance, a.currency)})</option>`).join("")}
                 </select>
               </div>
               ${state.addType === "TRANSFER" ? `
@@ -397,7 +401,7 @@
                   <label>Ví đích</label>
                   <select name="toAccountId" required>
                     <option value="">— Chọn ví đích —</option>
-                    ${destAccounts.map((a) => `<option value="${esc(a.id)}">${esc(a.name)} (${esc(a.currency)})</option>`).join("")}
+                    ${destAccounts.map((a) => `<option value="${esc(a.id)}">${esc(a.name)} (${fmtMoney(a.currentBalance, a.currency)})</option>`).join("")}
                   </select>
                 </div>
                 <div class="field"><label>Số tiền nhận (nếu khác tiền tệ)</label><input name="toAmount" inputmode="decimal" placeholder="Để trống = tự quy đổi" /></div>
@@ -440,7 +444,7 @@
               <div class="field"><label>Ví</label>
                 <select name="accountId" required>
                   <option value="">— Chọn ví —</option>
-                  ${state.accounts.map((a) => `<option value="${esc(a.id)}" ${er?.accountId === a.id ? "selected" : ""}>${esc(a.name)} (${esc(a.currency)})</option>`).join("")}
+                  ${state.accounts.map((a) => `<option value="${esc(a.id)}" ${er?.accountId === a.id ? "selected" : ""}>${esc(a.name)} (${fmtMoney(a.currentBalance, a.currency)})</option>`).join("")}
                 </select>
               </div>
               <div class="row">
@@ -483,14 +487,20 @@
               <button class="btn" id="btn-export">Xuất dữ liệu JSON</button>
               <button class="btn btn-red" id="btn-logout">${state.demoMode ? "Thoát chế độ Demo" : "Đăng xuất"}</button>
               ${!state.demoMode && state.user?.role === "OWNER" ? `
-                <form id="delete-family-form" style="margin-top:8px;border-top:1px solid var(--border);padding-top:10px">
-                  <label style="font-size:12px;font-weight:600;color:var(--red)">Xóa vĩnh viễn nhà (nhập PIN để xác nhận)</label>
-                  <div class="row" style="margin-top:4px">
-                    <input name="pin" type="password" inputmode="numeric" minlength="6" maxlength="12" required placeholder="Mã PIN" />
+                <form id="delete-family-form" style="margin-top:8px;border-top:1px solid var(--border);padding-top:10px;display:grid;gap:6px">
+                  <label style="font-size:12px;font-weight:600;color:var(--red)">Xóa vĩnh viễn nhà (gõ đúng tên nhà &amp; nhập PIN)</label>
+                  <input name="confirmName" required placeholder="Gõ đúng tên nhà: ${esc(state.user?.family?.name || "")}" />
+                  <div class="row">
+                    <input name="pin" type="password" inputmode="numeric" minlength="6" maxlength="12" required placeholder="Mã PIN (6–12 số)" />
                     <button class="btn btn-red btn-sm" type="submit">Xóa nhà</button>
                   </div>
                 </form>
               ` : ""}
+              <div id="export-fallback" class="hidden" style="margin-top:8px">
+                <p style="font-size:12px">Nếu khung Ganjing chặn tải file, bạn có thể sao chép JSON bên dưới hoặc xuất trên web:</p>
+                <textarea id="export-json-text" readonly style="width:100%;height:110px;font-size:11px;border-radius:10px;border:1px solid var(--border);padding:8px"></textarea>
+                <button class="btn btn-sm" type="button" id="btn-copy-json" style="margin-top:4px">Sao chép JSON</button>
+              </div>
             </div>
           </div>`;
       }
@@ -756,7 +766,7 @@
           const fd = new FormData(delFamForm);
           const res = await api("/api/family", {
             method: "DELETE",
-            body: JSON.stringify({ pin: fd.get("pin") }),
+            body: JSON.stringify({ confirmName: fd.get("confirmName"), pin: fd.get("pin") }),
           });
           if (res.success) {
             state.token = "";
@@ -787,11 +797,29 @@
               return;
             }
           } catch (_) {}
-          const blob = new Blob([json], { type: "application/json" });
-          const url = URL.createObjectURL(blob);
-          const a = document.createElement("a");
-          a.href = url; a.download = "thu-chi-export.json"; a.click();
-          URL.revokeObjectURL(url);
+          const fb = document.getElementById("export-fallback");
+          const ta = document.getElementById("export-json-text");
+          if (fb && ta) {
+            ta.value = json;
+            fb.classList.remove("hidden");
+          }
+          const copyBtn = document.getElementById("btn-copy-json");
+          if (copyBtn) {
+            copyBtn.onclick = async () => {
+              try {
+                await navigator.clipboard.writeText(json);
+                state.notice = "Đã sao chép JSON!";
+                render();
+              } catch (_) {}
+            };
+          }
+          try {
+            const blob = new Blob([json], { type: "application/json" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url; a.download = "thu-chi-export.json"; a.click();
+            URL.revokeObjectURL(url);
+          } catch (_) {}
         };
       }
 
