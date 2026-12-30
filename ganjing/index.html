@@ -300,6 +300,19 @@
               </form>
               <button class="btn" style="margin-top:8px" data-go="welcome">Quay lại</button>
             </div>`;
+        } else if (state.tab === "join") {
+          html += `
+            <div class="card">
+              <h1>Tham gia nhà bằng mã mời</h1>
+              <form id="join-form">
+                <div class="field"><label>Mã mời (hoặc token)</label><input name="token" required placeholder="Nhập mã mời từ chủ nhà" /></div>
+                <div class="field"><label>Tên của bạn</label><input name="name" required placeholder="VD: Minh" /></div>
+                <div class="field"><label>Tên đăng nhập</label><input name="username" required placeholder="VD: minh" /></div>
+                <div class="field"><label>Mã PIN (6–12 chữ số)</label><input name="pin" type="password" inputmode="numeric" minlength="6" maxlength="12" required placeholder="6–12 chữ số" /></div>
+                <button class="btn btn-primary" type="submit">Tham gia nhà</button>
+              </form>
+              <button class="btn" style="margin-top:8px" data-go="welcome">Quay lại</button>
+            </div>`;
         } else if (state.tab === "privacy") {
           html += `
             <div class="card">
@@ -318,6 +331,7 @@
               <div style="display:grid;gap:8px;margin-top:12px">
                 <button class="btn btn-primary" data-go="login">Đăng nhập nhà đã có</button>
                 <button class="btn" data-go="create">Tạo nhà bằng mã mời</button>
+                <button class="btn" data-go="join">Tham gia nhà bằng mã mời</button>
                 <button class="btn btn-green" id="btn-demo">Xem bản demo</button>
                 <button class="btn btn-sm" data-go="privacy">Quyền riêng tư</button>
               </div>
@@ -412,12 +426,29 @@
       } else if (state.tab === "transactions") {
         if (state.editingTx) {
           const t = state.editingTx;
+          const isTr = t.type === "TRANSFER";
+          const srcAcc = state.accounts.find((a) => a.id === (t.accountId || t.account?.id));
+          const dstAcc = state.accounts.find((a) => a.id === (t.toAccountId || t.toAccount?.id));
+          const diffCur = isTr && srcAcc && dstAcc && srcAcc.currency !== dstAcc.currency;
           html += `
             <div class="card">
               <h2>Sửa giao dịch</h2>
               <form id="edit-tx-form">
                 <div class="field"><label>Nội dung</label><input name="title" required value="${esc(t.title)}" /></div>
                 <div class="field"><label>Số tiền (${esc(t.currency)})</label><input name="amount" inputmode="decimal" required value="${esc(t.amount)}" /></div>
+                <div class="field"><label>${isTr ? "Ví nguồn" : "Ví"}</label>
+                  <select name="accountId" required>
+                    ${state.accounts.map((a) => `<option value="${esc(a.id)}" ${(t.accountId || t.account?.id) === a.id ? "selected" : ""}>${esc(a.name)} (${fmtMoney(a.currentBalance, a.currency)})</option>`).join("")}
+                  </select>
+                </div>
+                ${isTr ? `
+                  <div class="field"><label>Ví đích</label>
+                    <select name="toAccountId" required>
+                      ${state.accounts.map((a) => `<option value="${esc(a.id)}" ${(t.toAccountId || t.toAccount?.id) === a.id ? "selected" : ""}>${esc(a.name)} (${fmtMoney(a.currentBalance, a.currency)})</option>`).join("")}
+                    </select>
+                  </div>
+                  ${diffCur ? `<div class="field"><label>Số tiền nhận (${esc(dstAcc.currency)})</label><input name="toAmount" inputmode="decimal" value="${esc(t.toAmount ?? "")}" placeholder="Để trống = tự quy đổi" /></div>` : ""}
+                ` : ""}
                 <div class="row">
                   <button class="btn btn-primary" type="submit">Lưu thay đổi</button>
                   <button class="btn" type="button" id="btn-cancel-edit-tx">Hủy</button>
@@ -461,6 +492,7 @@
                 <div class="row">
                   <strong>${fmtMoney(r.amount, r.currency)}</strong>
                   <button class="btn btn-sm" data-edit-rec="${esc(r.id)}">Sửa</button>
+                  <button class="btn btn-sm btn-red" data-del-rec="${esc(r.id)}">Xóa</button>
                 </div>
               </div>`).join("") || "<p>Chưa có khoản định kỳ.</p>"}
           </div>`;
@@ -485,6 +517,14 @@
             <h2>Dữ liệu &amp; Tài khoản</h2>
             <div style="display:grid;gap:8px">
               <button class="btn" id="btn-export">Xuất dữ liệu JSON</button>
+              ${!state.demoMode ? `
+                <form id="change-pin-form" style="margin-top:8px;border-top:1px solid var(--border);padding-top:10px;display:grid;gap:6px">
+                  <label style="font-size:12px;font-weight:600">Đổi mã PIN cá nhân (6–12 số)</label>
+                  <input name="currentPin" type="password" inputmode="numeric" minlength="6" maxlength="12" required placeholder="PIN hiện tại" />
+                  <input name="newPin" type="password" inputmode="numeric" minlength="6" maxlength="12" required placeholder="PIN mới (6–12 số)" />
+                  <button class="btn btn-sm" type="submit">Đổi PIN</button>
+                </form>
+              ` : ""}
               <button class="btn btn-red" id="btn-logout">${state.demoMode ? "Thoát chế độ Demo" : "Đăng xuất"}</button>
               ${!state.demoMode && state.user?.role === "OWNER" ? `
                 <form id="delete-family-form" style="margin-top:8px;border-top:1px solid var(--border);padding-top:10px;display:grid;gap:6px">
@@ -589,6 +629,32 @@
           render();
         };
       }
+
+      const joinForm = document.getElementById("join-form");
+      if (joinForm) {
+        joinForm.onsubmit = async (e) => {
+          e.preventDefault();
+          const btn = joinForm.querySelector('button[type="submit"]');
+          if (btn) { btn.disabled = true; btn.textContent = "Đang tham gia..."; }
+          const fd = new FormData(joinForm);
+          const token = String(fd.get("token") || "").trim();
+          const res = await api("/api/join/" + encodeURIComponent(token), {
+            method: "POST",
+            body: JSON.stringify({
+              name: fd.get("name"),
+              username: fd.get("username"),
+              pin: fd.get("pin"),
+            }),
+          });
+          if (res.success) {
+            state.notice = "Tham gia nhà thành công! Vui lòng đăng nhập.";
+            state.tab = "login";
+          } else {
+            state.error = res.error || "Không tham gia được nhà";
+          }
+          render();
+        };
+      }
     }
 
     function bindAppEvents() {
@@ -666,9 +732,22 @@
         editTxForm.onsubmit = async (e) => {
           e.preventDefault();
           const fd = new FormData(editTxForm);
+          const accId = fd.get("accountId");
+          const toAccId = fd.get("toAccountId");
+          if (state.editingTx.type === "TRANSFER" && accId === toAccId) {
+            state.error = "Ví nguồn và ví đích phải khác nhau";
+            render();
+            return;
+          }
           const res = await api("/api/transactions/" + state.editingTx.id, {
             method: "PUT",
-            body: JSON.stringify({ title: fd.get("title"), amount: fd.get("amount") }),
+            body: JSON.stringify({
+              title: fd.get("title"),
+              amount: fd.get("amount"),
+              accountId: accId,
+              toAccountId: state.editingTx.type === "TRANSFER" ? toAccId : undefined,
+              toAmount: state.editingTx.type === "TRANSFER" && fd.get("toAmount") ? fd.get("toAmount") : undefined,
+            }),
           });
           if (res.success) {
             state.editingTx = null;
@@ -701,6 +780,43 @@
           render();
         };
       });
+
+      document.querySelectorAll("[data-del-rec]").forEach((b) => {
+        b.onclick = async () => {
+          if (state.demoMode) return;
+          const res = await api("/api/recurring/" + b.dataset.delRec, { method: "DELETE" });
+          if (res.success) {
+            state.notice = "Đã xóa khoản định kỳ!";
+            await loadAllData();
+          } else {
+            state.error = res.error || "Không xóa được khoản định kỳ";
+            render();
+          }
+        };
+      });
+
+      const changePinForm = document.getElementById("change-pin-form");
+      if (changePinForm) {
+        changePinForm.onsubmit = async (e) => {
+          e.preventDefault();
+          const fd = new FormData(changePinForm);
+          const res = await api("/api/members", {
+            method: "PATCH",
+            body: JSON.stringify({
+              id: state.user?.id,
+              currentPin: fd.get("currentPin"),
+              pin: fd.get("newPin"),
+            }),
+          });
+          if (res.success) {
+            state.notice = "Đã đổi mã PIN thành công!";
+            changePinForm.reset();
+          } else {
+            state.error = res.error || "Không đổi được PIN";
+          }
+          render();
+        };
+      }
       const cancelEditRec = document.getElementById("btn-cancel-edit-rec");
       if (cancelEditRec) cancelEditRec.onclick = () => { state.editingRec = null; render(); };
 
