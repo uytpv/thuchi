@@ -213,12 +213,13 @@
       state.error = "";
       render();
       try {
+        const ts = Date.now();
         const [dash, acc, tx, rec, fam] = await Promise.all([
-          api("/api/dashboard"),
-          api("/api/accounts"),
-          api("/api/transactions"),
-          api("/api/recurring"),
-          api("/api/family"),
+          api("/api/dashboard?_t=" + ts),
+          api("/api/accounts?_t=" + ts),
+          api("/api/transactions?_t=" + ts),
+          api("/api/recurring?_t=" + ts),
+          api("/api/family?_t=" + ts),
         ]);
         if (dash.success) state.dashboard = dash.data;
         if (dash.success && Array.isArray(dash.data?.accounts) && dash.data.accounts.length > 0) {
@@ -504,10 +505,18 @@
             <p>Mã nhà: <strong>${esc(state.user?.family?.inviteCode || "—")}</strong></p>
             <p>Thành viên (${state.members.length}): ${state.members.map((m) => esc(m.name)).join(", ") || esc(state.user?.name || "")}</p>
             ${!state.demoMode && state.user?.role === "OWNER" ? `
-              <div style="margin-top:8px">
-                <button class="btn btn-sm" type="button" id="btn-create-invite">+ Tạo mã mời thành viên mới</button>
-                ${state.generatedInviteToken ? `<p style="margin-top:6px;font-size:12px;word-break:break-all">Mã mời mới (gửi cho người nhà): <strong>${esc(state.generatedInviteToken)}</strong></p>` : ""}
-              </div>
+              <form id="invite-form" style="margin-top:8px;border-top:1px solid var(--border);padding-top:8px;display:grid;gap:6px">
+                <label style="font-size:12px;font-weight:600">Tạo mã mời cho thành viên</label>
+                <div class="row">
+                  <select name="userId" required>
+                    <option value="">— Chọn thành viên —</option>
+                    ${state.members.map((m) => `<option value="${esc(m.id)}">${esc(m.name)} (${esc(m.username)})</option>`).join("")}
+                  </select>
+                  <input name="pin" type="password" inputmode="numeric" minlength="6" maxlength="12" required placeholder="PIN chủ nhà" style="max-width:120px" />
+                </div>
+                <button class="btn btn-sm" type="submit">+ Tạo mã mời</button>
+                ${state.generatedInviteToken ? `<p style="margin:2px 0 0;font-size:12px;word-break:break-all">Mã mời mới (gửi cho người nhà): <strong>${esc(state.generatedInviteToken)}</strong></p>` : ""}
+              </form>
             ` : ""}
             ${!state.demoMode ? `
               <form id="add-wallet-form" style="margin-top:10px">
@@ -726,9 +735,10 @@
           });
           if (res.success) {
             state.notice = "Đã lưu giao dịch!";
-            state.tab = "dashboard";
             reportProgress(90, "Đã ghi giao dịch");
             await loadAllData();
+            state.tab = "dashboard";
+            render();
           } else {
             state.error = res.error || "Không lưu được giao dịch";
             render();
@@ -916,10 +926,15 @@
         };
       }
 
-      const createInviteBtn = document.getElementById("btn-create-invite");
-      if (createInviteBtn) {
-        createInviteBtn.onclick = async () => {
-          const res = await api("/api/family/invites", { method: "POST", body: JSON.stringify({}) });
+      const inviteForm = document.getElementById("invite-form");
+      if (inviteForm) {
+        inviteForm.onsubmit = async (e) => {
+          e.preventDefault();
+          const fd = new FormData(inviteForm);
+          const res = await api("/api/family/invites", {
+            method: "POST",
+            body: JSON.stringify({ userId: fd.get("userId"), pin: fd.get("pin") }),
+          });
           if (res.success && res.data?.token) {
             state.generatedInviteToken = res.data.token;
             state.notice = "Đã tạo mã mời thành viên mới!";
