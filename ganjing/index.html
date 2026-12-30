@@ -505,17 +505,29 @@
             <p>Mã nhà: <strong>${esc(state.user?.family?.inviteCode || "—")}</strong></p>
             <p>Thành viên (${state.members.length}): ${state.members.map((m) => esc(m.name)).join(", ") || esc(state.user?.name || "")}</p>
             ${!state.demoMode && state.user?.role === "OWNER" ? `
+              <form id="add-member-form" style="margin-top:8px;border-top:1px solid var(--border);padding-top:8px;display:grid;gap:6px">
+                <label style="font-size:12px;font-weight:600">Thêm thành viên mới</label>
+                <div class="row">
+                  <input name="name" required placeholder="Tên (VD: Vợ Test)" />
+                  <input name="username" required placeholder="Tên đăng nhập (VD: vo)" />
+                </div>
+                <button class="btn btn-sm" type="submit">+ Thêm thành viên</button>
+              </form>
               <form id="invite-form" style="margin-top:8px;border-top:1px solid var(--border);padding-top:8px;display:grid;gap:6px">
                 <label style="font-size:12px;font-weight:600">Tạo mã mời cho thành viên</label>
                 <div class="row">
                   <select name="userId" required>
                     <option value="">— Chọn thành viên —</option>
-                    ${state.members.map((m) => `<option value="${esc(m.id)}">${esc(m.name)} (${esc(m.username)})</option>`).join("")}
+                    ${state.members.filter((m) => m.id !== state.user?.id).map((m) => `<option value="${esc(m.id)}">${esc(m.name)} (${esc(m.username)})</option>`).join("")}
                   </select>
                   <input name="pin" type="password" inputmode="numeric" minlength="6" maxlength="12" required placeholder="PIN chủ nhà" style="max-width:120px" />
                 </div>
                 <button class="btn btn-sm" type="submit">+ Tạo mã mời</button>
-                ${state.generatedInviteToken ? `<p style="margin:2px 0 0;font-size:12px;word-break:break-all">Mã mời mới (gửi cho người nhà): <strong>${esc(state.generatedInviteToken)}</strong></p>` : ""}
+                ${state.generatedInviteToken ? `
+                  <div style="margin-top:4px;font-size:12px;word-break:break-all">
+                    Mã mời mới: <strong>${esc(state.generatedInviteToken)}</strong>
+                    <button class="btn btn-sm" type="button" id="btn-copy-invite" style="margin-top:4px">Sao chép mã mời</button>
+                  </div>` : ""}
               </form>
             ` : ""}
             ${!state.demoMode ? `
@@ -926,6 +938,29 @@
         };
       }
 
+      const addMemberForm = document.getElementById("add-member-form");
+      if (addMemberForm) {
+        addMemberForm.onsubmit = async (e) => {
+          e.preventDefault();
+          const fd = new FormData(addMemberForm);
+          const res = await api("/api/members", {
+            method: "POST",
+            body: JSON.stringify({
+              name: fd.get("name"),
+              username: fd.get("username"),
+              role: "MEMBER",
+            }),
+          });
+          if (res.success) {
+            state.notice = "Đã thêm thành viên mới! Hãy tạo mã mời bên dưới.";
+            await loadAllData();
+          } else {
+            state.error = res.error || "Không thêm được thành viên";
+            render();
+          }
+        };
+      }
+
       const inviteForm = document.getElementById("invite-form");
       if (inviteForm) {
         inviteForm.onsubmit = async (e) => {
@@ -942,6 +977,17 @@
             state.error = res.error || "Không tạo được mã mời";
           }
           render();
+        };
+      }
+
+      const copyInviteBtn = document.getElementById("btn-copy-invite");
+      if (copyInviteBtn) {
+        copyInviteBtn.onclick = async () => {
+          try {
+            await navigator.clipboard.writeText(state.generatedInviteToken);
+            state.notice = "Đã sao chép mã mời!";
+            render();
+          } catch (_) {}
         };
       }
 
