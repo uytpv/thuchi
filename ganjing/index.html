@@ -122,6 +122,7 @@
       exchangeRates: { VND: 27000, USD: 1.08, CAD: 1.5 },
       editingTx: null,
       editingRec: null,
+      generatedInviteToken: "",
       loading: false,
       error: "",
       notice: "",
@@ -500,8 +501,14 @@
         html += `
           <div class="card">
             <h2>Nhà: ${esc(state.user?.family?.name || "")}</h2>
-            <p>Mã mời nhà: <strong>${esc(state.user?.family?.inviteCode || "—")}</strong></p>
+            <p>Mã nhà: <strong>${esc(state.user?.family?.inviteCode || "—")}</strong></p>
             <p>Thành viên (${state.members.length}): ${state.members.map((m) => esc(m.name)).join(", ") || esc(state.user?.name || "")}</p>
+            ${!state.demoMode && state.user?.role === "OWNER" ? `
+              <div style="margin-top:8px">
+                <button class="btn btn-sm" type="button" id="btn-create-invite">+ Tạo mã mời thành viên mới</button>
+                ${state.generatedInviteToken ? `<p style="margin-top:6px;font-size:12px;word-break:break-all">Mã mời mới (gửi cho người nhà): <strong>${esc(state.generatedInviteToken)}</strong></p>` : ""}
+              </div>
+            ` : ""}
             ${!state.demoMode ? `
               <form id="add-wallet-form" style="margin-top:10px">
                 <div class="row">
@@ -516,7 +523,15 @@
           <div class="card">
             <h2>Dữ liệu &amp; Tài khoản</h2>
             <div style="display:grid;gap:8px">
-              <button class="btn" id="btn-export">Xuất dữ liệu JSON</button>
+              ${state.demoMode ? `<button class="btn" id="btn-export-demo">Xuất dữ liệu JSON</button>` : `
+                <form id="export-form" style="display:grid;gap:6px">
+                  <label style="font-size:12px;font-weight:600">Xuất dữ liệu JSON (nhập PIN để xác nhận)</label>
+                  <div class="row">
+                    <input name="pin" type="password" inputmode="numeric" minlength="6" maxlength="12" required placeholder="Mã PIN (6–12 số)" />
+                    <button class="btn btn-sm" type="submit">Xuất JSON</button>
+                  </div>
+                </form>
+              `}
               ${!state.demoMode ? `
                 <form id="change-pin-form" style="margin-top:8px;border-top:1px solid var(--border);padding-top:10px;display:grid;gap:6px">
                   <label style="font-size:12px;font-weight:600">Đổi mã PIN cá nhân (6–12 số)</label>
@@ -694,6 +709,7 @@
             return;
           }
           const acc = state.accounts.find((a) => a.id === accId);
+          const today = new Date().toISOString().slice(0, 10);
           const res = await api("/api/transactions", {
             method: "POST",
             body: JSON.stringify({
@@ -704,6 +720,8 @@
               accountId: accId,
               toAccountId: state.addType === "TRANSFER" ? toAccId : undefined,
               toAmount: state.addType === "TRANSFER" && fd.get("toAmount") ? fd.get("toAmount") : undefined,
+              status: "COMPLETED",
+              actualDate: today,
             }),
           });
           if (res.success) {
@@ -898,44 +916,75 @@
         };
       }
 
-      const exportBtn = document.getElementById("btn-export");
-      if (exportBtn) {
-        exportBtn.onclick = async () => {
-          const payload = state.demoMode
-            ? { demo: true, accounts: state.accounts, transactions: state.transactions }
-            : await api("/api/family/export");
-          const json = JSON.stringify(payload, null, 2);
-          try {
-            if (window.GJW && typeof window.GJW.download === "function") {
-              await window.GJW.download({ filename: "thu-chi-export.json", content: json, mimeType: "application/json" });
-              state.notice = "Đã xuất dữ liệu qua Ganjing!";
+      const createInviteBtn = document.getElementById("btn-create-invite");
+      if (createInviteBtn) {
+        createInviteBtn.onclick = async () => {
+          const res = await api("/api/family/invites", { method: "POST", body: JSON.stringify({}) });
+          if (res.success && res.data?.token) {
+            state.generatedInviteToken = res.data.token;
+            state.notice = "Đã tạo mã mời thành viên mới!";
+          } else {
+            state.error = res.error || "Không tạo được mã mời";
+          }
+          render();
+        };
+      }
+
+      async function handleExportJson(payload) {
+        const json = JSON.stringify(payload, null, 2);
+        try {
+          if (window.GJW && typeof window.GJW.download === "function") {
+            await window.GJW.download({ filename: "thu-chi-export.json", content: json, mimeType: "application/json" });
+            state.notice = "Đã xuất dữ liệu qua Ganjing!";
+            render();
+            return;
+          }
+        } catch (_) {}
+        const fb = document.getElementById("export-fallback");
+        const ta = document.getElementById("export-json-text");
+        if (fb && ta) {
+          ta.value = json;
+          fb.classList.remove("hidden");
+        }
+        const copyBtn = document.getElementById("btn-copy-json");
+        if (copyBtn) {
+          copyBtn.onclick = async () => {
+            try {
+              await navigator.clipboard.writeText(json);
+              state.notice = "Đã sao chép JSON!";
               render();
-              return;
-            }
-          } catch (_) {}
-          const fb = document.getElementById("export-fallback");
-          const ta = document.getElementById("export-json-text");
-          if (fb && ta) {
-            ta.value = json;
-            fb.classList.remove("hidden");
+            } catch (_) {}
+          };
+        }
+        try {
+          const blob = new Blob([json], { type: "application/json" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url; a.download = "thu-chi-export.json"; a.click();
+          URL.revokeObjectURL(url);
+        } catch (_) {}
+      }
+
+      const exportDemoBtn = document.getElementById("btn-export-demo");
+      if (exportDemoBtn) {
+        exportDemoBtn.onclick = () => handleExportJson({ demo: true, accounts: state.accounts, transactions: state.transactions });
+      }
+
+      const exportForm = document.getElementById("export-form");
+      if (exportForm) {
+        exportForm.onsubmit = async (e) => {
+          e.preventDefault();
+          const fd = new FormData(exportForm);
+          const res = await api("/api/family/export", {
+            method: "POST",
+            body: JSON.stringify({ pin: fd.get("pin") }),
+          });
+          if (res && res.success === false) {
+            state.error = res.error || "Không xuất được dữ liệu";
+            render();
+            return;
           }
-          const copyBtn = document.getElementById("btn-copy-json");
-          if (copyBtn) {
-            copyBtn.onclick = async () => {
-              try {
-                await navigator.clipboard.writeText(json);
-                state.notice = "Đã sao chép JSON!";
-                render();
-              } catch (_) {}
-            };
-          }
-          try {
-            const blob = new Blob([json], { type: "application/json" });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement("a");
-            a.href = url; a.download = "thu-chi-export.json"; a.click();
-            URL.revokeObjectURL(url);
-          } catch (_) {}
+          await handleExportJson(res);
         };
       }
 
