@@ -970,8 +970,9 @@
             method: "POST",
             body: JSON.stringify({ userId: fd.get("userId"), pin: fd.get("pin") }),
           });
-          if (res.success && res.data?.token) {
-            state.generatedInviteToken = res.data.token;
+          const inviteToken = res.data?.token || (res.data?.url ? String(res.data.url).split("/").pop() : "");
+          if (res.success && inviteToken) {
+            state.generatedInviteToken = inviteToken;
             state.notice = "Đã tạo mã mời thành viên mới!";
           } else {
             state.error = res.error || "Không tạo được mã mời";

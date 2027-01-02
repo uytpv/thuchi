@@ -34,6 +34,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         "ALL";
 
   return (
+    <>
     <header className="sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-[var(--surface)]/95 backdrop-blur-sm">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <div className="flex h-14 items-center justify-between gap-3 sm:h-16">
@@ -74,7 +75,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 onClick={onOpenAddMember}
                 title="Thêm thành viên"
                 aria-label="Thêm thành viên"
-                className="hidden min-h-10 min-w-10 items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--surface)] text-[var(--muted)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--foreground)] sm:flex"
+                className="flex min-h-9 min-w-9 items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--surface)] text-[var(--muted)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--foreground)] sm:min-h-10 sm:min-w-10"
               >
                 <UserPlus className="h-4 w-4" />
               </button>
@@ -86,7 +87,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 onClick={onOpenImport}
                 title="Nhập sao kê CSV"
                 aria-label="Nhập sao kê CSV"
-                className="hidden min-h-10 min-w-10 items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--surface)] text-[var(--muted)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--foreground)] sm:flex"
+                className="flex min-h-9 min-w-9 items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--surface)] text-[var(--muted)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--foreground)] sm:min-h-10 sm:min-w-10"
               >
                 <Upload className="h-4 w-4" />
               </button>
@@ -191,13 +192,14 @@ export const Navbar: React.FC<NavbarProps> = ({
           </div>
         </div>
       </div>
+    </header>
 
       {/* Thanh điều hướng dưới màn hình điện thoại */}
       <nav
         aria-label="Điều hướng chính"
         className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--border-subtle)] bg-[var(--surface)]/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-sm sm:hidden"
       >
-        <div className="grid grid-cols-4">
+        <div className="grid grid-cols-5">
           {[
             { id: "dashboard", label: "Dự báo" },
             { id: "transactions", label: "Giao dịch" },
@@ -228,6 +230,6 @@ export const Navbar: React.FC<NavbarProps> = ({
           })}
         </div>
       </nav>
-    </header>
+    </>
   );
 };
